@@ -37,29 +37,75 @@ pub enum ResolveKind {
     RipRel { rel_off: usize },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Pattern {
     pub name: &'static str,
     pub module: &'static str,
-    /// IDA-style bytes, or — for `StringRef` — the literal string to search.
+    /// IDA-style bytes.
     pub needle: &'static str,
     pub resolve: ResolveKind,
     pub extra_off: i64,
-    /// IDA / Hex-Rays C-style function prototype, e.g.
-    /// `__int64 __fastcall(__int64 a1, float *a2)`.  When present this is
-    /// emitted into all generated artefacts (hpp typedef body, rs doc
-    /// comment, md column) so consumers can hook with the real argument
-    /// list instead of the generic `void __fastcall(void*, ...)` shape.
-    /// Empty string means "not yet recovered".
+    /// IDA / Hex-Rays C-style function prototype (informational only; NOT used
+    /// as an automatic source of C++ SDK method signatures).
     pub prototype: &'static str,
+    /// Optional explicit owning schema class name for SDK method emission.
+    pub class: Option<&'static str>,
+    /// Optional explicit C++ method name for SDK method emission.
+    pub method: Option<&'static str>,
+    /// Optional explicit C++ return type (required for SDK method emission).
+    pub ret: Option<&'static str>,
+    /// Explicit C++ argument list as `"<type> <name>"` strings.
+    pub args: &'static [&'static str],
+    /// When true, the method is emitted as a virtual call whose vtable slot
+    /// index is resolved dynamically at dump time via the vtable RVA match.
+    pub is_vfunc: bool,
+    /// Optional interface / RTTI class name to disambiguate vtable slot lookup.
+    pub vfunc_interface: Option<&'static str>,
+}
+
+impl Pattern {
+    pub const DEFAULT: Self = Self {
+        name: "",
+        module: "",
+        needle: "",
+        resolve: ResolveKind::None,
+        extra_off: 0,
+        prototype: "",
+        class: None,
+        method: None,
+        ret: None,
+        args: &[],
+        is_vfunc: false,
+        vfunc_interface: None,
+    };
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct PatternHit {
     pub name: String,
+    /// Original database entry name before `display_name()` class-prefix stripping.
+    #[serde(skip)]
+    pub raw_name: String,
     pub module: String,
     pub resolve: &'static str,
+    #[serde(skip)]
+    pub resolve_kind: ResolveKind,
+    #[serde(skip)]
+    pub extra_off: i64,
     pub pattern: String,
+    /// Optional explicit SDK method annotations copied from `Pattern`.
+    #[serde(skip)]
+    pub class: Option<String>,
+    #[serde(skip)]
+    pub method: Option<String>,
+    #[serde(skip)]
+    pub ret: Option<String>,
+    #[serde(skip)]
+    pub args: Vec<String>,
+    #[serde(skip)]
+    pub is_vfunc: bool,
+    #[serde(skip)]
+    pub vfunc_interface: Option<String>,
     /// IDA / Hex-Rays C-style function prototype recovered for this
     /// Pattern, e.g. `__int64 __fastcall(__int64 a1, float *a2)`.
     /// Copied verbatim from `Pattern::prototype` so the JSON / hpp / rs
@@ -196,9 +242,18 @@ fn heal(mc: &ModuleCache, sig: &Pattern, prev: &PrevMap) -> Option<PatternHit> {
     );
     Some(PatternHit {
         name: display_name(sig.name),
+        raw_name: sig.name.to_string(),
         module: mc.name.clone(),
         resolve: "raw",
+        resolve_kind: ResolveKind::None,
+        extra_off: 0,
         pattern,
+        class: sig.class.map(str::to_string),
+        method: sig.method.map(str::to_string),
+        ret: sig.ret.map(str::to_string),
+        args: sig.args.iter().map(|a| (*a).to_string()).collect(),
+        is_vfunc: sig.is_vfunc,
+        vfunc_interface: sig.vfunc_interface.map(str::to_string),
         prototype: opt_proto(sig.name, sig.prototype),
         bytes: capture_prologue(mc, rva),
         pattern_synth: synthesize_pattern(mc, rva),
@@ -335,10 +390,20 @@ fn fold_aliases(report: &mut PatternReport) {
         let mut aliases: Vec<String> = order[1..].iter().map(|&i| report.hits[i].name.clone()).collect();
         aliases.sort();
         aliases.dedup();
-        // keep a prototype if only an alias entry carried one
+        // keep a prototype or explicit SDK method annotation if only an alias entry carried it
         if report.hits[primary].prototype.is_none() {
             if let Some(p) = order[1..].iter().find_map(|&i| report.hits[i].prototype.clone()) {
                 report.hits[primary].prototype = Some(p);
+            }
+        }
+        if report.hits[primary].class.is_none() {
+            if let Some(&src) = order[1..].iter().find(|&&i| report.hits[i].class.is_some()) {
+                report.hits[primary].class = report.hits[src].class.clone();
+                report.hits[primary].method = report.hits[src].method.clone();
+                report.hits[primary].ret = report.hits[src].ret.clone();
+                report.hits[primary].args = report.hits[src].args.clone();
+                report.hits[primary].is_vfunc = report.hits[src].is_vfunc;
+                report.hits[primary].vfunc_interface = report.hits[src].vfunc_interface.clone();
             }
         }
         report.hits[primary].aliases = aliases;
@@ -557,9 +622,18 @@ fn scan_pattern(mc: &ModuleCache, sig: &Pattern) -> PatternHit {
 
     PatternHit {
         name: display_name(sig.name),
+        raw_name: sig.name.to_string(),
         module: mc.name.clone(),
         resolve: kind_name(sig.resolve),
+        resolve_kind: sig.resolve,
+        extra_off: sig.extra_off,
         pattern: sig.needle.to_string(),
+        class: sig.class.map(str::to_string),
+        method: sig.method.map(str::to_string),
+        ret: sig.ret.map(str::to_string),
+        args: sig.args.iter().map(|a| (*a).to_string()).collect(),
+        is_vfunc: sig.is_vfunc,
+        vfunc_interface: sig.vfunc_interface.map(str::to_string),
         prototype: opt_proto(sig.name, sig.prototype),
         bytes: capture_prologue(mc, res_rva),
         pattern_synth: synthesize_pattern(mc, res_rva),
@@ -644,9 +718,18 @@ impl PatternHit {
     fn fail(sig: &Pattern, err: &str) -> Self {
         Self {
             name: display_name(sig.name),
+            raw_name: sig.name.to_string(),
             module: sig.module.to_string(),
             resolve: kind_name(sig.resolve),
+            resolve_kind: sig.resolve,
+            extra_off: sig.extra_off,
             pattern: sig.needle.to_string(),
+            class: sig.class.map(str::to_string),
+            method: sig.method.map(str::to_string),
+            ret: sig.ret.map(str::to_string),
+            args: sig.args.iter().map(|a| (*a).to_string()).collect(),
+            is_vfunc: sig.is_vfunc,
+            vfunc_interface: sig.vfunc_interface.map(str::to_string),
             prototype: opt_proto(sig.name, sig.prototype),
                 bytes: None,
             pattern_synth: None,

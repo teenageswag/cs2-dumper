@@ -1,16 +1,22 @@
 # Manual method definitions for generated C++ SDK classes.
 #
-# Virtual methods use `vfunc` (vtable slot index):
+# Methods are ONLY emitted when explicit `ret` and `args` are specified here
+# (or on a Pattern entry in src/patterns/database.rs). Hex-Rays prototypes
+# alone are never used as a source of C++ types.
+#
+# Virtual methods resolve their vtable slot index dynamically at dump time
+# from VTableMap using the bound signature's RVA (`is_vfunc = true`):
 #   [[method]]
+#   signature = "C_CSPlayerPawn_IsAlive"
 #   class = "C_CSPlayerPawn"
 #   module = "client"
 #   method = "is_alive"
 #   ret = "bool"
 #   args = []
-#   vfunc = 155
+#   is_vfunc = true
+#   vfunc_interface = "C_CSPlayerPawn" # optional
 #
-# Pattern-backed methods reference a signature in src/patterns/database.rs
-# and override or supplement its return type and argument list:
+# Pattern-backed non-virtual methods:
 #   [[method]]
 #   signature = "C_BaseEntity_UpdateSubclass"
 #   class = "C_BaseEntity"
