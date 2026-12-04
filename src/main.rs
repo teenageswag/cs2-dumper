@@ -19,7 +19,7 @@ use memflow::prelude::v1::*;
 use serde_json::json;
 use simplelog::*;
 
-use cs2_sdk::{analysis, checks, output, patterns, sdk, ui};
+use cs2_sdk::{analysis, checks, console, output, patterns, sdk, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum OutputFormat {
@@ -97,15 +97,72 @@ struct Args {
     /// Defaults to `<output>/.state` (falls back to `<previous>/patterns/patterns.json`).
     #[arg(long)]
     previous: Option<PathBuf>,
+
+    /// Internal flag: attach elevated child to parent console PID.
+    #[arg(long, hide = true)]
+    attach_console: Option<u32>,
+
+    /// Internal flag: wait for ESC before closing standalone console window.
+    #[arg(long, hide = true)]
+    wait_esc: bool,
 }
 
-fn main() -> Result<()> {
+fn main() {
     let args = Args::parse();
 
-    if args.layout {
-        return Err(sdk::layout_mode_error());
+    let mut should_wait_esc = args.wait_esc;
+    if let Some(pid) = args.attach_console {
+        if !console::attach_parent_console(pid) {
+            should_wait_esc = true;
+        }
+    } else if console::is_standalone_console() {
+        should_wait_esc = true;
     }
 
+    if args.layout {
+        let err = sdk::layout_mode_error();
+        eprintln!("Error: {err}");
+        if should_wait_esc {
+            console::wait_for_escape();
+        }
+        std::process::exit(1);
+    }
+
+    if cfg!(windows)
+        && args.connector.is_none()
+        && !console::is_elevated()
+        && args.attach_console.is_none()
+    {
+        let in_parent_console = !console::is_standalone_console();
+        match console::relaunch_elevated(in_parent_console) {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("Error: {e}");
+                if should_wait_esc {
+                    console::wait_for_escape();
+                }
+                std::process::exit(1);
+            }
+        }
+    }
+
+    let exit_code = match run(&args) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            1
+        }
+    };
+
+    if should_wait_esc {
+        console::wait_for_escape();
+    }
+    if exit_code != 0 {
+        std::process::exit(exit_code);
+    }
+}
+
+fn run(args: &Args) -> Result<i32> {
     ui::init(args.no_sound);
     ui::banner();
     ui::sound(ui::Cue::Start);
@@ -183,7 +240,7 @@ fn main() -> Result<()> {
         let diag_path = state_dir.join("schema_diagnostics.json");
         fs::write(&diag_path, serde_json::to_string_pretty(&diag)?)?;
         ui::ok(&format!("wrote {}", diag_path.display()));
-        return Ok(());
+        return Ok(0);
     }
 
     // --- stage 1: offsets, interfaces, buttons, schemas, vtables -----------
@@ -738,14 +795,14 @@ fn main() -> Result<()> {
     if all_ok {
         ui::sound(ui::Cue::Success);
         ui::done(true, &format!("Dump complete for {build} — written to {}", out_dir.display()));
-        Ok(())
+        Ok(0)
     } else {
         ui::sound(ui::Cue::Failure);
         ui::done(
             false,
             &format!("Dump for {build} failed a check — see cs2-sdk.log in {}", out_dir.display()),
         );
-        std::process::exit(1);
+        Ok(1)
     }
 }
 
