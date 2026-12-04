@@ -1,9 +1,12 @@
 # build artifacts
 /target
 /build.log
-
-# in-progress logs (we keep the dumps/ folder itself — the latest
-# session is published with every release)
-dumps/**/logs/
 .xmake/
 build/
+
+# local generated SDK output & internal state (files stay on disk, not tracked by default)
+/sdk/
+/names.lock.toml
+
+# in-progress logs
+dumps/**/logs/

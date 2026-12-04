@@ -1,104 +1,126 @@
 # cs2-sdk
 
-External CS2 SDK generator. Attaches to a running `cs2.exe` (read-only) and
-emits an `include/` tree: schema classes, IDA-style signatures, offsets,
-interfaces + vtables, protobuf layouts, engine structs and a set of runtime
-catalogues (convars, game events, weapons, entities).
+External CS2 C++20 SDK generator. Attaches to a running `cs2.exe` (read-only via `memflow`)
+and emits a ready-to-use, header-only C++20 `sdk/` tree directly from in-memory Source 2
+schemas, signatures, interfaces, protobufs, and engine structures — without JSON as an
+intermediate build step.
 
-Live browser + API for the latest output: <https://cs2-sdk.com>.
-Documentation: the [wiki](https://github.com/scros22/cs2-universal-offsets/wiki)
-(mirrored in [`docs/`](docs/README.md)). A [Discord bot](discord-bot/README.md)
-answers from the same data.
+Full documentation lives in [`docs/`](docs/README.md) (and every generated `sdk/` folder
+also includes a self-contained `sdk/README.md` with copy-paste C++ examples).
 
-## What you get
+## What you get (`sdk/`)
 
-```
-include/
-├── manifest.json             # build number, modules, stage status, signature counts
-├── cs2.hpp                   # single-include amalgamation
-├── macros.hpp                # SCHEMA_FIELD helpers
-├── buttons.{hpp,json}        # kbutton table
-├── schemas/
-│   ├── <module>_dll.hpp      # per-module schema classes (size + field metadata)
-│   └── schemas.json          # structured classes/enums for tooling
-├── patterns/
-│   ├── patterns.json         # every signature: pattern, rva, prototype, prologue bytes
-│   └── patterns.hpp
-├── offsets/
-│   ├── offsets.{hpp,json}    # dwXxx globals (a2x-compatible) + RIP-relative sig globals
-│   └── offsets_all.json      # every resolved global, tagged global / signature / interface
-├── interfaces/
-│   ├── interfaces.hpp        # typed ifc::<module>::<Class> wrappers
-│   └── vtables.json          # primary vtable of every registered interface
-├── protobufs/protobufs.{hpp,json}
-├── engine/                   # hand-verified non-schema structs + drop-in .h each:
-│   └── engine_structs.json   #   CCSGOInput, CUserCmd, CCSGOUserCmdPB, CBaseUserCmdPB,
-│                             #   CSubtickMoveStep, CInButtonStatePB, CCSGOInputHistoryEntryPB,
-│                             #   CSGOInterpolationInfoPB, CMsgQAngle, CMsgVector, CViewSetup,
-│                             #   CSwapChainDx11
-├── impl/entity_system.hpp    # CGameEntitySystem helpers + CHandle<T>::Get() resolvers
-├── convars/convars.{json,hpp}      # every ConVar / ConCommand with type, value, flags
-├── gameevents/gameevents.json      # every registered game event + typed keys
-├── weapons/weapons.json            # CCSWeaponBaseVData of weapons present at dump time
-├── entities/entities.json          # live entity snapshot at dump time
-└── verified_features.json
+```text
+sdk/
+├── sdk.hpp                   # single-include umbrella header
+├── runtime.hpp               # static header-only runtime: SCHEMA_IN, pluggable SchemaManager,
+│                             #   get_interface(), find(), vfunc(), CHandle, CUtlVector, math types
+├── README.md                 # concise C++ usage guide with examples
+├── manifest.json             # build number, stage status, SDK counts, BuildReport
+├── interfaces.hpp            # sdk::interfaces::<module>::<Class> vtable structs
+├── offsets.hpp               # resolved global RVAs (offsets::<module>::Name)
+├── patterns.hpp              # IDA-style byte patterns (pattern::<module>::Name)
+├── buttons.hpp               # kbutton table
+├── convars.hpp               # ConVar / ConCommand catalogue
+├── protobufs.hpp             # packed protobuf message layouts
+├── engine/*.h                # hand-verified non-schema structs (CCSGOInput, CUserCmd, …)
+├── impl/entity_system.hpp    # CGameEntitySystem + CHandle<T>::Get() resolvers
+├── <module>/
+│   ├── module.hpp            # topologically ordered includes for the module
+│   ├── enums.hpp             # enum class definitions with exact underlying widths
+│   └── <ClassName>.hpp       # one class per file in namespace sdk::<module>
+└── .state/                   # internal state for signature self-healing & self-checks
 ```
 
-Drop the repo in as a git submodule and `#include "cs2-universal-offsets/include/cs2.hpp"`.
+Add `sdk/` to your C++20 include path and include one header:
+
+```cpp
+#include <sdk.hpp>
+
+void example() {
+    if (!sdk::SchemaManager::validate()) return;
+
+    auto* controller = CGameEntitySystem::GetLocalPlayer();
+    if (!controller) return;
+
+    if (auto* pawn = controller->get_player_pawn().Get()) {
+        int hp      = pawn->get_health();
+        bool scoped = pawn->is_scoped();
+        (void)hp; (void)scoped;
+    }
+
+    if (auto* input = sdk::get_interface<sdk::interfaces::inputsystem::CInputSystem>(
+            "inputsystem.dll", "InputSystemVersion001")) {
+        input->SetRelativeMouseMode(false);
+    }
+}
+```
 
 ## Build
 
-```
+```powershell
 cargo build --release
 ```
 
-Rust 2024 edition. Windows-only by default (uses `memflow-native`); pass
-`--connector` for other memflow connectors.
+Produces `target/release/cs2-sdk.exe` and `target/release/live.exe` (Rust 2024 edition).
 
 ## Run
 
-Windows MSVC builds request administrator privileges through UAC when opened from File Explorer.
+Start CS2 (enter a match/practice map for full weapon coverage), then run:
 
-Start CS2, then from an **elevated** prompt (memflow needs admin to open the
-process):
-
-```
+```powershell
 .\target\release\cs2-sdk.exe
 ```
 
-For the fullest weapons/entities catalogues, dump while in a match.
+- **From a console** (`PowerShell` / `cmd` / Windows Terminal): output stays in your parent
+  console (if the shell is not elevated, `cs2-sdk.exe` elevates via UAC and attaches output
+  back to the parent console automatically).
+- **Double-click `cs2-sdk.exe`**: opens its own console window and waits for **`ESC`**
+  before closing so you can inspect the output.
 
-| flag | default | what it does |
+| Flag | Default | Description |
 |---|---|---|
-| `-o, --output <DIR>` | `include` | output root |
-| `-p, --process-name <NAME>` | `cs2.exe` | target process |
-| `--skip-offsets` | off | skip interfaces/offsets/schemas |
-| `--skip-patterns` | off | skip the signature pass |
-| `--no-sound` | off | silence the UI cues |
-| `-v / -vv / -vvv` | warn | terminal log verbosity (the file log is always trace) |
+| `-f, --format <sdk\|legacy>` | `sdk` | Output format (`sdk` C++20 tree or `legacy` v2.1.x `include/`) |
+| `-o, --output <DIR>` | `sdk` (`include` for legacy) | Output directory |
+| `--legacy-json` | off | Also emit the legacy JSON + `schemas/*.hpp` contract for `cs2-sdk.com` / `discord-bot` / `heal.py` |
+| `--legacy-output <DIR>` | `include` | Target directory for `--legacy-json` |
+| `--diagnose-schemas` | off | Dump `type_scopes`, `global_scope` (`!GlobalTypes`), and base-class diagnostics to `.state/schema_diagnostics.json` |
+| `--overrides <PATH>` | `overrides.toml` | Manual accessor name overrides (`"Class::m_field" = "new_name"`) |
+| `--names-lock <PATH>` | `names.lock.toml` | Persistent lockfile keeping assigned accessor names stable across updates |
+| `--methods <PATH>` | `methods.toml` | Explicit method definitions (`ret`, `args`, `signature`, `is_vfunc`) |
+| `--layout` | off | Documented stub (requires field type byte sizes from `SchemaType`) |
+| `-p, --process-name <NAME>` | `cs2.exe` | Target process |
+| `--previous <DIR>` | `<out>/.state` | Previous dump/state directory for signature self-healing |
+| `--skip-offsets` / `--skip-patterns` | off | Skip individual analysis stages |
+| `--no-sound` | off | Silence UI audio cues |
+| `-v / -vv / -vvv` | warn | Terminal log verbosity |
 
-## How it stays correct across CS2 updates
+## How it stays accurate across CS2 updates
 
-* Signatures resolve by pattern (`Rel32` / `RipRel` / raw with `extra_off`).
-  Every published pattern matches exactly once in its module; the scanner
-  counts matches and reports any ambiguous pattern in the run log, and the
-  database is fixed before a release rather than published on the first hit.
-* Entries that resolve to the same function are folded into one published
-  name with the others listed as `aliases`; every alias still resolves in the
-  site search and the API.
-* Engine-struct function and instance addresses are looked up from the
-  signature pass by name, never hardcoded.
-* The weapon and entity walkers take their field offsets from the schema
-  dumped in the same run, and only fall back to last-known values (logged)
-  when the schema pass is skipped.
+- **Runtime schema resolution**: every class accessor uses `SCHEMA_IN(module, class, field, name, ...)`
+  keyed by `(module, class, field)` through `sdk::SchemaManager`, so game updates that only
+  shift field offsets do not require regenerating or recompiling consumer code.
+- **Per-module namespaces + `!GlobalTypes`**: each DLL lives in its own `sdk::<module>`
+  namespace (`sdk::client`, `sdk::server`, `sdk::global_types`, …), preserving distinct
+  layouts for same-named client/server classes.
+- **Deterministic output & stable names**: modules, classes (topological), fields, enums,
+  and methods are deterministically sorted, and `names.lock.toml` pins assigned accessor
+  names across updates.
+- **Strict signature uniqueness & self-healing**: every database pattern is checked for
+  uniqueness in `.text`; stale signatures re-anchor from `.state/patterns.json` prologues.
+- **Explicit method types**: class methods are emitted only from explicit `ret`/`args`
+  declarations (`methods.toml` or annotated `Pattern` entries), and virtual method slots
+  are resolved dynamically from `VTableMap` at dump time.
 
-## Output guarantees
+## Tests & Verification
 
-* `patterns/patterns.json`, `offsets/offsets.json` and `schemas/*.hpp` are the
-  public contract consumed by cs2-sdk.com - their shape will not break in a
-  minor version.
-* Every `.json` file is strict JSON; addresses are hex strings (`"0xB64A10"`).
-* Per-module schema headers with no classes or enums are skipped.
+```powershell
+cargo test
+cargo clippy --all-targets
+cargo build --release
+```
+
+Contract changes are tracked in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

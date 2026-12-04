@@ -26,6 +26,8 @@ use super::type_parser::{
 
 /// Static runtime header text (never generated dynamically).
 pub const STATIC_RUNTIME_HPP: &str = include_str!("runtime.hpp");
+/// Static SDK usage guide copied alongside `sdk.hpp`.
+pub const STATIC_README_MD: &str = include_str!("README.md");
 
 /// Optional extra generated headers to include from `sdk.hpp`.
 #[derive(Clone, Debug, Default)]
@@ -168,8 +170,9 @@ pub fn render_sdk(model: &SdkModel, extras: &ExtraIncludes) -> EmittedFiles {
     let mut files = EmittedFiles::new();
     let lookup = TypeLookup::from_model(model);
 
-    // Static runtime.hpp (copied verbatim).
+    // Static runtime.hpp and README.md (copied verbatim).
     files.insert("runtime.hpp".to_string(), STATIC_RUNTIME_HPP.to_string());
+    files.insert("README.md".to_string(), STATIC_README_MD.to_string());
 
     // Per-module headers.
     for (mod_ns, module) in &model.modules {

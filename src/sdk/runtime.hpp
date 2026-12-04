@@ -446,6 +446,39 @@ using ::matrix3x4_t;
 using ::matrix3x4a_t;
 
 // ----------------------------------------------------------------------------
+// Module base & CreateInterface helpers (runtime-resolved, update-resilient)
+// ----------------------------------------------------------------------------
+
+inline std::uintptr_t module_base(const char* module_name) noexcept {
+#ifdef _WIN32
+    if (!module_name) return 0;
+    return reinterpret_cast<std::uintptr_t>(GetModuleHandleA(module_name));
+#else
+    (void)module_name;
+    return 0;
+#endif
+}
+
+template <typename T>
+inline T* get_interface(const char* module_name, const char* interface_name) noexcept {
+#ifdef _WIN32
+    if (!module_name || !interface_name) return nullptr;
+    HMODULE mod = GetModuleHandleA(module_name);
+    if (!mod) return nullptr;
+    using CreateInterfaceFn = void*(__cdecl*)(const char*, int*);
+    auto create_iface = reinterpret_cast<CreateInterfaceFn>(
+        GetProcAddress(mod, "CreateInterface")
+    );
+    if (!create_iface) return nullptr;
+    return static_cast<T*>(create_iface(interface_name, nullptr));
+#else
+    (void)module_name;
+    (void)interface_name;
+    return nullptr;
+#endif
+}
+
+// ----------------------------------------------------------------------------
 // Virtual function call helper
 // ----------------------------------------------------------------------------
 

@@ -9,8 +9,8 @@ use cs2_sdk::analysis::{
 use cs2_sdk::output::interface_classes::{IfaceClass, Method as IfaceSlot};
 use cs2_sdk::patterns::{PatternHit, PatternReport, ResolveKind};
 use cs2_sdk::sdk::{
-    ExtraIncludes, MethodsConfig, NameOverrides, NamesLock, STATIC_RUNTIME_HPP, build_model,
-    layout_mode_error, render_sdk, write_sdk,
+    ExtraIncludes, MethodsConfig, NameOverrides, NamesLock, STATIC_README_MD, STATIC_RUNTIME_HPP,
+    build_model, layout_mode_error, render_sdk, write_sdk,
 };
 
 fn raw_field(name: &str, type_name: &str, offset: i32) -> RawField {
@@ -528,8 +528,8 @@ fn golden_fixture_matches_expected_tree() {
             fs::remove_dir_all(&golden_root).expect("clear golden dir");
         }
         for (rel, content) in &files {
-            // runtime.hpp is static in src/sdk/runtime.hpp; golden stores generated files only.
-            if rel == "runtime.hpp" {
+            // runtime.hpp and README.md are static files in src/sdk/; golden stores generated files only.
+            if rel == "runtime.hpp" || rel == "README.md" {
                 continue;
             }
             let target = golden_root.join(rel);
@@ -551,7 +551,7 @@ fn golden_fixture_matches_expected_tree() {
 
     let generated_no_runtime: BTreeMap<String, String> = files
         .into_iter()
-        .filter(|(k, _)| k != "runtime.hpp")
+        .filter(|(k, _)| k != "runtime.hpp" && k != "README.md")
         .map(|(k, v)| (k, normalize_lf(&v)))
         .collect();
 
@@ -676,6 +676,7 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
     assert!(files1["client/CBasePlayerController.hpp"].contains(r#"SCHEMA_IN("client.dll","#));
     assert!(files1["server/CBasePlayerController.hpp"].contains(r#"SCHEMA_IN("server.dll","#));
     assert_eq!(files1.get("runtime.hpp").map(String::as_str), Some(STATIC_RUNTIME_HPP));
+    assert_eq!(files1.get("README.md").map(String::as_str), Some(STATIC_README_MD));
 
     // Optionally dump to a temp dir when CS2_SYNTAX_CHECK_DIR is set so external C++ compiler checks can run.
     if let Ok(out_dir) = std::env::var("CS2_SYNTAX_CHECK_DIR") {
