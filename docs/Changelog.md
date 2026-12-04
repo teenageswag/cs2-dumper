@@ -2,6 +2,14 @@
 
 Each release carries a `cs2-sdk.exe` build and the dump for the CS2 build named in its title. Full notes are on the [releases page](https://github.com/scros22/cs2-universal-offsets/releases).
 
+## v3.0.0 — 2026-12-04 — Direct C++20 SDK generator (CS2 build 14201)
+
+- Rewrote the output pipeline into a direct, header-only C++20 SDK generator (`sdk/` by default, `--format sdk`) built from a unified in-memory `SdkModel` without JSON as an intermediate format.
+- Added per-module namespaces (`sdk::<module>`), full `!GlobalTypes` (`global_scope`) reading (5,108 classes and 1,101 enums on build 14201), `SCHEMA_IN(module, class, field, name, ...)` with `__VA_ARGS__`, pluggable `sdk::SchemaManager` with `validate()`, `sdk::get_interface<T>()`, and auto-bundled `sdk/README.md`.
+- Added `overrides.toml`, `names.lock.toml`, explicit `methods.toml` with dynamic vtable slot resolution, `--diagnose-schemas` (plus `GET /diagnose-schemas` in `live.exe`), `--legacy-json` / `--format legacy` backward compatibility, and `--layout` documented stub.
+- Improved Windows console UX: runs in parent console when launched from a shell, and waits for `ESC` on exit when double-clicked as `.exe`.
+- See root [`CHANGELOG.md`](../CHANGELOG.md) for the full contract migration details.
+
 ## v2.1.11 — 2026-11-24 — CS2 build 14201
 
 - Updated the dumper signatures (`HudDeathNotice_ClearNotices` in `client.dll`, `InternalProcessPacketEntities` in `engine2.dll` and `RemovePlayerItem` in `server.dll`) and regenerated the SDK for CS2 build 14201 (game version 1.42.0.1, client version 2000950).
