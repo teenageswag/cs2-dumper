@@ -647,6 +647,13 @@ fn handle(stream: &mut TcpStream, sess: &mut Session) -> Result<()> {
                 .collect();
             respond(stream, "200 OK", &serde_json::to_string_pretty(&arr)?);
         }
+        ("GET", "/diagnose-schemas") => {
+            let body = match cs2_sdk::analysis::diagnose_schemas(&mut sess.process) {
+                Ok(diag) => serde_json::to_string_pretty(&diag)?,
+                Err(e) => serde_json::to_string_pretty(&json!({ "error": e.to_string() }))?,
+            };
+            respond(stream, "200 OK", &body);
+        }
         ("GET", "/read") => {
             let params = parse_query(query);
             let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());

@@ -583,7 +583,10 @@ fn render_one_module(
             2 => if has_negative { "std::int16_t" } else { "std::uint16_t" },
             4 => if has_negative { "std::int32_t" } else { "std::uint32_t" },
             8 => if has_negative { "std::int64_t" } else { "std::uint64_t" },
-            _ => continue,
+            other => {
+                log::warn!("enum '{}' has non-standard alignment {}; falling back to 32-bit", e.name, other);
+                if has_negative { "std::int32_t" } else { "std::uint32_t" }
+            }
         };
 
         // Check for name collision with classes and append _e suffix if needed
