@@ -198,12 +198,12 @@ fn main() -> Result<()> {
             Ok(result) => {
                 ui::ok(&format!(
                     "interfaces: {} across {} modules",
-                    result.interfaces.iter().map(|(_, v)| v.len()).sum::<usize>(),
+                    result.interfaces.values().map(|v| v.len()).sum::<usize>(),
                     result.interfaces.len()
                 ));
                 ui::ok(&format!(
                     "offsets: {} across {} modules",
-                    result.offsets.iter().map(|(_, v)| v.len()).sum::<usize>(),
+                    result.offsets.values().map(|v| v.len()).sum::<usize>(),
                     result.offsets.len()
                 ));
                 let (cc, ec) = result.schemas.values().fold((0, 0), |(c, e), (cv, ev)| {
@@ -804,18 +804,19 @@ fn init_logging(out_dir: &Path, verbose: u8) -> Result<()> {
         2 => LevelFilter::Debug,
         _ => LevelFilter::Trace,
     };
-    let mut loggers: Vec<Box<dyn SharedLogger>> = Vec::new();
-    loggers.push(TermLogger::new(
-        term_level,
-        Config::default(),
-        TerminalMode::Mixed,
-        ColorChoice::Auto,
-    ));
-    loggers.push(WriteLogger::new(
-        LevelFilter::Warn,
-        Config::default(),
-        File::create(out_dir.join("cs2-sdk.log"))?,
-    ));
+    let loggers: Vec<Box<dyn SharedLogger>> = vec![
+        TermLogger::new(
+            term_level,
+            Config::default(),
+            TerminalMode::Mixed,
+            ColorChoice::Auto,
+        ),
+        WriteLogger::new(
+            LevelFilter::Warn,
+            Config::default(),
+            File::create(out_dir.join("cs2-sdk.log"))?,
+        ),
+    ];
     CombinedLogger::init(loggers).ok();
     Ok(())
 }

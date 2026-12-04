@@ -129,6 +129,9 @@ pub fn normalize_mod_key(raw: &str) -> String {
     out
 }
 
+/// Resolved methods grouped by `(module_ns, class_raw)`.
+pub type ResolvedMethodMap = BTreeMap<(String, String), Vec<Method>>;
+
 /// Resolve all explicit methods from `methods.toml` and annotated `PatternHit` entries.
 ///
 /// Returns:
@@ -138,7 +141,7 @@ pub fn resolve_methods(
     patterns: Option<&PatternReport>,
     vtables: Option<&VTableMap>,
     config: &MethodsConfig,
-) -> (BTreeMap<(String, String), Vec<Method>>, Vec<SkippedMethod>) {
+) -> (ResolvedMethodMap, Vec<SkippedMethod>) {
     let mut by_class: BTreeMap<(String, String), Vec<Method>> = BTreeMap::new();
     let mut skipped: Vec<SkippedMethod> = Vec::new();
     let mut configured_sigs: BTreeSet<String> = BTreeSet::new();

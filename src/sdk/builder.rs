@@ -538,7 +538,8 @@ fn topo_sort_classes(classes: Vec<Class>, report: &mut BuildReport) -> Vec<Class
 
     let mut ready: BTreeSet<String> = in_degree
         .iter()
-        .filter_map(|(name, &deg)| (deg == 0).then(|| name.clone()))
+        .filter(|&(_, &deg)| deg == 0)
+        .map(|(name, _)| name.clone())
         .collect();
 
     let mut order: Vec<String> = Vec::with_capacity(by_name.len());
