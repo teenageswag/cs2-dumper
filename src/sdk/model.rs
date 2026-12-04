@@ -155,13 +155,48 @@ pub enum MethodKind {
     },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InterfaceResolution {
+    /// Registered in a module's exported `CreateInterface` factory.
+    CreateInterface {
+        module: String,
+        interface_name: String,
+    },
+    /// Resolved at runtime via an IDA-style pattern (`sdk::find_rel32` or `sdk::find`).
+    Pattern {
+        module: String,
+        pattern: String,
+        rel32: Option<(usize, i64)>,
+        deref: bool,
+    },
+    /// No automatic runtime resolver available (pointer remains `nullptr`).
+    None,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InterfaceHelper {
+    pub name: String,
+    pub ret: String,
+    pub args: Vec<MethodArg>,
+    pub is_const: bool,
+    pub body: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct SdkInterface {
     pub module_raw: String,
     pub module_ns: String,
     pub iface_names: Vec<String>,
     pub cpp_name: String,
+    /// Deterministic `snake_case` field name on `sdk::Interfaces`.
+    pub field_name: String,
+    /// How `sdk::Interfaces::setup()` obtains this interface pointer automatically.
+    pub resolution: InterfaceResolution,
+    /// Whether this interface is required for `sdk::Interfaces::setup()` to report `true`.
+    pub required: bool,
     pub methods: Vec<InterfaceMethod>,
+    /// Non-virtual inline helper methods emitted inside the struct (zero vtable impact).
+    pub helpers: Vec<InterfaceHelper>,
 }
 
 #[derive(Clone, Debug)]

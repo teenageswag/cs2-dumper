@@ -659,12 +659,12 @@ fn run(args: &Args) -> Result<i32> {
             )?;
             extras.headers.push("protobufs.hpp".to_string());
         }
-        if !offset_map.is_empty() {
+        if !offset_map.is_empty() || !hits.is_empty() {
             let impl_dir = out_dir.join("impl");
             fs::create_dir_all(&impl_dir)?;
             fs::write(
                 impl_dir.join("entity_system.hpp"),
-                output::entity_system::render_sdk_hpp(build_number),
+                output::entity_system::render_sdk_hpp(build_number, hits, !offset_map.is_empty()),
             )?;
             extras.headers.push("impl/entity_system.hpp".to_string());
         }

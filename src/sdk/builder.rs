@@ -2,18 +2,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use heck::ToSnakeCase;
 use log::warn;
 
 use crate::analysis::{
     Class as RawClass, ClassMetadata, Enum as RawEnum, SchemaMap, VTableMap,
 };
 use crate::output::interface_classes::IfaceClass;
-use crate::patterns::PatternReport;
+use crate::patterns::{PatternHit, PatternReport, ResolveKind};
 
 use super::methods::{MethodsConfig, normalize_mod_key, resolve_methods};
 use super::model::{
-    BaseClassRef, BuildReport, Class, Enum, EnumMember, EnumUnderlying, Field, InterfaceMethod,
-    MethodArg, Module, OutOfBoundsField, SdkInterface, SdkModel, ShadowedField, UnresolvedBase,
+    BaseClassRef, BuildReport, Class, Enum, EnumMember, EnumUnderlying, Field, InterfaceHelper,
+    InterfaceMethod, InterfaceResolution, MethodArg, Module, OutOfBoundsField, SdkInterface,
+    SdkModel, ShadowedField, UnresolvedBase,
 };
 use super::naming::{NameOverrides, NamesLock, resolve_field_accessors, sanitize_accessor_ident};
 use super::type_parser::{parse_type, sanitize_cpp_ident};
@@ -297,7 +299,7 @@ pub fn build_model(
         }
     }
 
-    let interfaces = build_interfaces(iface_classes);
+    let interfaces = build_interfaces(iface_classes, patterns);
 
     SdkModel {
         build_number,
@@ -575,8 +577,16 @@ fn topo_sort_classes(classes: Vec<Class>, report: &mut BuildReport) -> Vec<Class
         .collect()
 }
 
-fn build_interfaces(iface_classes: &[IfaceClass]) -> Vec<SdkInterface> {
-    let mut grouped: BTreeMap<(String, String), SdkInterface> = BTreeMap::new();
+fn build_interfaces(
+    iface_classes: &[IfaceClass],
+    patterns: Option<&PatternReport>,
+) -> Vec<SdkInterface> {
+    struct GroupedIface {
+        iface: SdkInterface,
+        manual_patterns: Vec<String>,
+    }
+
+    let mut grouped: BTreeMap<(String, String), GroupedIface> = BTreeMap::new();
 
     for ic in iface_classes {
         let mod_ns = normalize_mod_key(&ic.module);
@@ -590,19 +600,21 @@ fn build_interfaces(iface_classes: &[IfaceClass]) -> Vec<SdkInterface> {
             .entry((mod_ns.clone(), cpp_name.clone()))
             .or_insert_with(|| {
                 let mut used_mnames: BTreeSet<String> = BTreeSet::new();
-                let methods = ic
+                let methods: Vec<InterfaceMethod> = ic
                     .methods
                     .iter()
                     .map(|m| {
-                        let (name, ret, args, curated) = curated_iface_method(&ic.module, &cpp_name, m.index)
-                            .unwrap_or_else(|| {
-                                let base = m
-                                    .name
-                                    .as_deref()
-                                    .map(sanitize_accessor_ident)
-                                    .unwrap_or_else(|| format!("method_{}", m.index));
-                                (base, "void".to_string(), Vec::new(), false)
-                            });
+                        let (name, ret, args, curated) =
+                            curated_iface_method(&ic.module, &cpp_name, m.index).unwrap_or_else(
+                                || {
+                                    let base = m
+                                        .name
+                                        .as_deref()
+                                        .map(sanitize_accessor_ident)
+                                        .unwrap_or_else(|| format!("method_{}", m.index));
+                                    (base, "void".to_string(), Vec::new(), false)
+                                },
+                            );
                         let final_name = if used_mnames.insert(name.clone()) {
                             name
                         } else {
@@ -619,22 +631,187 @@ fn build_interfaces(iface_classes: &[IfaceClass]) -> Vec<SdkInterface> {
                         }
                     })
                     .collect();
-                SdkInterface {
-                    module_raw: ic.module.clone(),
-                    module_ns: mod_ns.clone(),
-                    iface_names: Vec::new(),
-                    cpp_name: cpp_name.clone(),
-                    methods,
+
+                let helpers = curated_iface_helpers(&ic.module, &cpp_name, &methods, patterns);
+                let (default_field, required) = canonical_interface_field(&ic.module, &cpp_name)
+                    .map(|(f, req)| (f.to_string(), req))
+                    .unwrap_or_else(|| (derive_interface_field_name(&cpp_name), false));
+
+                GroupedIface {
+                    iface: SdkInterface {
+                        module_raw: ic.module.clone(),
+                        module_ns: mod_ns.clone(),
+                        iface_names: Vec::new(),
+                        cpp_name: cpp_name.clone(),
+                        field_name: default_field,
+                        resolution: InterfaceResolution::None,
+                        required,
+                        methods,
+                        helpers,
+                    },
+                    manual_patterns: Vec::new(),
                 }
             });
 
-        if !ic.manual && !entry.iface_names.contains(&ic.iface_name) {
-            entry.iface_names.push(ic.iface_name.clone());
-            entry.iface_names.sort();
+        if !ic.manual {
+            if !entry.iface.iface_names.contains(&ic.iface_name) {
+                entry.iface.iface_names.push(ic.iface_name.clone());
+                entry.iface.iface_names.sort();
+            }
+        } else if !entry.manual_patterns.contains(&ic.iface_name) {
+            entry.manual_patterns.push(ic.iface_name.clone());
+            entry.manual_patterns.sort();
         }
     }
 
-    grouped.into_values().collect()
+    // Resolve factory method (CreateInterface first, then pattern-backed singleton).
+    let mut out: Vec<SdkInterface> = grouped
+        .into_values()
+        .map(|mut g| {
+            if let Some(primary) = g.iface.iface_names.first() {
+                g.iface.resolution = InterfaceResolution::CreateInterface {
+                    module: g.iface.module_raw.clone(),
+                    interface_name: primary.clone(),
+                };
+            } else if let Some(report) = patterns {
+                for pat_name in &g.manual_patterns {
+                    if let Some(hit) = find_pattern_hit(report, pat_name, Some(&g.iface.module_raw)) {
+                        let rel32 = match hit.resolve_kind {
+                            ResolveKind::Rel32 { rel_off } | ResolveKind::RipRel { rel_off } => {
+                                Some((rel_off, hit.extra_off))
+                            }
+                            ResolveKind::None => None,
+                        };
+                        let pat_str = if rel32.is_some() {
+                            hit.pattern.clone()
+                        } else {
+                            hit.pattern_synth
+                                .clone()
+                                .unwrap_or_else(|| hit.pattern.clone())
+                        };
+                        g.iface.resolution = InterfaceResolution::Pattern {
+                            module: hit.module.clone(),
+                            pattern: pat_str,
+                            rel32,
+                            deref: false,
+                        };
+                        break;
+                    }
+                }
+            }
+            g.iface
+        })
+        .collect();
+
+    // Disambiguate colliding field_names deterministically across modules.
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for iface in &out {
+        *counts.entry(iface.field_name.clone()).or_insert(0) += 1;
+    }
+
+    let mut used_fields: BTreeSet<String> = ["setup", "is_ready", "reset"]
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+
+    for iface in &mut out {
+        let base = if counts.get(&iface.field_name).copied().unwrap_or(0) > 1
+            || used_fields.contains(&iface.field_name)
+        {
+            format!("{}_{}", iface.field_name, iface.module_ns)
+        } else {
+            iface.field_name.clone()
+        };
+
+        let mut final_name = base.clone();
+        let mut idx = 2usize;
+        while !used_fields.insert(final_name.clone()) {
+            final_name = format!("{}_{}", base, idx);
+            idx += 1;
+        }
+        iface.field_name = final_name;
+    }
+
+    out
+}
+
+fn find_pattern_hit<'a>(
+    report: &'a PatternReport,
+    name: &str,
+    module_filter: Option<&str>,
+) -> Option<&'a PatternHit> {
+    let want_mod = module_filter.map(normalize_mod_key);
+    report.hits.iter().find(|h| {
+        if !h.found {
+            return false;
+        }
+        let name_matches =
+            h.raw_name == name || h.name == name || h.aliases.iter().any(|a| a == name);
+        if !name_matches {
+            return false;
+        }
+        match &want_mod {
+            Some(m) => normalize_mod_key(&h.module) == *m,
+            None => true,
+        }
+    })
+}
+
+fn escape_cpp_literal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Canonical short field names on `sdk::Interfaces` for key Source 2 interfaces,
+/// paired with `required` (checked by `sdk::Interfaces::is_ready()`).
+fn canonical_interface_field(module: &str, class: &str) -> Option<(&'static str, bool)> {
+    match (module, class) {
+        ("schemasystem.dll", "CSchemaSystem") => Some(("schema_system", true)),
+        ("inputsystem.dll", "CInputSystem") => Some(("input_system", true)),
+        ("engine2.dll", "CEngineClient") => Some(("engine_client", true)),
+        ("tier0.dll", "CCvar") => Some(("convar", true)),
+        ("client.dll", "CCSGOInput") => Some(("csgo_input", false)),
+        ("engine2.dll", "CEnginePVSManager") => Some(("pvs_manager", false)),
+        ("panorama.dll", "CPanoramaUIEngine") => Some(("panorama_ui_engine", false)),
+        ("client.dll", "CSource2Client") => Some(("source2_client", false)),
+        ("client.dll", "CPrediction") => Some(("prediction", false)),
+        ("client.dll", "CCSInventoryManager") => Some(("inventory_manager", false)),
+        ("client.dll", "ClientModeCSNormal") => Some(("client_mode", false)),
+        ("engine2.dll", "CGameResourceService") => Some(("game_resource_service", false)),
+        ("engine2.dll", "CGameEventSystem") => Some(("game_event_system", false)),
+        ("materialsystem2.dll", "CMaterialSystem2") => Some(("material_system", false)),
+        ("scenesystem.dll", "CSceneSystem") => Some(("scene_system", false)),
+        ("resourcesystem.dll", "CResourceSystem") => Some(("resource_system", false)),
+        ("networksystem.dll", "CNetworkSystem") => Some(("network_system", false)),
+        ("localize.dll", "CLocalize") => Some(("localize", false)),
+        ("soundsystem.dll", "CSoundSystem") => Some(("sound_system", false)),
+        ("particles.dll", "CParticleSystemMgr") => Some(("particle_system_mgr", false)),
+        ("rendersystemdx11.dll", "CRenderDeviceMgrDx11") => Some(("render_device_mgr", false)),
+        ("animationsystem.dll", "CAnimationSystem") => Some(("animation_system", false)),
+        _ => None,
+    }
+}
+
+fn derive_interface_field_name(cpp_name: &str) -> String {
+    let trimmed = if cpp_name.len() >= 2
+        && cpp_name.starts_with('C')
+        && cpp_name.as_bytes()[1].is_ascii_uppercase()
+    {
+        &cpp_name[1..]
+    } else {
+        cpp_name
+    };
+    let snake = trimmed.to_snake_case();
+    sanitize_accessor_ident(&snake)
 }
 
 fn curated_iface_method(
@@ -660,4 +837,164 @@ fn curated_iface_method(
         )),
         _ => None,
     }
+}
+
+/// Non-virtual inline helper methods attached to key interface structs.
+/// Because they are non-virtual, they add zero bytes to the object/vtable layout.
+fn curated_iface_helpers(
+    module: &str,
+    class: &str,
+    methods: &[InterfaceMethod],
+    patterns: Option<&PatternReport>,
+) -> Vec<InterfaceHelper> {
+    let mut out = Vec::new();
+    let has_method = |name: &str| methods.iter().any(|m| m.name == name);
+
+    match (module, class) {
+        ("inputsystem.dll", "CInputSystem") => {
+            if has_method("SetRelativeMouseMode") {
+                out.push(InterfaceHelper {
+                    name: "set_relative_mouse_mode".into(),
+                    ret: "void".into(),
+                    args: vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+                    is_const: false,
+                    body: "SetRelativeMouseMode(enabled);".into(),
+                });
+            }
+        }
+        ("panorama.dll", "CPanoramaUIEngine") => {
+            if has_method("GetUIEngine") {
+                out.push(InterfaceHelper {
+                    name: "get_ui_engine".into(),
+                    ret: "void*".into(),
+                    args: Vec::new(),
+                    is_const: false,
+                    body: "return GetUIEngine();".into(),
+                });
+            }
+        }
+        ("engine2.dll", "CEnginePVSManager") => {
+            if has_method("SetPvsEnabled") {
+                out.push(InterfaceHelper {
+                    name: "set_pvs_enabled".into(),
+                    ret: "void".into(),
+                    args: vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+                    is_const: false,
+                    body: "SetPvsEnabled(enabled);".into(),
+                });
+            }
+        }
+        ("engine2.dll", "CEngineClient") => {
+            if let Some(report) = patterns {
+                if let Some(hit) = find_pattern_hit(report, "IsInGame", Some("engine2.dll")) {
+                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    out.push(InterfaceHelper {
+                        name: "is_in_game".into(),
+                        ret: "bool".into(),
+                        args: Vec::new(),
+                        is_const: true,
+                        body: format!(
+                            "using fn_t = bool(__fastcall*)(const void*);\n        static const auto fn = reinterpret_cast<fn_t>(::sdk::find(\"engine2.dll\", \"{}\"));\n        return fn ? fn(this) : false;",
+                            pat
+                        ),
+                    });
+                }
+                if let Some(hit) = find_pattern_hit(report, "Engine_IsConnected", Some("engine2.dll")) {
+                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    out.push(InterfaceHelper {
+                        name: "is_connected".into(),
+                        ret: "bool".into(),
+                        args: Vec::new(),
+                        is_const: true,
+                        body: format!(
+                            "using fn_t = bool(__fastcall*)(const void*);\n        static const auto fn = reinterpret_cast<fn_t>(::sdk::find(\"engine2.dll\", \"{}\"));\n        return fn ? fn(this) : false;",
+                            pat
+                        ),
+                    });
+                }
+            }
+        }
+        ("client.dll", "CCSGOInput") => {
+            if let Some(report) = patterns {
+                if let Some(hit) = find_pattern_hit(report, "GetViewAngles", Some("client.dll")) {
+                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    out.push(InterfaceHelper {
+                        name: "get_view_angles".into(),
+                        ret: "::sdk::QAngle".into(),
+                        args: vec![MethodArg { ty: "int".into(), name: "split_screen_slot = 0".into() }],
+                        is_const: false,
+                        body: format!(
+                            "using fn_t = ::sdk::QAngle*(__fastcall*)(void*, int);\n        static const auto fn = reinterpret_cast<fn_t>(::sdk::find(\"client.dll\", \"{}\"));\n        if (!fn) return {{}};\n        auto* ang = fn(this, split_screen_slot);\n        return ang ? *ang : ::sdk::QAngle{{}};",
+                            pat
+                        ),
+                    });
+                }
+                if let Some(hit) = find_pattern_hit(report, "SetViewAngles", Some("client.dll")) {
+                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    out.push(InterfaceHelper {
+                        name: "set_view_angles".into(),
+                        ret: "void".into(),
+                        args: vec![
+                            MethodArg { ty: "const ::sdk::QAngle&".into(), name: "angles".into() },
+                            MethodArg { ty: "int".into(), name: "split_screen_slot = 0".into() },
+                        ],
+                        is_const: false,
+                        body: format!(
+                            "using fn_t = void(__fastcall*)(void*, int, const ::sdk::QAngle*);\n        static const auto fn = reinterpret_cast<fn_t>(::sdk::find(\"client.dll\", \"{}\"));\n        if (fn) fn(this, split_screen_slot, &angles);",
+                            pat
+                        ),
+                    });
+                }
+            }
+        }
+        ("tier0.dll", "CCvar") => {
+            out.push(InterfaceHelper {
+                name: "setup".into(),
+                ret: "bool".into(),
+                args: Vec::new(),
+                is_const: false,
+                body: "return ::sdk::detail::ConVarCache::populate_from_cvar(this);".into(),
+            });
+            out.push(InterfaceHelper {
+                name: "get_convar".into(),
+                ret: "::sdk::CConVar*".into(),
+                args: vec![MethodArg { ty: "const char*".into(), name: "name".into() }],
+                is_const: false,
+                body: "return ::sdk::detail::ConVarCache::find(this, name);".into(),
+            });
+            out.push(InterfaceHelper {
+                name: "find_var".into(),
+                ret: "::sdk::CConVar*".into(),
+                args: vec![MethodArg { ty: "const char*".into(), name: "name".into() }],
+                is_const: false,
+                body: "return get_convar(name);".into(),
+            });
+            out.push(InterfaceHelper {
+                name: "convar_count".into(),
+                ret: "std::size_t".into(),
+                args: Vec::new(),
+                is_const: true,
+                body: "return ::sdk::detail::ConVarCache::count();".into(),
+            });
+        }
+        ("schemasystem.dll", "CSchemaSystem") => {
+            out.push(InterfaceHelper {
+                name: "global_type_scope".into(),
+                ret: "::sdk::CSchemaSystemTypeScope*".into(),
+                args: Vec::new(),
+                is_const: false,
+                body: "return ::sdk::vfunc<::sdk::CSchemaSystemTypeScope*>(this, 11);".into(),
+            });
+            out.push(InterfaceHelper {
+                name: "find_type_scope_for_module".into(),
+                ret: "::sdk::CSchemaSystemTypeScope*".into(),
+                args: vec![MethodArg { ty: "const char*".into(), name: "module_name".into() }],
+                is_const: false,
+                body: "return ::sdk::vfunc<::sdk::CSchemaSystemTypeScope*>(this, 13, module_name, nullptr);".into(),
+            });
+        }
+        _ => {}
+    }
+
+    out
 }

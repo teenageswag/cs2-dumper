@@ -1,8 +1,8 @@
 # CS2 C++20 SDK — Руководство по использованию
 
 Этот каталог содержит готовый header-only C++20 SDK для Counter-Strike 2.
-Офсеты полей схемы разрешаются в рантайме по `(module, class, field)` через `SchemaManager`,
-поэтому код на базе аксессоров переживает большинство обновлений игры без перегенерации.
+Интерфейсы (`sdk::Interfaces::*`), `EntitySystem`, кэш `ConVar`'ов и офсеты схемы (`SchemaManager`)
+инициализируются автоматически одним вызовом `sdk::setup()` — без ручных `get_interface(...)` и жёстких RVA.
 
 ## 1. Подключение и инициализация
 
@@ -12,12 +12,13 @@
 #include <sdk.hpp>
 ```
 
-При старте модуля (в `DllMain` / потоке инициализации) проверь готовность `SchemaManager`:
+При старте модуля (в потоке инициализации после инжекта) вызови **`sdk::setup()`**:
 
 ```cpp
 bool init_sdk() {
-    if (!sdk::SchemaManager::validate()) {
-        // schemasystem.dll ещё не загружен или изменился layout SchemaSystem
+    // Автоматически находит все интерфейсы (CreateInterface + паттерн-синглтоны),
+    // настраивает EntitySystem, загружает офсеты из SchemaSystem_001 и собирает кэш ConVar'ов.
+    if (!sdk::setup()) {
         return false;
     }
     return true;
@@ -34,16 +35,95 @@ bool init_sdk() {
 
 ---
 
-## 2. Локальный игрок: Controller и Pawn
+## 2. Готовые интерфейсы (`sdk::Interfaces`)
 
-`CGameEntitySystem` (подключается автоматически из `impl/entity_system.hpp`) даёт доступ
-к локальному контроллеру и списку сущностей, а `CHandle<T>::Get()` безопасно разыменовывает хендл:
+После `sdk::setup()` все указатели уже заполнены в `sdk::Interfaces` — вызывать `sdk::get_interface(...)` вручную больше не нужно:
+
+### Переключение мыши / курсора (`CInputSystem`)
+
+```cpp
+void set_menu_mouse(bool menu_open) {
+    if (!sdk::Interfaces::input_system) return;
+
+    // false — освободить курсор (меню открыто), true — вернуть захват мыши в игру
+    sdk::Interfaces::input_system->SetRelativeMouseMode(!menu_open);
+    // или в snake_case:
+    // sdk::Interfaces::input_system->set_relative_mouse_mode(!menu_open);
+}
+```
+
+### Проверка состояния игры (`CEngineClient`)
+
+```cpp
+bool in_match() {
+    auto* engine = sdk::Interfaces::engine_client;
+    return engine && engine->is_connected() && engine->is_in_game();
+}
+```
+
+### Углы обзора (`CCSGOInput` — найден автоматически по паттерну)
+
+```cpp
+void read_and_set_angles() {
+    auto* input = sdk::Interfaces::csgo_input;
+    if (!input) return;
+
+    sdk::QAngle angles = input->get_view_angles();
+    input->set_view_angles(angles);
+}
+```
+
+### Работа с ConVar'ами в рантайме (`CCvar`)
+
+```cpp
+bool is_sv_cheats_enabled() {
+    auto* cvar = sdk::Interfaces::convar;
+    if (!cvar) return false;
+
+    if (auto* sv_cheats = cvar->get_convar("sv_cheats")) {
+        return sv_cheats->value.bool_val;
+    }
+    return false;
+}
+```
+
+### Panorama UI и PVS Manager (и все остальные ~100+ интерфейсов)
+
+```cpp
+// Panorama UI
+void* ui_engine = sdk::Interfaces::panorama_ui_engine
+    ? sdk::Interfaces::panorama_ui_engine->GetUIEngine()
+    : nullptr;
+
+// Engine PVS Manager (найден автоматически по паттерну pPVSManager)
+if (sdk::Interfaces::pvs_manager) {
+    sdk::Interfaces::pvs_manager->SetPvsEnabled(false);
+}
+```
+
+> В `sdk::Interfaces` доступны статические указатели на **все** обнаруженные интерфейсы CS2 (`schema_system`, `input_system`, `engine_client`, `convar`, `csgo_input`, `pvs_manager`, `panorama_ui_engine`, `source2_client`, `prediction`, `inventory_manager`, `client_mode`, `material_system`, `scene_system`, `resource_system`, `network_system`, `localize` и др.). Вызов `sdk::Interfaces::setup()` идемпотентен — его можно вызывать повторно после подгрузки новых DLL (например `server.dll`).
+
+Для произвольного vtable-вызова на любом объекте также доступен `sdk::vfunc<Ret>(this_ptr, slot_index, args...)`:
+
+```cpp
+bool alive = sdk::vfunc<bool>(pawn, 155);
+```
+
+---
+
+## 3. Локальный игрок: Controller и Pawn (`sdk::EntitySystem`)
+
+`sdk::EntitySystem` (из `impl/entity_system.hpp`, также доступен по алиасу `CGameEntitySystem`) резолвит глобальные слоты через паттерны (`pGameEntitySystem`, `pLocalPlayerController`), а `CHandle<T>::Get()` безопасно разыменовывает хендлы:
 
 ```cpp
 #include <sdk.hpp>
 
 void inspect_local_player() {
-    auto* controller = CGameEntitySystem::GetLocalPlayer();
+    if (!sdk::Interfaces::engine_client || !sdk::Interfaces::engine_client->is_in_game()) {
+        return;
+    }
+
+    auto* controller = sdk::EntitySystem::get_local_player();
     if (!controller) return;
 
     // Поля контроллера (CCSPlayerController наследует CBasePlayerController)
@@ -54,8 +134,8 @@ void inspect_local_player() {
 
     if (!pawn_alive) return;
 
-    // Получение C_CSPlayerPawn из CHandle<C_CSPlayerPawn>
-    auto* pawn = controller->get_player_pawn().Get();
+    // Получение C_CSPlayerPawn напрямую или через CHandle
+    auto* pawn = sdk::EntitySystem::get_local_pawn(); // эквивалентно controller->get_player_pawn().Get()
     if (!pawn) return;
 
     // Поля из всей цепочки наследования: C_BaseEntity -> C_BasePlayerPawn -> C_CSPlayerPawnBase -> C_CSPlayerPawn
@@ -87,9 +167,7 @@ void inspect_local_player() {
 ```cpp
 void for_each_player() {
     for (int i = 1; i <= 64; ++i) {
-        auto* controller = reinterpret_cast<sdk::client::CCSPlayerController*>(
-            CGameEntitySystem::GetEntityByIndex(i)
-        );
+        auto* controller = sdk::EntitySystem::get_entity_by_index<sdk::client::CCSPlayerController>(i);
         if (!controller) continue;
 
         auto* pawn = controller->get_player_pawn().Get();
@@ -105,69 +183,9 @@ void for_each_player() {
 
 ---
 
-## 3. Интерфейсы (`CInputSystem`, `CEnginePVSManager`, `CPanoramaUIEngine`)
-
-### Пример: переключение курсора / режима мыши (`SetRelativeMouseMode`)
-
-**Способ 1 (рекомендуемый — переживает апдейты CS2 без перегенерации):**
-получение через `sdk::get_interface<T>(module, interface_name)` (вызывает `CreateInterface`):
-
-```cpp
-#include <sdk.hpp>
-
-void set_menu_mouse(bool menu_open) {
-    static auto* input_system = sdk::get_interface<sdk::interfaces::inputsystem::CInputSystem>(
-        "inputsystem.dll",
-        "InputSystemVersion001"
-    );
-    if (!input_system) return;
-
-    // false — освободить курсор (меню открыто), true — вернуть захват мыши в игру
-    input_system->SetRelativeMouseMode(!menu_open);
-}
-```
-
-**Способ 2 (через RVA текущего дампа из `offsets.hpp`):**
-
-```cpp
-auto base = sdk::module_base("inputsystem.dll");
-if (base) {
-    auto* input_system = reinterpret_cast<sdk::interfaces::inputsystem::CInputSystem*>(
-        base + offsets::inputsystem::InputSystemVersion001
-    );
-    input_system->SetRelativeMouseMode(false);
-}
-```
-
-### Другие типизированные интерфейсы из `interfaces.hpp`
-
-```cpp
-// Panorama UI
-auto* panorama = sdk::get_interface<sdk::interfaces::panorama::CPanoramaUIEngine>(
-    "panorama.dll", "PanoramaUIEngine001"
-);
-void* ui_engine = panorama ? panorama->GetUIEngine() : nullptr;
-
-// Engine PVS Manager (через RVA из offsets.hpp — не зарегистрирован в CreateInterface)
-if (auto engine_base = sdk::module_base("engine2.dll")) {
-    auto* pvs = reinterpret_cast<sdk::interfaces::engine2::CEnginePVSManager*>(
-        engine_base + offsets::engine2::pPVSManager
-    );
-    pvs->SetPvsEnabled(false);
-}
-```
-
-Для произвольного vtable-вызова на любом объекте доступен `sdk::vfunc<Ret>(this_ptr, slot_index, args...)`:
-
-```cpp
-bool alive = sdk::vfunc<bool>(pawn, 155);
-```
-
----
-
 ## 4. Сигнатуры (`patterns.hpp`) и поиск функций (`sdk::find`)
 
-В `patterns.hpp` лежат IDA-паттерны в `pattern::<module>::<Name>`. Поиск в памяти делается через `sdk::find`:
+В `patterns.hpp` лежат IDA-паттерны в `pattern::<module>::<Name>`. Поиск в памяти делается через `sdk::find` / `sdk::find_rel32`:
 
 ```cpp
 #include <sdk.hpp>
@@ -176,29 +194,13 @@ void* get_create_move_addr() {
     static void* addr = sdk::find("client.dll", pattern::client::CreateMove.data());
     return addr;
 }
-
-void* get_set_view_angles_addr() {
-    static void* addr = sdk::find("client.dll", pattern::client::SetViewAngles.data());
-    return addr;
-}
 ```
 
 ---
 
 ## 5. Структуры движка (`engine/*.h`) и глобальные оффсеты (`offsets.hpp`)
 
-Не-схемные структуры (`CCSGOInput`, `CUserCmd`, `CBaseUserCmdPB`, `CViewSetup`, `CSwapChainDx11` и др.) лежат в `engine/*.h` и уже подключены в `sdk.hpp`:
-
-```cpp
-#include <sdk.hpp>
-
-sdk::QAngle read_view_angles() {
-    auto client = sdk::module_base("client.dll");
-    if (!client) return {};
-    auto input_addr = client + CCSGOInput::kInstance_rva;
-    return *reinterpret_cast<sdk::QAngle*>(input_addr + CCSGOInput::m_angViewAngles);
-}
-```
+Не-схемные структуры (`CCSGOInput`, `CUserCmd`, `CBaseUserCmdPB`, `CViewSetup`, `CSwapChainDx11` и др.) лежат в `engine/*.h` и уже подключены в `sdk.hpp`.
 
 ---
 
@@ -211,8 +213,9 @@ sdk::QAngle read_view_angles() {
 
 ---
 
-## 7. Кастомизация и свой `SchemaManager`
+## 7. Кастомизация, диагностика и свой `SchemaManager`
 
+- **Логгер диагностики** (опционально): `sdk::set_logger([](const char* lvl, const char* msg) { ... });` — если не задан, SDK полностью «молчалив» и не тянет внешних зависимостей.
 - **Переименование полей**: добавь строки `"Class::m_field" = "my_name"` в `overrides.toml` перед запуском генератора.
 - **Стабильность имён**: `names.lock.toml` автоматически сохраняет выданные имена между апдейтами CS2.
 - **Методы классов**: описываются явно (`ret`, `args`, `signature`, опционально `is_vfunc = true`) в `methods.toml`.

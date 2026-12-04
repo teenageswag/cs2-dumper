@@ -44,21 +44,19 @@ Add `sdk/` to your include paths (`-Isdk` / `/I sdk`) with `-std=c++20` / `/std:
 #include <sdk.hpp>
 
 bool on_attach() {
-    if (!sdk::SchemaManager::validate()) {
+    // One-shot initialization: interfaces, EntitySystem, SchemaManager, ConVar cache
+    if (!sdk::setup()) {
         return false;
     }
 
-    if (auto* ctrl = CGameEntitySystem::GetLocalPlayer()) {
-        if (auto* pawn = ctrl->get_player_pawn().Get()) {
+    sdk::Interfaces::input_system->SetRelativeMouseMode(false);
+
+    if (sdk::Interfaces::engine_client->is_in_game()) {
+        if (auto* pawn = sdk::EntitySystem::get_local_pawn()) {
             int hp      = pawn->get_health();
             bool scoped = pawn->is_scoped();
             (void)hp; (void)scoped;
         }
-    }
-
-    if (auto* input = sdk::get_interface<sdk::interfaces::inputsystem::CInputSystem>(
-            "inputsystem.dll", "InputSystemVersion001")) {
-        input->SetRelativeMouseMode(false);
     }
     return true;
 }

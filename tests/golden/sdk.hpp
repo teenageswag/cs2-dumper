@@ -10,3 +10,32 @@ namespace sdk { inline constexpr std::uint32_t k_build = 14201; }
 #include "client/module.hpp"
 
 #include "interfaces.hpp"
+
+namespace sdk {
+
+/// One-shot SDK initialization: resolves game interfaces, initializes
+/// EntitySystem, loads/validates SchemaManager offsets, and populates
+/// the runtime ConVar cache.
+inline bool setup() {
+    bool ok = true;
+    ok = Interfaces::setup() && ok;
+    ok = SchemaManager::validate() && ok;
+    if (Interfaces::convar) {
+        Interfaces::convar->setup();
+    }
+    return ok;
+}
+
+#ifndef SDK_CUSTOM_SCHEMA_MANAGER
+inline bool setup(SchemaManager::ValidationFailCallback on_missing_schema) {
+    bool ok = true;
+    ok = Interfaces::setup() && ok;
+    ok = SchemaManager::validate(on_missing_schema) && ok;
+    if (Interfaces::convar) {
+        Interfaces::convar->setup();
+    }
+    return ok;
+}
+#endif // SDK_CUSTOM_SCHEMA_MANAGER
+
+} // namespace sdk

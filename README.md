@@ -37,21 +37,23 @@ Add `sdk/` to your C++20 include path and include one header:
 ```cpp
 #include <sdk.hpp>
 
-void example() {
-    if (!sdk::SchemaManager::validate()) return;
+void example(bool menu_open) {
+    // Resolves all interfaces, EntitySystem, SchemaManager, and ConVar cache in one call
+    if (!sdk::setup()) return;
 
-    auto* controller = CGameEntitySystem::GetLocalPlayer();
-    if (!controller) return;
+    sdk::Interfaces::input_system->SetRelativeMouseMode(!menu_open);
 
-    if (auto* pawn = controller->get_player_pawn().Get()) {
+    if (!sdk::Interfaces::engine_client->is_in_game()) return;
+
+    if (auto* pawn = sdk::EntitySystem::get_local_pawn()) {
         int hp      = pawn->get_health();
         bool scoped = pawn->is_scoped();
         (void)hp; (void)scoped;
     }
 
-    if (auto* input = sdk::get_interface<sdk::interfaces::inputsystem::CInputSystem>(
-            "inputsystem.dll", "InputSystemVersion001")) {
-        input->SetRelativeMouseMode(false);
+    if (auto* sv_cheats = sdk::Interfaces::convar->get_convar("sv_cheats")) {
+        bool cheats = sv_cheats->value.bool_val;
+        (void)cheats;
     }
 }
 ```

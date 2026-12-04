@@ -24,37 +24,41 @@ struct CInputSystem {
 } // namespace sdk::interfaces::inputsystem
 ```
 
-### Calling an interface (recommended: runtime `CreateInterface`)
+### Automatic resolution via `sdk::Interfaces` (recommended)
 
-`sdk::get_interface<T>(module, name)` (in `sdk/runtime.hpp`) resolves the singleton via
-`CreateInterface` at runtime, so it survives CS2 updates without regenerating offsets:
+You do **not** need to call `sdk::get_interface(...)` or add module RVAs manually.
+`sdk/interfaces.hpp` generates `sdk::Interfaces` with pre-typed `static inline` pointers for every
+discovered interface (both `CreateInterface`-registered and pattern-backed singletons like
+`CCSGOInput` and `CEnginePVSManager`). Call `sdk::setup()` once (or `sdk::Interfaces::setup()`),
+then use the pointers directly:
 
 ```cpp
 #include <sdk.hpp>
 
-void toggle_cursor(bool show_cursor) {
-    static auto* input = sdk::get_interface<sdk::interfaces::inputsystem::CInputSystem>(
-        "inputsystem.dll", "InputSystemVersion001"
-    );
-    if (input) {
-        input->SetRelativeMouseMode(!show_cursor);
+void frame(bool show_cursor) {
+    sdk::Interfaces::input_system->SetRelativeMouseMode(!show_cursor);
+
+    if (sdk::Interfaces::engine_client->is_in_game()) {
+        sdk::QAngle angles = sdk::Interfaces::csgo_input->get_view_angles();
+        (void)angles;
+    }
+
+    if (auto* sv_cheats = sdk::Interfaces::convar->get_convar("sv_cheats")) {
+        (void)sv_cheats->value.bool_val;
+    }
+
+    if (sdk::Interfaces::pvs_manager) {
+        sdk::Interfaces::pvs_manager->SetPvsEnabled(false);
     }
 }
 ```
 
-### Calling via `offsets.hpp` RVA (including vtable-only singletons)
+Calling `sdk::Interfaces::setup()` is idempotent — calling it again fills in pointers for any DLLs
+loaded later (e.g. `server.dll`) without overwriting already-resolved pointers.
 
-For interfaces not exposed via `CreateInterface` (like `CEnginePVSManager`), use the RVA
-in `sdk/offsets.hpp`:
+### Manual `sdk::get_interface<T>(module, name)`
 
-```cpp
-if (auto engine_base = sdk::module_base("engine2.dll")) {
-    auto* pvs = reinterpret_cast<sdk::interfaces::engine2::CEnginePVSManager*>(
-        engine_base + offsets::engine2::pPVSManager
-    );
-    pvs->SetPvsEnabled(false);
-}
-```
+For custom or unlisted interfaces, `sdk::get_interface<T>(module, name)` remains available in `sdk/runtime.hpp`.
 
 ## Dynamic vfunc resolution for schema class methods
 

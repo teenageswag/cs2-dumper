@@ -307,10 +307,10 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
     schemas.insert("client.dll".to_string(), (client_classes, client_enums));
 
     let patterns = PatternReport {
-        total: 4,
-        found: 3,
-        unique_functions: 3,
-        modules: vec!["client.dll".into()],
+        total: 10,
+        found: 9,
+        unique_functions: 9,
+        modules: vec!["client.dll".into(), "engine2.dll".into()],
         hits: vec![
             make_hit(
                 "C_BaseEntity_UpdateSubclass",
@@ -336,6 +336,47 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             ),
             // Missing pattern — must NOT emit method, recorded in BuildReport::skipped_methods
             make_hit("C_CSPlayerPawn_BrokenPattern", "client.dll", false, None, None),
+            // Engine / input helpers + pattern-backed singletons for sdk::Interfaces
+            make_hit(
+                "IsInGame",
+                "engine2.dll",
+                true,
+                Some(0x4010),
+                Some("48 8B 05 ? ? ? ? 48 85 C0 74 15 80 B8 3F 14"),
+            ),
+            make_hit(
+                "Engine_IsConnected",
+                "engine2.dll",
+                true,
+                Some(0x4020),
+                Some("48 8B 05 ? ? ? ? 48 85 C0 74 0B 83 B8 30 02 00 00 02 0F"),
+            ),
+            make_hit(
+                "GetViewAngles",
+                "client.dll",
+                true,
+                Some(0x5010),
+                Some("4C 8B C1 85 D2 74 08 48 8D 05 ? ? ? ? C3 8B"),
+            ),
+            make_hit(
+                "SetViewAngles",
+                "client.dll",
+                true,
+                Some(0x5020),
+                Some("85 D2 75 3D 48 63 81 50 0B 00 00 F2 41 0F 10 00"),
+            ),
+            PatternHit {
+                resolve: "rip_rel",
+                resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+                pattern: "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05".into(),
+                ..make_hit("pCSGOInputInstance", "client.dll", true, Some(0x2574560), None)
+            },
+            PatternHit {
+                resolve: "rip_rel",
+                resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+                pattern: "48 8D 0D ? ? ? ? 33 D2 FF 50".into(),
+                ..make_hit("pPVSManager", "engine2.dll", true, Some(0x6B9110), None)
+            },
         ],
     };
 
@@ -360,16 +401,71 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
     );
     vtables.insert("client.dll".into(), client_vts);
 
-    let iface_classes = vec![IfaceClass {
-        module: "inputsystem.dll".into(),
-        iface_name: "InputSystemVersion001".into(),
-        rtti_class: Some("CInputSystem".into()),
-        methods: vec![
-            IfaceSlot { index: 0, name: Some("Connect".into()) },
-            IfaceSlot { index: 76, name: None },
-        ],
-        manual: false,
-    }];
+    let iface_classes = vec![
+        IfaceClass {
+            module: "inputsystem.dll".into(),
+            iface_name: "InputSystemVersion001".into(),
+            rtti_class: Some("CInputSystem".into()),
+            methods: vec![
+                IfaceSlot { index: 0, name: Some("Connect".into()) },
+                IfaceSlot { index: 76, name: None },
+            ],
+            manual: false,
+        },
+        IfaceClass {
+            module: "engine2.dll".into(),
+            iface_name: "Source2EngineToClient001".into(),
+            rtti_class: Some("CEngineClient".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: false,
+        },
+        IfaceClass {
+            module: "tier0.dll".into(),
+            iface_name: "VEngineCvar007".into(),
+            rtti_class: Some("CCvar".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: false,
+        },
+        IfaceClass {
+            module: "schemasystem.dll".into(),
+            iface_name: "SchemaSystem_001".into(),
+            rtti_class: Some("CSchemaSystem".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: false,
+        },
+        IfaceClass {
+            module: "client.dll".into(),
+            iface_name: "pCSGOInputInstance".into(),
+            rtti_class: Some("CCSGOInput".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: true,
+        },
+        IfaceClass {
+            module: "engine2.dll".into(),
+            iface_name: "pPVSManager".into(),
+            rtti_class: Some("CEnginePVSManager".into()),
+            methods: vec![
+                IfaceSlot { index: 0, name: None },
+                IfaceSlot { index: 6, name: None },
+            ],
+            manual: true,
+        },
+        // Cross-module interface name collision test (client vs server CEmptyWorldService)
+        IfaceClass {
+            module: "client.dll".into(),
+            iface_name: "EmptyWorldService001_Client".into(),
+            rtti_class: Some("CEmptyWorldService".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: false,
+        },
+        IfaceClass {
+            module: "server.dll".into(),
+            iface_name: "EmptyWorldService001_Server".into(),
+            rtti_class: Some("CEmptyWorldService".into()),
+            methods: vec![IfaceSlot { index: 0, name: None }],
+            manual: false,
+        },
+    ];
 
     let overrides = NameOverrides::load_toml_str(
         r#""C_CSPlayerPawn::m_ArmorValue" = "get_armor""#,
@@ -501,6 +597,75 @@ fn fixture_enforces_build_report_rules_and_determinism() {
     // Layout mode returns documented stub error.
     let err_msg = layout_mode_error().to_string();
     assert!(err_msg.contains("--layout") && err_msg.contains("SchemaType"));
+}
+
+#[test]
+fn interfaces_registry_and_setup_are_generated_automatically() {
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let mut lock = NamesLock::empty();
+    let model = build_model(
+        &schemas,
+        Some(&patterns),
+        Some(&vtables),
+        &ifaces,
+        &overrides,
+        &mut lock,
+        &methods_cfg,
+        Some(14201),
+    );
+    let files = render_sdk(&model, &ExtraIncludes::default());
+
+    let ifaces_hpp = files
+        .get("interfaces.hpp")
+        .expect("interfaces.hpp must be emitted");
+    assert!(ifaces_hpp.contains("class Interfaces {"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::inputsystem::CInputSystem* input_system = nullptr;"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::engine2::CEngineClient* engine_client = nullptr;"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::tier0::CCvar* convar = nullptr;"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::schemasystem::CSchemaSystem* schema_system = nullptr;"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::client::CCSGOInput* csgo_input = nullptr;"));
+    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::engine2::CEnginePVSManager* pvs_manager = nullptr;"));
+    // Disambiguated cross-module collision:
+    assert!(ifaces_hpp.contains("empty_world_service_client = nullptr;"));
+    assert!(ifaces_hpp.contains("empty_world_service_server = nullptr;"));
+    // CreateInterface + Pattern auto-resolution inside setup():
+    assert!(ifaces_hpp.contains(r#"::sdk::get_interface<::sdk::interfaces::inputsystem::CInputSystem>("inputsystem.dll", "InputSystemVersion001")"#));
+    assert!(ifaces_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05", 3, 0)"#));
+    assert!(ifaces_hpp.contains(r#"::sdk::find_rel32("engine2.dll", "48 8D 0D ? ? ? ? 33 D2 FF 50", 3, 0)"#));
+    // Non-virtual curated helpers:
+    assert!(ifaces_hpp.contains("bool is_in_game() const noexcept"));
+    assert!(ifaces_hpp.contains("bool is_connected() const noexcept"));
+    assert!(ifaces_hpp.contains("::sdk::QAngle get_view_angles(int split_screen_slot = 0) noexcept"));
+    assert!(ifaces_hpp.contains("void set_view_angles(const ::sdk::QAngle& angles, int split_screen_slot = 0) noexcept"));
+    assert!(ifaces_hpp.contains("::sdk::CConVar* get_convar(const char* name) noexcept"));
+
+    let sdk_hpp = files.get("sdk.hpp").expect("sdk.hpp must be emitted");
+    assert!(sdk_hpp.contains("inline bool setup()"));
+    assert!(sdk_hpp.contains("Interfaces::setup()"));
+    assert!(sdk_hpp.contains("SchemaManager::validate()"));
+    assert!(sdk_hpp.contains("Interfaces::convar->setup()"));
+
+    // Pattern-backed EntitySystem rendering:
+    let es_hits = vec![
+        PatternHit {
+            resolve: "rip_rel",
+            resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+            pattern: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?".into(),
+            ..make_hit("pGameEntitySystem", "client.dll", true, Some(0x27145B0), None)
+        },
+        PatternHit {
+            resolve: "rip_rel",
+            resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+            pattern: "48 8B 05 ? ? ? ? 41 89 BE".into(),
+            ..make_hit("pLocalPlayerController", "client.dll", true, Some(0x2536300), None)
+        },
+    ];
+    let es_hpp = cs2_sdk::output::entity_system::render_sdk_hpp(Some(14201), &es_hits, false);
+    assert!(es_hpp.contains("class EntitySystem {"));
+    assert!(es_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?", 3, 0)"#));
+    assert!(es_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 8B 05 ? ? ? ? 41 89 BE", 3, 0)"#));
+    assert!(es_hpp.contains("get_local_pawn()"));
+    assert!(es_hpp.contains("using CGameEntitySystem = ::sdk::EntitySystem;"));
 }
 
 #[test]
