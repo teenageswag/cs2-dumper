@@ -7,7 +7,7 @@ use chrono::Utc;
 
 use crate::analysis::*;
 
-mod buttons;
+pub mod buttons;
 
 pub mod amalgamation;
 pub mod convars;

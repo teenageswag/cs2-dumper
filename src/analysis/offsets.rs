@@ -184,6 +184,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires live cs2.exe process"]
     fn build_number() -> Result<()> {
         let mut process = setup()?;
 
@@ -199,6 +200,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires live cs2.exe process"]
     fn global_vars() -> Result<()> {
         let mut process = setup()?;
 
@@ -220,6 +222,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires live cs2.exe process"]
     fn local_controller() -> Result<()> {
         let mut process = setup()?;
 
@@ -244,6 +247,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires live cs2.exe process"]
     fn local_pawn() -> Result<()> {
         #[derive(Pod)]
         #[repr(C)]
@@ -286,6 +290,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires live cs2.exe process"]
     fn window_size() -> Result<()> {
         let mut process = setup()?;
 

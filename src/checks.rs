@@ -403,7 +403,15 @@ pub fn run<P: Process + MemoryView>(
     }
 
     // --- weapons snapshot (informational) ---------------------------------
-    let weapons = fs::read_to_string(out_dir.join("weapons").join("weapons.json"))
+    let weapons_path = {
+        let state_path = out_dir.join(".state").join("weapons.json");
+        if state_path.exists() {
+            state_path
+        } else {
+            out_dir.join("weapons").join("weapons.json")
+        }
+    };
+    let weapons = fs::read_to_string(weapons_path)
         .ok()
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
         .and_then(|v| v.get("weapon_count").and_then(|c| c.as_u64()));
@@ -468,7 +476,12 @@ pub fn run<P: Process + MemoryView>(
         })).collect::<Vec<_>>()).unwrap_or_default(),
         "note": "Written by cs2-sdk after every dump. `ok` is false when a check failed; warnings list what to look at. The auto-dump pipeline adds `update`, `auto_healed` and `known_issues`.",
     });
-    fs::write(out_dir.join("status.json"), serde_json::to_string_pretty(&status)?)?;
+    let status_path = if out_dir.join(".state").exists() && !out_dir.join("schemas").exists() {
+        out_dir.join(".state").join("status.json")
+    } else {
+        out_dir.join("status.json")
+    };
+    fs::write(status_path, serde_json::to_string_pretty(&status)?)?;
     Ok(ok)
 }
 
