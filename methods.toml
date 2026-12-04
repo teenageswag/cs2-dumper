@@ -1,0 +1,20 @@
+# Manual method definitions for generated C++ SDK classes.
+#
+# Virtual methods use `vfunc` (vtable slot index):
+#   [[method]]
+#   class = "C_CSPlayerPawn"
+#   module = "client"
+#   method = "is_alive"
+#   ret = "bool"
+#   args = []
+#   vfunc = 155
+#
+# Pattern-backed methods reference a signature in src/patterns/database.rs
+# and override or supplement its return type and argument list:
+#   [[method]]
+#   signature = "C_BaseEntity_UpdateSubclass"
+#   class = "C_BaseEntity"
+#   module = "client"
+#   method = "update_subclass"
+#   ret = "void"
+#   args = []

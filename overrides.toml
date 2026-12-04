@@ -1,0 +1,8 @@
+# Manual accessor name overrides for the generated C++ SDK.
+#
+# Format:
+#   "ClassName::m_fieldName" = "custom_accessor_name"
+#   "module::ClassName::m_fieldName" = "custom_accessor_name"
+#
+# Example:
+#   "C_CSPlayerPawn::m_iHealth" = "get_health"
