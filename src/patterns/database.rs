@@ -1344,6 +1344,37 @@ pub static CS2_PATTERNS: &[Pattern] = &[
     Pattern { name: "SetPostProcessVector",                 module: "engine2.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 66 0F 6E CA 49 8B F8 66 0F 70 C9 00 8B F2 48 8B D9 45 33 C9 48 8B C1 66 66 0F 1F 84 00 00 00 00 00 66 0F 6F C1 4C 8D 15 ? ? ? ? 66 0F 76 00 0F 50 C8 85 C9 75 ? 41 FF C1 48 83 C0 10 41 83 F9 02", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_180246030(__m128i *a1, unsigned int a2, __m128i *a3)", ..Pattern::DEFAULT},
 
     // ============================================================================
+    // gameoverlayrenderer64.dll
+    // ============================================================================
+    Pattern {
+        name: "DXGISwapChain_Present",
+        module: "gameoverlayrenderer64.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 54 41 56 41 57 48 83 EC ? 41 8B F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DXGISwapChain_ResizeBuffers",
+        module: "gameoverlayrenderer64.dll",
+        needle: "40 53 55 56 57 41 54 41 56 41 57 48 83 EC ? 44 8B E2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DXGICreateSwapChain",
+        module: "gameoverlayrenderer64.dll",
+        needle: "40 53 55 56 57 48 83 EC ? 48 8B F9 49 8B F1 48 8D 0D ? ? ? ? 49 8B D8 48 8B EA E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8B 05 ? ? ? ? 4C 8B CE 4C 8B C3 48 8B D5 48 8B CF FF D0 8B D8 85 C0 78 ? 48 85 F6 74 ? 48 83 3E ? 74 ? 48 8B D5 48 8B CE E8 ? ? ? ? 8B C3 48 83 C4 ? 5F 5E 5D 5B C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 83 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+
+    // ============================================================================
     // inputsystem.dll
     // ============================================================================
     Pattern {
@@ -1357,6 +1388,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
     },
     Pattern { name: "pInputSystem",                      module: "inputsystem.dll", needle: "48 89 05 ? ? ? ? 33 C0", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
     Pattern { name: "pInputSystemSvc",                   module: "inputsystem.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 33 DB", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "RelativeMouseMode",
+        module: "inputsystem.dll",
+        needle: "48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 0F B6 F2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "SDL_EventHandler",
         module: "inputsystem.dll",
@@ -1809,4 +1849,5 @@ pub static CS2_PATTERNS: &[Pattern] = &[
     Pattern { name: "C_BaseEntity_GetHitBoxSet", module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 8B DA 48 8B F9 E8 ? ? ? ? 48 8B F0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808FD710(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
     Pattern { name: "C_BaseEntity_UpdateBodyGroupChoice", module: "client.dll", needle: "E8 ? ? ? ? 48 8B 9C 24 ? ? ? ? 4C 8B B4 24 ? ? ? ? 48 83 C4", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180911290(__int64 a1)", ..Pattern::DEFAULT},
     Pattern { name: "C_CSWeaponBase_UpdateCompositeMaterialSet", module: "client.dll", needle: "40 55 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1807FE300(__int64 a1, char a2)", ..Pattern::DEFAULT},
+    Pattern { name: "MouseInput", module: "client.dll", needle: "40 53 48 83 EC 20 80 B9 BC 0B 00 00 00 48 8B D9 0F 85 81 00 00 00 48 8B 0D", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
 ];

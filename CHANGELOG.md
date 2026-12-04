@@ -2,7 +2,7 @@
 
 Все заметные изменения публичного контракта и архитектуры `cs2-sdk` фиксируются здесь.
 
-## v3.0.0 — 2026-12-05
+## v3.1.0 — 2026-12-05
 
 ### Автоматическая инициализация SDK (`sdk::setup()` и `sdk::Interfaces`)
 - **`sdk::Interfaces` (`sdk/interfaces.hpp`)**: генерируется готовый класс со `static inline` указателями на все обнаруженные интерфейсы (`schema_system`, `input_system`, `engine_client`, `convar`, `csgo_input`, `pvs_manager`, `panorama_ui_engine` и все остальные 100+ интерфейсов) и методом `sdk::Interfaces::setup()`, который сам вызывает `CreateInterface` и `sdk::find_rel32` (для паттерн-синглтонов вроде `CCSGOInput` / `CEnginePVSManager`) без ручных `sdk::get_interface(...)`.
@@ -17,6 +17,12 @@
 - **Исправления `sdk/runtime.hpp`**:
   - Исправлен memory layout `CUtlVector<T>` (`size` на `+0x0`, `data_ptr` на `+0x8`, `sizeof == 0x18`, подтверждено `static_assert`) и `CNetworkUtlVectorBase<T>`.
   - `SchemaManager::init()` / `setup()` теперь использует проверенный обход `CSchemaSystemTypeScope::p_declared_classes` (`+0x470`/`+0x478`) с fallback на `UtlTsHash` (`+0x560`), добавлены `get_offset() -> std::optional<std::ptrdiff_t>`, `sdk::fnv1a::hash`, `RepeatedPtrField<T>`, операторы `Vector`/`QAngle`, `PAD(size)` и опциональный `sdk::set_logger(...)`.
+- **Новые паттерны в базе (`src/patterns/database.rs`)**:
+  - `gameoverlayrenderer64.dll`: `DXGISwapChain_Present`, `DXGISwapChain_ResizeBuffers`, `DXGICreateSwapChain`
+  - `inputsystem.dll`: `RelativeMouseMode`
+  - `client.dll`: `MouseInput`
+
+## v3.0.0 — 2026-12-04
 
 ### Изменения публичного контракта (Breaking by default, сохранена совместимость через флаги)
 - **Новый формат вывода по умолчанию (`--format sdk`, каталог `sdk/`)**:
