@@ -1,14 +1,62 @@
-//! Minimal, smooth terminal UI for the universal dumper.
+//! Dual-mode terminal UI & structured event bus for `cs2-sdk`.
 //!
-//! Everything prints on the default terminal background (black/dark) with
-//! light text and a small set of accent colors.  Uses only ANSI escape
-//! codes so there is no extra crate dependency and Windows 10+ conhost +
-//! Windows Terminal both render it correctly.
+//! - In **headless / `--run` mode** (no sink registered), renders clean ANSI
+//!   output directly to stdout with Windows 10+ VT processing.
+//! - In **interactive TUI mode** (`set_sink(Some(tx))`), forwards every UI call
+//!   as a structured [`UiEvent`] over an `mpsc::Sender` so the TUI renders
+//!   live progress bars, pipeline steppers, and scrollable logs at 60 FPS
+//!   without any raw stdout corruption.
 
 use std::io::{self, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, OnceLock};
 
 // ---------------------------------------------------------------------------
-// ANSI palette
+// Structured events for interactive TUI sink
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug)]
+pub enum UiEvent {
+    Section(String),
+    Kv { key: String, value: String },
+    Ok(String),
+    Warn(String),
+    Err(String),
+    Progress { done: usize, total: usize, label: String },
+    ProgressClear,
+    Found { name: String, addr: u64, detail: String },
+    NotFound { name: String, reason: String },
+    Divider,
+    Done { ok: bool, msg: String },
+}
+
+static SINK: OnceLock<Mutex<Option<Sender<UiEvent>>>> = OnceLock::new();
+
+/// Install or clear the live TUI event sink.
+pub fn set_sink(sink: Option<Sender<UiEvent>>) {
+    let lock = SINK.get_or_init(|| Mutex::new(None));
+    if let Ok(mut guard) = lock.lock() {
+        *guard = sink;
+    }
+}
+
+fn emit_event(ev: UiEvent) -> bool {
+    let Some(lock) = SINK.get() else {
+        return false;
+    };
+    let Ok(guard) = lock.lock() else {
+        return false;
+    };
+    if let Some(tx) = guard.as_ref() {
+        let _ = tx.send(ev);
+        return true;
+    }
+    false
+}
+
+// ---------------------------------------------------------------------------
+// ANSI palette (for headless `--run` stdout mode)
 // ---------------------------------------------------------------------------
 
 pub const RESET: &str = "\x1b[0m";
@@ -34,15 +82,17 @@ pub const WARN: &str = "!";
 
 pub const HLINE: &str = "─";
 
-static mut NO_SOUND: bool = false;
+static NO_SOUND: AtomicBool = AtomicBool::new(false);
 
-/// Enable Windows 10+ virtual-terminal processing so ANSI codes render.
+/// Enable Windows 10+ virtual-terminal processing and configure sound cues.
 pub fn init(no_sound: bool) {
-    unsafe {
-        NO_SOUND = no_sound;
-    }
+    NO_SOUND.store(no_sound, Ordering::Relaxed);
     #[cfg(windows)]
     enable_vt();
+}
+
+pub fn set_sound_enabled(enabled: bool) {
+    NO_SOUND.store(!enabled, Ordering::Relaxed);
 }
 
 #[cfg(windows)]
@@ -95,7 +145,7 @@ pub enum Cue {
 }
 
 pub fn sound(cue: Cue) {
-    if unsafe { NO_SOUND } {
+    if NO_SOUND.load(Ordering::Relaxed) {
         return;
     }
     match cue {
@@ -128,15 +178,26 @@ fn flush() {
 const WIDTH: usize = 72;
 
 pub fn banner() {
+    if SINK
+        .get()
+        .and_then(|l| l.lock().ok())
+        .map(|g| g.is_some())
+        .unwrap_or(false)
+    {
+        return;
+    }
     let v = env!("CARGO_PKG_VERSION");
     println!();
     println!("    {FG_GOLD}{BOLD} ▄█▀▀▀█▄{RESET}");
     println!("    {FG_GOLD}{BOLD}██      {RESET}   {BOLD}{FG_WHITE}cs2-sdk{RESET} {FG_GOLD}v{v}{RESET}");
-    println!("    {FG_GOLD}{BOLD}██      {RESET}   {FG_GRAY}CS2 SDK generator · https://cs2-sdk.com{RESET}");
+    println!("    {FG_GOLD}{BOLD}██      {RESET}   {FG_GRAY}CS2 C++23 SDK generator · https://cs2-sdk.com{RESET}");
     println!("    {FG_GOLD}{BOLD} ▀█▄▄▄█▀{RESET}");
 }
 
 pub fn section(title: &str) {
+    if emit_event(UiEvent::Section(title.to_string())) {
+        return;
+    }
     let used = title.chars().count() + 5;
     println!();
     println!(
@@ -146,26 +207,46 @@ pub fn section(title: &str) {
 }
 
 pub fn kv(key: &str, value: &str) {
+    if emit_event(UiEvent::Kv {
+        key: key.to_string(),
+        value: value.to_string(),
+    }) {
+        return;
+    }
     println!(
         "    {FG_GRAY}{BULLET}{RESET} {FG_SOFT}{key:<18}{RESET} {FG_WHITE}{value}{RESET}"
     );
 }
 
 pub fn ok(msg: &str) {
+    if emit_event(UiEvent::Ok(msg.to_string())) {
+        return;
+    }
     println!("    {FG_GREEN}{CHECK}{RESET} {FG_WHITE}{msg}{RESET}");
 }
 
 pub fn warn(msg: &str) {
+    if emit_event(UiEvent::Warn(msg.to_string())) {
+        return;
+    }
     println!("    {FG_YELLOW}{WARN}{RESET} {FG_WHITE}{msg}{RESET}");
 }
 
 pub fn err(msg: &str) {
+    if emit_event(UiEvent::Err(msg.to_string())) {
+        return;
+    }
     println!("    {FG_RED}{CROSS}{RESET} {FG_WHITE}{msg}{RESET}");
 }
 
-
 /// Closing line of a run: one sentence, coloured by outcome.
 pub fn done(ok: bool, msg: &str) {
+    if emit_event(UiEvent::Done {
+        ok,
+        msg: msg.to_string(),
+    }) {
+        return;
+    }
     println!();
     if ok {
         println!("  {FG_GREEN}{BOLD}{CHECK} {msg}{RESET}");
@@ -177,6 +258,13 @@ pub fn done(ok: bool, msg: &str) {
 
 /// Redrawable progress line (carriage return, no newline).
 pub fn progress(done: usize, total: usize, label: &str) {
+    if emit_event(UiEvent::Progress {
+        done,
+        total,
+        label: label.to_string(),
+    }) {
+        return;
+    }
     const BAR: usize = 34;
     let pct = if total == 0 {
         1.0
@@ -197,6 +285,9 @@ pub fn progress(done: usize, total: usize, label: &str) {
 }
 
 pub fn progress_clear() {
+    if emit_event(UiEvent::ProgressClear) {
+        return;
+    }
     print!("\r{}\r", " ".repeat(110));
     flush();
 }
@@ -213,6 +304,13 @@ fn trim_label(s: &str, max: usize) -> String {
 }
 
 pub fn found(name: &str, addr: u64, detail: &str) {
+    if emit_event(UiEvent::Found {
+        name: name.to_string(),
+        addr,
+        detail: detail.to_string(),
+    }) {
+        return;
+    }
     progress_clear();
     println!(
         "    {FG_GREEN}{CHECK}{RESET} {FG_SOFT}{name:<44}{RESET} {FG_RULE}{ARROW}{RESET} \
@@ -221,6 +319,12 @@ pub fn found(name: &str, addr: u64, detail: &str) {
 }
 
 pub fn not_found(name: &str, reason: &str) {
+    if emit_event(UiEvent::NotFound {
+        name: name.to_string(),
+        reason: reason.to_string(),
+    }) {
+        return;
+    }
     progress_clear();
     println!(
         "    {FG_RED}{CROSS}{RESET} {FG_WHITE}{name:<44}{RESET} {DIM}{FG_GRAY}{reason}{RESET}"
@@ -228,5 +332,8 @@ pub fn not_found(name: &str, reason: &str) {
 }
 
 pub fn divider() {
+    if emit_event(UiEvent::Divider) {
+        return;
+    }
     println!("  {FG_RULE}{}{RESET}", HLINE.repeat(WIDTH));
 }

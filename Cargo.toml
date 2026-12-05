@@ -1,8 +1,8 @@
 [package]
 name = "cs2-sdk"
-version = "4.0.0"
+version = "4.1.0"
 edition = "2024"
-description = "CS2 SDK generator — ergonomic C++23 SDK dumped externally from a live process."
+description = "CS2 SDK generator — ergonomic C++23 SDK with interactive TUI dumped externally from a live process."
 
 [[bin]]
 name = "cs2-sdk"
@@ -18,12 +18,14 @@ test = false
 anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
+crossterm = "0.28"
 heck = "0.5"
 iced-x86 = { version = "1.21", default-features = false, features = ["std", "decoder"] }
 log = "0.4"
 memflow = "0.2"
 pelite = "0.10"
 phf = { version = "0.13", features = ["macros"] }
+ratatui = "0.29"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 simplelog = "0.12"

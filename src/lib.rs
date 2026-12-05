@@ -1,8 +1,11 @@
 pub mod analysis;
 pub mod checks;
+pub mod config;
 pub mod console;
 pub mod memory;
 pub mod patterns;
+pub mod pipeline;
+pub mod process_probe;
 pub mod sdk;
 pub mod source2;
 pub mod ui;
