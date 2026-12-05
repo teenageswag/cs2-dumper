@@ -1,224 +1,205 @@
-# CS2 C++20 SDK — Руководство по использованию
+# CS2 C++23 SDK — Руководство по использованию
 
-Этот каталог содержит готовый header-only C++20 SDK для Counter-Strike 2.
-Интерфейсы (`sdk::Interfaces::*`), `EntitySystem`, кэш `ConVar`'ов и офсеты схемы (`SchemaManager`)
-инициализируются автоматически одним вызовом `sdk::setup()` — без ручных `get_interface(...)` и жёстких RVA.
+Этот каталог содержит готовый, самодостаточный **C++23 SDK** для Counter-Strike 2,
+сгенерированный утилитой `cs2-sdk` напрямую из памяти игры.
 
-## 1. Подключение и инициализация
+- **Устойчив к обновлениям**: все смещения полей схемы (`SCHEMA` / `SCHEMA_IN`), `ConVar`,
+  интерфейсы, `EntitySystem`, `HitboxSystem`, `TraceManager` и методы классов резолвятся
+  в рантайме через `SchemaManager`, `CreateInterface` и `sdk::Patterns::*` — без жёстких RVA.
+- **Два режима генерации**:
+  - по умолчанию: модульные пары **`.h` + `.cpp`** (быстрая компиляция);
+  - с флагом `--header-only`: полностью **header-only** (`.h` с inline-реализациями, без `.cpp`).
+- **Встроенный C++23 логгер**: лежит в `vendor/logger/` и подключается через `core/log.h`
+  (можно подменить внешним через `#define SDK_EXTERNAL_LOGGER`).
 
-Добавь каталог `sdk/` в include paths проекта (стандарт **C++20**) и подключи единый заголовок:
+---
 
-```cpp
-#include <sdk.hpp>
+## 1. Структура `sdk/`
+
+```text
+sdk/
+├── sdk.h / sdk.cpp                 # Единая точка входа: #include <sdk.h>, SDK::setup()
+├── core/                           # Самодостаточное ядро: log.h, macros.h, fnv1a.h, math.h,
+│                                   #   types.h, memory.{h,cpp} (PE-секционный сканнер)
+├── vendor/logger/                  # Встроенный C++23 логгер
+├── patterns/patterns.h             # IDA-паттерны: sdk::Patterns::<Module>::<CONST>
+├── schema/schema.{h,cpp}           # SchemaManager + макросы SCHEMA / SCHEMA_IN (mutable + const)
+├── interfaces/                     # CEngineClient, CInputSystem, ISchemaSystem, Interfaces::*
+│   └── all_interfaces.h            # Опциональный каталог всех vtable-интерфейсов CS2
+├── convars/convars.{h,cpp}         # CConVar + IEngineCvar (паттерновый + fallback по списку)
+├── structs/                        # Реальные C++ структуры движка (с static_assert):
+│                                   #   utl_vector.h, repeated_ptr_field.h, c_user_cmd.{h,cpp},
+│                                   #   c_csgo_input.{h,cpp}, c_view_setup.h, c_swap_chain_dx11.h
+├── classes/
+│   ├── entities.{h,cpp}            # Фасад сущностей + короткие алиасы и встроенные хелперы
+│   ├── players.{h,cpp}             # Фасад игроков + короткие алиасы и встроенные хелперы
+│   └── modules/<mod>{,_enums}.h    # Все классы и enum'ы по модулям (sdk::<module>::*)
+└── functions/                      # Functions, EntitySystem, HitboxSystem, TraceManager
 ```
 
-При старте модуля (в потоке инициализации после инжекта) вызови **`sdk::setup()`**:
+---
+
+## 2. Подключение к проекту (C++23)
+
+### Вариант A — по умолчанию (`.h` + `.cpp`)
+
+1. Добавь каталог `sdk/` в include paths (`/I sdk` или `-Isdk`) и включи стандарт **C++23** (`/std:c++23` в MSVC / `-std=c++23` в Clang).
+2. Добавь `.cpp`-файлы из `sdk/` в сборку (например, через CMake):
+
+```cmake
+file(GLOB_RECURSE CS2_SDK_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/*.cpp"
+)
+# vendor/logger — header-only, его пустые .cpp-заглушки можно не добавлять
+list(FILTER CS2_SDK_SOURCES EXCLUDE REGEX ".*/vendor/logger/.*")
+
+target_sources(my_module PRIVATE ${CS2_SDK_SOURCES})
+target_include_directories(my_module PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sdk")
+target_compile_features(my_module PRIVATE cxx_std_23)
+```
+
+### Вариант B — `--header-only`
+
+Сгенерируй SDK командой `cs2-sdk.exe --header-only`, добавь `sdk/` в include paths (стандарт **C++23**) и просто подключи `#include <sdk.h>` — никаких `.cpp` добавлять не нужно.
+
+### Опциональные макросы конфигурации
+
+Задаются **до** `#include <sdk.h>` (или через `-D`):
+
+- `SDK_EXTERNAL_LOGGER` — использовать свой `<logger/logger.h>` вместо встроенного `vendor/logger/logger.h`.
+- `SDK_NO_EXCEPTIONS` — отключить `throw std::out_of_range` при ненайденном поле схемы (вернёт безопасный `static thread_local` dummy-объект с записью в лог).
+
+---
+
+## 3. Инициализация и базовое использование
 
 ```cpp
-bool init_sdk() {
-    // Автоматически находит все интерфейсы (CreateInterface + паттерн-синглтоны),
-    // настраивает EntitySystem, загружает офсеты из SchemaSystem_001 и собирает кэш ConVar'ов.
-    if (!sdk::setup()) {
+#include <sdk.h>
+
+bool on_attach() {
+    // 1. Один вызов: инициализирует Interfaces, SchemaManager, ConVar-кэш и Functions
+    if (!sdk::SDK::setup()) {
         return false;
     }
     return true;
 }
-```
 
-Если нужен только один модуль (быстрее компиляция), можно подключать точечно:
+void on_frame(bool menu_open) {
+    using namespace sdk;
 
-```cpp
-#include <client/C_CSPlayerPawn.hpp>
-#include <client/CCSPlayerController.hpp>
-#include <interfaces.hpp>
-```
+    // Обновляет SDK::local_player_pawn, predicted_eye_position, cam_view_angles
+    SDK::update_local_state();
 
----
-
-## 2. Готовые интерфейсы (`sdk::Interfaces`)
-
-После `sdk::setup()` все указатели уже заполнены в `sdk::Interfaces` — вызывать `sdk::get_interface(...)` вручную больше не нужно:
-
-### Переключение мыши / курсора (`CInputSystem`)
-
-```cpp
-void set_menu_mouse(bool menu_open) {
-    if (!sdk::Interfaces::input_system) return;
-
-    // false — освободить курсор (меню открыто), true — вернуть захват мыши в игру
-    sdk::Interfaces::input_system->SetRelativeMouseMode(!menu_open);
-    // или в snake_case:
-    // sdk::Interfaces::input_system->set_relative_mouse_mode(!menu_open);
-}
-```
-
-### Проверка состояния игры (`CEngineClient`)
-
-```cpp
-bool in_match() {
-    auto* engine = sdk::Interfaces::engine_client;
-    return engine && engine->is_connected() && engine->is_in_game();
-}
-```
-
-### Углы обзора (`CCSGOInput` — найден автоматически по паттерну)
-
-```cpp
-void read_and_set_angles() {
-    auto* input = sdk::Interfaces::csgo_input;
-    if (!input) return;
-
-    sdk::QAngle angles = input->get_view_angles();
-    input->set_view_angles(angles);
-}
-```
-
-### Работа с ConVar'ами в рантайме (`CCvar`)
-
-```cpp
-bool is_sv_cheats_enabled() {
-    auto* cvar = sdk::Interfaces::convar;
-    if (!cvar) return false;
-
-    if (auto* sv_cheats = cvar->get_convar("sv_cheats")) {
-        return sv_cheats->value.bool_val;
+    // Курсор / мышь (CInputSystem — слот резолвится динамически через паттерн)
+    if (Interfaces::input_system) {
+        Interfaces::input_system->set_relative_mouse_mode(!menu_open);
     }
-    return false;
-}
-```
 
-### Panorama UI и PVS Manager (и все остальные ~100+ интерфейсов)
-
-```cpp
-// Panorama UI
-void* ui_engine = sdk::Interfaces::panorama_ui_engine
-    ? sdk::Interfaces::panorama_ui_engine->GetUIEngine()
-    : nullptr;
-
-// Engine PVS Manager (найден автоматически по паттерну pPVSManager)
-if (sdk::Interfaces::pvs_manager) {
-    sdk::Interfaces::pvs_manager->SetPvsEnabled(false);
-}
-```
-
-> В `sdk::Interfaces` доступны статические указатели на **все** обнаруженные интерфейсы CS2 (`schema_system`, `input_system`, `engine_client`, `convar`, `csgo_input`, `pvs_manager`, `panorama_ui_engine`, `source2_client`, `prediction`, `inventory_manager`, `client_mode`, `material_system`, `scene_system`, `resource_system`, `network_system`, `localize` и др.). Вызов `sdk::Interfaces::setup()` идемпотентен — его можно вызывать повторно после подгрузки новых DLL (например `server.dll`).
-
-Для произвольного vtable-вызова на любом объекте также доступен `sdk::vfunc<Ret>(this_ptr, slot_index, args...)`:
-
-```cpp
-bool alive = sdk::vfunc<bool>(pawn, 155);
-```
-
----
-
-## 3. Локальный игрок: Controller и Pawn (`sdk::EntitySystem`)
-
-`sdk::EntitySystem` (из `impl/entity_system.hpp`, также доступен по алиасу `CGameEntitySystem`) резолвит глобальные слоты через паттерны (`pGameEntitySystem`, `pLocalPlayerController`), а `CHandle<T>::Get()` безопасно разыменовывает хендлы:
-
-```cpp
-#include <sdk.hpp>
-
-void inspect_local_player() {
-    if (!sdk::Interfaces::engine_client || !sdk::Interfaces::engine_client->is_in_game()) {
+    if (!Interfaces::engine_client || !Interfaces::engine_client->is_in_game()) {
         return;
     }
 
-    auto* controller = sdk::EntitySystem::get_local_player();
-    if (!controller) return;
+    // Локальный игрок через EntitySystem + короткие алиасы (CCSPlayerController / CCSPlayerPawn)
+    auto* controller = EntitySystem::get_local_player();
+    auto* pawn       = EntitySystem::get_local_pawn();
+    if (!controller || !pawn) return;
 
-    // Поля контроллера (CCSPlayerController наследует CBasePlayerController)
-    std::uint64_t steam_id = controller->get_steam_id();
-    const char* name       = controller->get_player_name().data(); // std::array<char, 128>
-    bool pawn_alive        = controller->get_pawn_is_alive();
-    (void)steam_id; (void)name;
+    int hp      = pawn->get_health();
+    int armor   = pawn->get_armor_value();
+    bool scoped = pawn->is_scoped();
+    Vector3 eye = pawn->get_eye_position();
 
-    if (!pawn_alive) return;
+    // Const-корректный доступ к схеме и касты через as<T>()
+    const CCSPlayerPawn* cpawn = pawn;
+    int hp_const = cpawn->get_health();
+    auto* base   = pawn->as<CBaseEntity>();
 
-    // Получение C_CSPlayerPawn напрямую или через CHandle
-    auto* pawn = sdk::EntitySystem::get_local_pawn(); // эквивалентно controller->get_player_pawn().Get()
-    if (!pawn) return;
-
-    // Поля из всей цепочки наследования: C_BaseEntity -> C_BasePlayerPawn -> C_CSPlayerPawnBase -> C_CSPlayerPawn
-    int   hp      = pawn->get_health();
-    int   team    = pawn->get_team_num();
-    int   armor   = pawn->get_armor_value();
-    bool  scoped  = pawn->is_scoped();
-    float flash   = pawn->get_flash_duration();
-
-    // Позиция в мире через CGameSceneNode
-    if (auto* node = pawn->get_game_scene_node()) {
-        sdk::Vector origin = node->get_abs_origin();
-        bool dormant       = node->get_dormant();
-        (void)origin; (void)dormant;
+    // Оружие и vdata (смещение WeaponVData резолвится паттерном)
+    if (auto* ws = pawn->get_weapon_services()) {
+        if (auto* wep = EntitySystem::get_entity_by_handle<CCSWeapon>(ws->get_active_weapon())) {
+            if (auto* vdata = wep->get_weapon_data(); vdata && wep->can_fire()) {
+                float dmg = static_cast<float>(vdata->get_damage());
+                (void)dmg;
+            }
+        }
     }
 
-    // Активное оружие через CPlayer_WeaponServices
-    if (auto* weapons = pawn->get_weapon_services()) {
-        auto* active = weapons->get_active_weapon().Get();
-        (void)active;
+    // ConVar в рантайме
+    if (Interfaces::convar) {
+        if (auto* sv_cheats = Interfaces::convar->get_convar("sv_cheats")) {
+            bool cheats = sv_cheats->value.bool_val;
+            (void)cheats;
+        }
     }
 
-    (void)hp; (void)team; (void)armor; (void)scoped; (void)flash;
+    (void)hp; (void)hp_const; (void)armor; (void)scoped; (void)eye; (void)base;
 }
 ```
 
-### Перебор всех игроков в матче
+---
+
+## 4. Хитбоксы, трассировка и `CUserCmd`
 
 ```cpp
-void for_each_player() {
-    for (int i = 1; i <= 64; ++i) {
-        auto* controller = sdk::EntitySystem::get_entity_by_index<sdk::client::CCSPlayerController>(i);
-        if (!controller) continue;
+#include <sdk.h>
 
-        auto* pawn = controller->get_player_pawn().Get();
-        if (!pawn || pawn->get_health() <= 0) continue;
+void aim_example(sdk::CCSPlayerPawn* target, sdk::CUserCmd* cmd) {
+    using namespace sdk;
 
-        int team = pawn->get_team_num(); // 2 = T, 3 = CT
-        (void)team;
+    auto* local = EntitySystem::get_local_pawn();
+    if (!local || !target) return;
+
+    Vector3 eye = local->get_eye_position();
+    if (auto head = HitboxSystem::get_hitbox_position(target, HITBOX_HEAD)) {
+        auto vis = TraceManager::is_visible(eye, *head, local, target);
+        if (vis && *vis && cmd) {
+            QAngle ang = Math::calc_angle(eye, *head);
+            cmd->set_input_history(&ang, EntitySystem::get_local_player(), target, 0.0f);
+        }
     }
 }
 ```
 
-> **Про `client` и `server`:** классы каждого модуля лежат в своём namespace (`sdk::client::*`, `sdk::server::*`, `sdk::global_types::*`). Одноимённые классы (например `CBasePlayerController`) не конфликтуют и передают правильное имя DLL в `SCHEMA_IN`.
+---
+
+## 5. Модульные пространства имён и короткие алиасы
+
+- Каждый модуль Source 2 живёт в своём namespace (`sdk::client::*`, `sdk::server::*`, `sdk::global_types::*`, `sdk::engine2::*`, ...).
+- Одноимённые классы в `client.dll` и `server.dll` (например `CBasePlayerController`) не конфликтуют и передают точное имя DLL в `SCHEMA_IN`.
+- Наиболее частые клиентские классы имеют короткие алиасы прямо в `namespace sdk` (через `classes/entities.h` и `classes/players.h`):
+  `CEntityInstance`, `CBaseEntity`, `CBaseModelEntity`, `CBasePlayerPawn`, `CCSPlayerPawn`,
+  `CCSPlayerController`, `CCSWeapon`, `CCSWeaponGun`, `CCSWeaponBaseVData`, `CC4`,
+  `CPlayerWeaponServices`, `CPlayerItemServices`, `CPlayerMovementServices`,
+  `CGameSceneNode`, `CSkeletonInstance`, `CModelState`, `CCollisionProperty`.
+- Для остальных модулей просто подключи нужный заголовок:
+  ```cpp
+  #include <classes/modules/server.h>
+  sdk::server::CBasePlayerController* srv_ctrl = ...;
+  ```
 
 ---
 
-## 4. Сигнатуры (`patterns.hpp`) и поиск функций (`sdk::find`)
+## 6. Паттерны (`sdk::Patterns`) и `Memory`
 
-В `patterns.hpp` лежат IDA-паттерны в `pattern::<module>::<Name>`. Поиск в памяти делается через `sdk::find` / `sdk::find_rel32`:
+Все найденные сигнатуры экспортированы как `std::string_view` в `patterns/patterns.h`:
 
 ```cpp
-#include <sdk.hpp>
+#include <sdk.h>
 
-void* get_create_move_addr() {
-    static void* addr = sdk::find("client.dll", pattern::client::CreateMove.data());
-    return addr;
+void* find_create_move() {
+    return sdk::Memory::find_pattern("client.dll", sdk::Patterns::Client::CREATE_MOVE);
 }
 ```
 
 ---
 
-## 5. Структуры движка (`engine/*.h`) и глобальные оффсеты (`offsets.hpp`)
+## 7. Правила именования и кастомизация генератора
 
-Не-схемные структуры (`CCSGOInput`, `CUserCmd`, `CBaseUserCmdPB`, `CViewSetup`, `CSwapChainDx11` и др.) лежат в `engine/*.h` и уже подключены в `sdk.hpp`.
-
----
-
-## 6. Нераспознанные поля, массивы и правила именования
-
-- **Именование аксессоров**: `m_flFlashDuration` → `get_flash_duration()`, `m_bIsScoped` → `is_scoped()`, `m_bHasHelmet` → `has_helmet()`. При коллизии двух полей в одном классе используется `get_<сырое_имя>`.
-- **Фиксированные массивы** (`T[N]`, `T[A][B]`): возвращаются как `std::array<T, N>&` (например `controller->get_player_name().data()`).
-- **Нераспознанные типы по значению и `bitfield:N`**: не получают типизированный `SCHEMA_IN` — вместо этого генерируется `void* <name>_ptr()` с комментарием `// unresolved: <тип>`.
-- **Указатели на нераспознанный тип**: генерируются с типом `std::uintptr_t` и комментарием `/* unresolved: <тип> */`.
-
----
-
-## 7. Кастомизация, диагностика и свой `SchemaManager`
-
-- **Логгер диагностики** (опционально): `sdk::set_logger([](const char* lvl, const char* msg) { ... });` — если не задан, SDK полностью «молчалив» и не тянет внешних зависимостей.
-- **Переименование полей**: добавь строки `"Class::m_field" = "my_name"` в `overrides.toml` перед запуском генератора.
-- **Стабильность имён**: `names.lock.toml` автоматически сохраняет выданные имена между апдейтами CS2.
-- **Методы классов**: описываются явно (`ret`, `args`, `signature`, опционально `is_vfunc = true`) в `methods.toml`.
-- **Свой резолвер оффсетов**:
-  - через колбэк: `sdk::SchemaManager::set_provider(&my_offset_lookup);`
-  - или полной заменой класса: объяви свой `namespace sdk { class SchemaManager { ... }; }` и `#define SDK_CUSTOM_SCHEMA_MANAGER` до `#include <sdk.hpp>`.
+- **Именование аксессоров**: `m_flFlashDuration` → `get_flash_duration()`, `m_bIsScoped` → `is_scoped()`, `m_bHasHelmet` → `has_helmet()`, `m_iMVPs` → `get_mvps()`. При коллизии двух полей в одном классе используется `get_<сырое_имя>`.
+- **Фиксированные массивы** (`T[N]`, `T[A][B]`): возвращаются как `std::array<T, N>&` (и `const std::array<T, N>&` для `const`-объектов).
+- **Нераспознанные типы по значению и `bitfield:N`**: возвращают `void* <name>_ptr()` с комментарием `// unresolved: <тип>`.
+- **Указатели на нераспознанный тип**: возвращают `std::uintptr_t` с комментарием `/* unresolved: <тип> */`.
+- **Конфиги генератора**:
+  - `overrides.toml` — ручное переименование полей (`"Class::m_field" = "my_name"`).
+  - `names.lock.toml` — фиксация выданных имён между обновлениями CS2.
+  - `methods.toml` — явные методы классов (`ret`, `args`, `signature`, `is_static`, `is_const`, `is_vfunc`).

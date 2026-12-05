@@ -1,46 +1,36 @@
 # Documentation
 
-`cs2-sdk` is an external Counter-Strike 2 C++20 SDK generator. It attaches to a running
+`cs2-sdk` is an external Counter-Strike 2 **C++23** SDK generator. It attaches to a running
 `cs2.exe` (read-only via [memflow](https://github.com/memflow/memflow)), reads Source 2's
-live schema system (including `!GlobalTypes`), signatures, interfaces/vtables, protobufs,
-and runtime tables, and writes a ready-to-use header-only C++20 `sdk/` tree directly from
-memory.
+live schema system (including `!GlobalTypes`), instruction-aware signatures (`iced-x86`),
+interfaces/vtables, and protobuf verification tables, and writes a clean, update-resilient
+`sdk/` tree directly from memory.
 
-For backward compatibility with [cs2-sdk.com](https://cs2-sdk.com) and the
-[Discord bot](Discord-Bot.md), pass `--legacy-json` (or `--format legacy`) to emit the
-`include/` JSON contract alongside or instead of `sdk/`.
+By default `cs2-sdk` emits modular **`.h` + `.cpp`** pairs with compact per-module schema
+headers; pass `--header-only` for inline `.h`-only output or `--per-class-headers` for one
+file per schema class.
 
-## Latest live verification (CS2 build 14201)
+## Latest verification (v4.0.0)
 
 | Metric | Value |
 |---|---|
-| CS2 build | **14201** |
-| Signatures | 578 / 578 resolved, 0 ambiguous |
-| Schema (`sdk/`) | **5,108 classes** and **1,101 enums** across 19 scopes (including `!GlobalTypes`: 1,808 classes, 532 enums) |
-| Interfaces | 111 RTTI-named vtable classes |
-| Generated SDK files | 5,146 files (`clang++ -std=c++20` & MSVC `cl /Zs /std:c++20` clean) |
-| BuildReport issues | 0 unresolved bases, 0 out-of-bounds fields, 0 warnings |
+| Target C++ standard | **C++23** (`clang++ -std=c++23 -Wall -Wextra -Werror` clean in both split and `--header-only` modes, 2-TU ODR link verified) |
+| Schema coverage (build 14201 fixture) | **5,000+ classes** across **33 generated module/enum headers** (`client`, `server`, `global_types`, …) — 0 syntax errors |
+| Pattern engine | `iced-x86` whole-instruction decoder & wildcard synthesizer (`sdk::Patterns::<Module>::<CONST>`) |
+| Bundled logging | `sdk/vendor/logger/` (overridable via `#define SDK_EXTERNAL_LOGGER`) |
 
 ## Pages
 
 | Page | What it covers |
 |---|---|
-| [Getting Started](Getting-Started.md) | Building, running `cs2-sdk.exe`, and integrating `sdk/sdk.hpp` in C++20 |
-| [Output Layout](Output-Layout.md) | Exact `sdk/` tree, `.state/` internal state, and `--legacy-json` `include/` contract |
-| [Schemas](Schemas.md) | `SCHEMA_IN`, `sdk::<module>`, `!GlobalTypes`, `void* <name>_ptr()`, `overrides.toml`, `names.lock.toml` |
-| [Interfaces and Vtables](Interfaces-and-Vtables.md) | `sdk::interfaces::<module>::<Class>`, `sdk::get_interface<T>()`, and `vtables.json` |
-| [Signatures](SIGNATURES.md) | Pattern database, resolve kinds, uniqueness checks, `methods.toml`, runtime `sdk::find()` |
-| [Offsets](Offsets.md) | Resolved globals in `offsets.hpp` and legacy `offsets.json` |
-| [Protobufs](Protobufs.md) | Packed protobuf message layouts (`protobufs.hpp`) |
-| [Engine Structs](Engine-Structs.md) | Hand-verified non-schema structs (`CCSGOInput`, `CUserCmd`, `CSwapChainDx11`, …) |
-| [Catalogues](Catalogues.md) | ConVars, buttons, game events, weapons, entities |
-| [Status and Self-Healing](Status-and-Self-Healing.md) | Self-checks (`status.json`) and prologue-based signature re-anchoring |
-| [Website](Website.md) | cs2-sdk.com integration (served from `--legacy-json` output) |
-| [API](API.md) | JSON API reference |
-| [Discord Bot](Discord-Bot.md) | Slash commands and self-hosting |
+| [Getting Started](Getting-Started.md) | Building, running `cs2-sdk.exe`, and integrating `sdk/` (split `.h + .cpp` or `--header-only`) in C++23 |
+| [Output Layout](Output-Layout.md) | Exact `sdk/` folder tree, namespaces, emit modes, and `.state/` internal state |
+| [Schemas](Schemas.md) | `SCHEMA` / `SCHEMA_IN` (mutable + const), `sdk::<module>`, short aliases, `overrides.toml`, `names.lock.toml` |
+| [Interfaces and Vtables](Interfaces-and-Vtables.md) | `Interfaces::*`, modular `CEngineClient`/`CInputSystem`/`ISchemaSystem`, `all_interfaces.h`, dynamic vfunc resolution |
+| [Signatures](SIGNATURES.md) | `iced-x86` synthesizer, pattern database, `sdk::Patterns::*`, `methods.toml`, PE-section-aware `Memory::find_pattern()` |
+| [Engine Structs](Engine-Structs.md) | Real C++ engine structs (`CUserCmd`, `CCSGOInput`, `CViewSetup`, `CSwapChainDx11`, `CUtlVector`, `RepeatedPtrField`) with `static_assert` |
+| [Status and Self-Healing](Status-and-Self-Healing.md) | Self-checks (`.state/status.json`) and prologue-based signature re-anchoring |
 | [Contributing](Contributing.md) | Code layout, tests, and signature verification standards |
-| [Architecture Analysis](ANALYSIS.md) | Detailed codebase analysis (Phase 1) |
-| [SDK Rewrite Plan](PLAN.md) | Architecture and design decisions for the direct C++20 SDK generator (Phase 2) |
-| [Changelog](Changelog.md) | Historical release notes (see root [`CHANGELOG.md`](../CHANGELOG.md) for SDK rewrite contract changes) |
 | [FAQ](FAQ.md) | Common questions |
+| [Changelog](../CHANGELOG.md) | Contract changes and release history |
 | [Source 2 VFX/VCS notes](research/SOURCE2_VFX_VCS_INTEL.md) | Archived reverse-engineering note on material/shader compilation |

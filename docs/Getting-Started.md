@@ -7,15 +7,16 @@ cargo build --release
 ```
 
 Outputs (Rust 2024 edition, Windows):
-- `target/release/cs2-sdk.exe` — main SDK generator
+- `target/release/cs2-sdk.exe` — main C++23 SDK generator
 - `target/release/live.exe` — loopback HTTP memory inspector (`127.0.0.1:13380`, includes `GET /diagnose-schemas`)
 
 ## 2. Generate `sdk/` from a live CS2 process
 
-1. Launch CS2 (join a local/practice match for full weapon catalogue coverage).
+1. Launch CS2.
 2. Run:
 
 ```powershell
+# Default: modular .h + .cpp pairs + compact per-module schema headers
 .\target\release\cs2-sdk.exe
 ```
 
@@ -26,49 +27,79 @@ Console behavior:
 ### Useful invocations
 
 ```powershell
+# Emit header-only inline .h SDK (no .cpp files to add to your build)
+.\target\release\cs2-sdk.exe --header-only
+
+# Emit one .h file per schema class instead of compact per-module headers
+.\target\release\cs2-sdk.exe --per-class-headers
+
+# Emit into a custom directory
+.\target\release\cs2-sdk.exe -o path\to\my_project\sdk
+
 # Inspect SchemaSystem type_scopes, !GlobalTypes, and base classes only
 .\target\release\cs2-sdk.exe --diagnose-schemas
-
-# Emit both the new C++20 sdk/ tree AND the legacy include/ JSON contract
-.\target\release\cs2-sdk.exe --legacy-json
-
-# Emit only the legacy v2.1.x include/ tree
-.\target\release\cs2-sdk.exe --format legacy
 ```
 
-## 3. Use `sdk/` in a C++20 project
+## 3. Integrate `sdk/` in a C++23 project
 
-Add `sdk/` to your include paths (`-Isdk` / `/I sdk`) with `-std=c++20` / `/std:c++20` and include one header:
+### Default split mode (`.h` + `.cpp`)
+
+Add `sdk/` to your include path and compile the generated `.cpp` files with **C++23** (`/std:c++23` in MSVC or `-std=c++23` in Clang):
+
+```cmake
+file(GLOB_RECURSE CS2_SDK_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/*.cpp"
+)
+list(FILTER CS2_SDK_SOURCES EXCLUDE REGEX ".*/vendor/logger/.*")
+
+target_sources(my_target PRIVATE ${CS2_SDK_SOURCES})
+target_include_directories(my_target PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sdk")
+target_compile_features(my_target PRIVATE cxx_std_23)
+```
+
+### Header-only mode (`--header-only`)
+
+Just add `sdk/` to your C++23 include path and `#include <sdk.h>` — no `.cpp` files are emitted.
+
+### Minimal C++23 usage
 
 ```cpp
-#include <sdk.hpp>
+#include <sdk.h>
 
 bool on_attach() {
-    // One-shot initialization: interfaces, EntitySystem, SchemaManager, ConVar cache
-    if (!sdk::setup()) {
-        return false;
+    // One-shot initialization: Interfaces, SchemaManager, ConVars, Functions
+    return sdk::SDK::setup();
+}
+
+void on_frame(bool show_cursor) {
+    using namespace sdk;
+
+    SDK::update_local_state();
+    if (Interfaces::input_system) {
+        Interfaces::input_system->set_relative_mouse_mode(!show_cursor);
     }
 
-    sdk::Interfaces::input_system->SetRelativeMouseMode(false);
-
-    if (sdk::Interfaces::engine_client->is_in_game()) {
-        if (auto* pawn = sdk::EntitySystem::get_local_pawn()) {
-            int hp      = pawn->get_health();
-            bool scoped = pawn->is_scoped();
-            (void)hp; (void)scoped;
-        }
+    if (!Interfaces::engine_client || !Interfaces::engine_client->is_in_game()) {
+        return;
     }
-    return true;
+
+    if (auto* pawn = EntitySystem::get_local_pawn()) {
+        int hp      = pawn->get_health();
+        bool scoped = pawn->is_scoped();
+        Vector3 eye = pawn->get_eye_position();
+        (void)hp; (void)scoped; (void)eye;
+    }
 }
 ```
 
 Every generated `sdk/` folder also contains a self-contained `sdk/README.md` with examples for:
-- `CCSPlayerController` / `C_CSPlayerPawn` / `CGameSceneNode` / `CPlayer_WeaponServices`
-- `CInputSystem::SetRelativeMouseMode`, `CPanoramaUIEngine::GetUIEngine`, `CEnginePVSManager::SetPvsEnabled`
-- `patterns.hpp` + `sdk::find()`
-- `engine/ccsgoinput.h` and `offsets.hpp`
-- `overrides.toml`, `methods.toml`, `names.lock.toml`, and pluggable `SchemaManager`
+- `CCSPlayerController` / `CCSPlayerPawn` / `CCSWeapon` / `CBaseEntity` built-in helpers and `as<T>()`
+- `HitboxSystem::get_hitbox_position` and `TraceManager::is_visible` / `simulate_fire_bullet`
+- `CUserCmd`, `CCSGOInput`, `CViewSetup`
+- `IEngineCvar::get_convar`
+- `sdk::Patterns::<Module>::<CONST>` + `Memory::find_pattern`
+- `SDK_EXTERNAL_LOGGER` and `SDK_NO_EXCEPTIONS`
 
 ## What the generator does not do
 
-`cs2-sdk.exe` only opens `cs2.exe` read-only, walks its structures, emits the SDK headers, and exits. It never writes to game memory, injects DLLs, or installs hooks.
+`cs2-sdk.exe` only opens `cs2.exe` read-only, walks its structures, emits the SDK, and exits. It never writes to game memory, injects DLLs, or installs hooks.

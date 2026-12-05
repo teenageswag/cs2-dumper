@@ -2,6 +2,34 @@
 
 Все заметные изменения публичного контракта и архитектуры `cs2-sdk` фиксируются здесь.
 
+## v4.0.0 — 2026-12-06
+
+### Полная переработка генерируемого SDK (C++23, устойчивость к обновлениям, удаление legacy)
+
+#### 1. Новый паттерн-движок на `iced-x86` и `sdk::Patterns::*`
+- **Инструкционно-точный синтезатор паттернов (`src/patterns/mod.rs`)**: заменён наивный побайтовый `relocatable_mask()` на декодирование целых x86-64 инструкций через `iced-x86`. Автоматически маскируются все RIP-relative смещения (`[rip+disp32]`, `FF 15`/`FF 25`, SSE/AVX), относительные `call`/`jmp` и смещения полей/стека без обрезки посередине инструкции.
+- **Расширена база паттернов (`src/patterns/database.rs`)**: добавлено 14 рантайм-паттернов подсистем (`CCvar_GetFirstConvarIndex`, `CCvar_GetNextConvarIndex`, `CCvar_GetConvarByIndex`, `CSchemaSystem_FindTypeScopeForModule`, `CSchemaSystem_GlobalTypeScope`, `CCSGOInput_ThirdPersonOffset`, `C_CSWeaponBase_WeaponVDataOffset`, `CPlayerMovementServices_SetPredictionData`, `CPlayerMovementServices_ResetPredictionData`, `C_BaseEntity_CalculateShootPosition`, `C_CSPlayerPawn_GetInterpolationTiming`, `C_CSPlayerPawn_HitboxToWorldTransform`, `pUserCmdArray`, `CreateEntityByName_Client`).
+- **Новый `patterns/patterns.h`**: все паттерны экспортируются как `inline constexpr std::string_view` в `sdk::Patterns::<PascalModule>::<SCREAMING_SNAKE_CASE>`.
+
+#### 2. Модульная структура SDK (`.h` + `.cpp` по умолчанию, `--header-only` опционально)
+- **Компактная иерархия `sdk/`** вместо тысяч разрозненных файлов:
+  - `sdk.h` / `sdk.cpp` (`SDK::setup()`, `SDK::update_local_state()`);
+  - `core/` (`log.h`, `macros.h`, `fnv1a.h`, `math.h`, `types.h`, PE-секционный `memory.{h,cpp}`);
+  - `vendor/logger/` — встроенный C++23 логгер (подменяется через `#define SDK_EXTERNAL_LOGGER`);
+  - `schema/schema.{h,cpp}` — `SchemaManager` с `std::out_of_range` (и безопасным fallback под `SDK_NO_EXCEPTIONS`), `SCHEMA` и `SCHEMA_IN` с **mutable + `const`** перегрузками;
+  - `interfaces/` — модульные `engine_client`, `input_system` (динамический vtable-слот), `schema_system` (паттерны + vtable fallback), `interfaces` и опциональный `all_interfaces.h`;
+  - `convars/convars.{h,cpp}` — `IEngineCvar` через паттерны `tier0.dll` + fallback по связному списку;
+  - `structs/` — настоящие C++ структуры движка с `static_assert`: `CUtlVector`, `RepeatedPtrField`, `CUserCmd` + `CCSGOUserCmd` + `CBaseUserCmdPB` + `CSubtickMoveStep`, `CCSGOInput`, `CViewSetup`, `CSwapChainDx11`;
+  - `classes/` — компактные помодульные `classes/modules/<mod>{,_enums}.h` (или `--per-class-headers`), фасады `classes/entities.{h,cpp}` и `classes/players.{h,cpp}` с короткими алиасами в `namespace sdk` (`CCSPlayerPawn`, `CBaseEntity`, `CCSWeapon`, `CCSPlayerController`, …) и встроенными хелперами (`as<T>()`, `get_eye_position()`, `get_weapon_data()`, `can_fire()`, `has_player_armor()`, …);
+  - `functions/` — `Functions`, `EntitySystem`, `HitboxSystem`, `TraceManager` — полностью паттерновые, без жёстких RVA.
+- **Улучшена очистка имён (`src/sdk/naming.rs`)**: расширены венгерские префиксы (`un`, `ui`, `ul`, `ub`, `us`, `arr`, `v`, `q`, `f`, `pch`, `psz`, `ch`, `rt`, `ms`, …), нормализация акронимов во множественном числе (`m_iMVPs` → `get_mvps`), bool-префиксы `can_`/`should_`.
+- **Заполнены `methods.toml` и `overrides.toml`** типовыми методами и идиоматичными именами.
+
+#### 3. Удаление legacy-формата (Breaking)
+- Полностью удалены `--format legacy`, `--legacy-json`, `--legacy-output`, каталог `src/output/*`, `src/patterns/offsets_writer.rs` и legacy-волкеры `src/analysis/{convars,entities,gameevents,weapons,schema_lookup}.rs`.
+- `cs2-sdk` теперь генерирует исключительно C++23 SDK (`--header-only`, `--per-class-headers`).
+- Проверка компиляции и линковки подтверждена `clang++ -std=c++23 -Wall -Wextra -Werror` в обоих режимах (split `.h + .cpp` и `--header-only`, включая проверку отсутствия нарушений ODR между несколькими TU и компиляцию всех 33 модулей схем CS2).
+
 ## v3.1.0 — 2026-12-05
 
 ### Автоматическая инициализация SDK (`sdk::setup()` и `sdk::Interfaces`)

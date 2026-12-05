@@ -1,57 +1,82 @@
 # cs2-sdk
 
-External CS2 C++20 SDK generator. Attaches to a running `cs2.exe` (read-only via `memflow`)
-and emits a ready-to-use, header-only C++20 `sdk/` tree directly from in-memory Source 2
-schemas, signatures, interfaces, protobufs, and engine structures — without JSON as an
-intermediate build step.
+External CS2 **C++23** SDK generator. Attaches to a running `cs2.exe` (read-only via `memflow`)
+and emits a clean, ergonomic, update-resilient `sdk/` tree directly from in-memory Source 2
+schemas, instruction-aware signatures (`iced-x86`), interfaces/vtables, protobuf verification
+tables, and engine structures.
 
-Full documentation lives in [`docs/`](docs/README.md) (and every generated `sdk/` folder
-also includes a self-contained `sdk/README.md` with copy-paste C++ examples).
+Full documentation lives in [`docs/`](docs/README.md) (and every generated `sdk/` folder also
+includes a self-contained `sdk/README.md` with C++23 integration and usage examples).
 
 ## What you get (`sdk/`)
 
+By default `cs2-sdk` emits modular **`.h` + `.cpp`** pairs (fast incremental builds) and compact
+per-module schema headers. Pass `--header-only` for an inline `.h`-only SDK, or
+`--per-class-headers` for one file per schema class.
+
 ```text
 sdk/
-├── sdk.hpp                   # single-include umbrella header
-├── runtime.hpp               # static header-only runtime: SCHEMA_IN, pluggable SchemaManager,
-│                             #   get_interface(), find(), vfunc(), CHandle, CUtlVector, math types
-├── README.md                 # concise C++ usage guide with examples
-├── manifest.json             # build number, stage status, SDK counts, BuildReport
-├── interfaces.hpp            # sdk::interfaces::<module>::<Class> vtable structs
-├── offsets.hpp               # resolved global RVAs (offsets::<module>::Name)
-├── patterns.hpp              # IDA-style byte patterns (pattern::<module>::Name)
-├── buttons.hpp               # kbutton table
-├── convars.hpp               # ConVar / ConCommand catalogue
-├── protobufs.hpp             # packed protobuf message layouts
-├── engine/*.h                # hand-verified non-schema structs (CCSGOInput, CUserCmd, …)
-├── impl/entity_system.hpp    # CGameEntitySystem + CHandle<T>::Get() resolvers
-├── <module>/
-│   ├── module.hpp            # topologically ordered includes for the module
-│   ├── enums.hpp             # enum class definitions with exact underlying widths
-│   └── <ClassName>.hpp       # one class per file in namespace sdk::<module>
-└── .state/                   # internal state for signature self-healing & self-checks
+├── sdk.h / sdk.cpp                 # Single-include entry point + SDK::setup() / update_local_state()
+├── README.md                       # Self-contained C++23 usage guide
+├── manifest.json                   # Build number, mode flags, SDK counts, BuildReport
+├── core/                           # Self-contained core (no external deps)
+│   ├── log.h                       # Bundled vendor/logger wrapper (or SDK_EXTERNAL_LOGGER)
+│   ├── macros.h                    # SDK_PAD / PAD, call conventions
+│   ├── fnv1a.h                     # Compile-time / runtime FNV-1a (32 & 64-bit)
+│   ├── math.h                      # Vector2/3/4, QAngle, Matrix3x4, ViewMatrix, Color, Transform
+│   ├── types.h                     # Primitives, CHandle<T>, CUtlString, CStrongHandle, enums
+│   └── memory.{h,cpp}              # PE-section-aware pattern scanner, rel32/rip, call_vmt, CreateInterface
+├── vendor/logger/                  # Bundled C++23 logger
+├── patterns/patterns.h             # sdk::Patterns::<Module>::<SCREAMING_SNAKE_CASE>
+├── schema/schema.{h,cpp}           # SchemaManager + SCHEMA / SCHEMA_IN (mutable + const overloads)
+├── interfaces/                     # CEngineClient, CInputSystem, ISchemaSystem, Interfaces::*
+│   └── all_interfaces.h            # Full RTTI vtable catalogue (optional include)
+├── convars/convars.{h,cpp}         # CConVar + IEngineCvar (pattern-resolved + linked-list fallback)
+├── structs/                        # Real C++ engine structs with static_assert layout checks
+│   ├── utl_vector.h                # CUtlVector<T>, CNetworkUtlVectorBase<T>
+│   ├── repeated_ptr_field.h        # Protobuf RepeatedPtrField<T>
+│   ├── c_user_cmd.{h,cpp}          # CUserCmd, CCSGOUserCmd, CBaseUserCmdPB, CSubtickMoveStep, …
+│   ├── c_csgo_input.{h,cpp}        # CCSGOInput (pattern-resolved view angles + third-person offset)
+│   ├── c_view_setup.h              # CViewSetup
+│   └── c_swap_chain_dx11.h         # CSwapChainDx11
+├── classes/
+│   ├── entities.{h,cpp}            # Entity facade, short aliases, built-in helpers
+│   ├── players.{h,cpp}             # Player facade, short aliases, built-in helpers
+│   └── modules/<mod>{,_enums}.h    # Per-module schema classes & enums (namespace sdk::<module>)
+├── functions/                      # Pattern-driven game subsystems
+│   ├── functions.{h,cpp}           # Functions::setup(), weapon / entity helpers
+│   ├── entity_system.{h,cpp}       # EntitySystem (local player/pawn, index/handle lookup)
+│   ├── hitbox_system.{h,cpp}       # HitboxSystem (bone/hitbox transforms & world positions)
+│   └── trace_manager.{h,cpp}       # TraceManager (ray trace, visibility, bullet penetration)
+└── .state/                         # Internal state for self-healing & self-checks
 ```
 
-Add `sdk/` to your C++20 include path and include one header:
+### Quick C++23 example
 
 ```cpp
-#include <sdk.hpp>
+#include <sdk.h>
 
-void example(bool menu_open) {
-    // Resolves all interfaces, EntitySystem, SchemaManager, and ConVar cache in one call
-    if (!sdk::setup()) return;
+void on_frame(bool menu_open) {
+    using namespace sdk;
 
-    sdk::Interfaces::input_system->SetRelativeMouseMode(!menu_open);
+    static bool initialized = SDK::setup();
+    if (!initialized) return;
 
-    if (!sdk::Interfaces::engine_client->is_in_game()) return;
-
-    if (auto* pawn = sdk::EntitySystem::get_local_pawn()) {
-        int hp      = pawn->get_health();
-        bool scoped = pawn->is_scoped();
-        (void)hp; (void)scoped;
+    SDK::update_local_state();
+    if (Interfaces::input_system) {
+        Interfaces::input_system->set_relative_mouse_mode(!menu_open);
     }
 
-    if (auto* sv_cheats = sdk::Interfaces::convar->get_convar("sv_cheats")) {
+    if (!Interfaces::engine_client || !Interfaces::engine_client->is_in_game()) return;
+
+    if (auto* pawn = EntitySystem::get_local_pawn()) {
+        int hp      = pawn->get_health();
+        bool scoped = pawn->is_scoped();
+        Vector3 eye = pawn->get_eye_position();
+        (void)hp; (void)scoped; (void)eye;
+    }
+
+    if (auto* sv_cheats = Interfaces::convar->get_convar("sv_cheats")) {
         bool cheats = sv_cheats->value.bool_val;
         (void)cheats;
     }
@@ -68,51 +93,57 @@ Produces `target/release/cs2-sdk.exe` and `target/release/live.exe` (Rust 2024 e
 
 ## Run
 
-Start CS2 (enter a match/practice map for full weapon coverage), then run:
+Start CS2, then run:
 
 ```powershell
+# Default: modular .h + .cpp SDK into sdk/
 .\target\release\cs2-sdk.exe
+
+# Header-only inline .h SDK (no .cpp files)
+.\target\release\cs2-sdk.exe --header-only
+
+# One header per schema class instead of compact per-module headers
+.\target\release\cs2-sdk.exe --per-class-headers
 ```
 
 - **From a console** (`PowerShell` / `cmd` / Windows Terminal): output stays in your parent
-  console (if the shell is not elevated, `cs2-sdk.exe` elevates via UAC and attaches output
-  back to the parent console automatically).
-- **Double-click `cs2-sdk.exe`**: opens its own console window and waits for **`ESC`**
-  before closing so you can inspect the output.
+  console (if not elevated, `cs2-sdk.exe` elevates via UAC and re-attaches output automatically).
+- **Double-click `cs2-sdk.exe`**: opens its own console window and waits for **`ESC`** before closing.
 
 | Flag | Default | Description |
 |---|---|---|
-| `-f, --format <sdk\|legacy>` | `sdk` | Output format (`sdk` C++20 tree or `legacy` v2.1.x `include/`) |
-| `-o, --output <DIR>` | `sdk` (`include` for legacy) | Output directory |
-| `--legacy-json` | off | Also emit the legacy JSON + `schemas/*.hpp` contract for `cs2-sdk.com` / `discord-bot` / `heal.py` |
-| `--legacy-output <DIR>` | `include` | Target directory for `--legacy-json` |
+| `-o, --output <DIR>` | `sdk` | Output directory for the generated SDK |
+| `--header-only` | off | Emit inline header-only `.h` files instead of `.h` + `.cpp` pairs |
+| `--per-class-headers` | off | Emit one `.h` file per schema class instead of compact per-module headers |
 | `--diagnose-schemas` | off | Dump `type_scopes`, `global_scope` (`!GlobalTypes`), and base-class diagnostics to `.state/schema_diagnostics.json` |
 | `--overrides <PATH>` | `overrides.toml` | Manual accessor name overrides (`"Class::m_field" = "new_name"`) |
 | `--names-lock <PATH>` | `names.lock.toml` | Persistent lockfile keeping assigned accessor names stable across updates |
-| `--methods <PATH>` | `methods.toml` | Explicit method definitions (`ret`, `args`, `signature`, `is_vfunc`) |
+| `--methods <PATH>` | `methods.toml` | Explicit method definitions (`ret`, `args`, `signature`, `is_static`, `is_const`, `is_vfunc`) |
 | `--layout` | off | Documented stub (requires field type byte sizes from `SchemaType`) |
 | `-p, --process-name <NAME>` | `cs2.exe` | Target process |
-| `--previous <DIR>` | `<out>/.state` | Previous dump/state directory for signature self-healing |
+| `--previous <DIR>` | `<out>/.state` | Previous state directory for signature self-healing |
 | `--skip-offsets` / `--skip-patterns` | off | Skip individual analysis stages |
 | `--no-sound` | off | Silence UI audio cues |
 | `-v / -vv / -vvv` | warn | Terminal log verbosity |
 
-## How it stays accurate across CS2 updates
+## How it stays resilient across CS2 updates
 
-- **Runtime schema resolution**: every class accessor uses `SCHEMA_IN(module, class, field, name, ...)`
-  keyed by `(module, class, field)` through `sdk::SchemaManager`, so game updates that only
-  shift field offsets do not require regenerating or recompiling consumer code.
-- **Per-module namespaces + `!GlobalTypes`**: each DLL lives in its own `sdk::<module>`
-  namespace (`sdk::client`, `sdk::server`, `sdk::global_types`, …), preserving distinct
-  layouts for same-named client/server classes.
-- **Deterministic output & stable names**: modules, classes (topological), fields, enums,
-  and methods are deterministically sorted, and `names.lock.toml` pins assigned accessor
-  names across updates.
-- **Strict signature uniqueness & self-healing**: every database pattern is checked for
-  uniqueness in `.text`; stale signatures re-anchor from `.state/patterns.json` prologues.
-- **Explicit method types**: class methods are emitted only from explicit `ret`/`args`
-  declarations (`methods.toml` or annotated `Pattern` entries), and virtual method slots
-  are resolved dynamically from `VTableMap` at dump time.
+- **Instruction-aware pattern synthesis (`iced-x86`)**: `patterns/mod.rs` decodes whole x86-64
+  instructions, wildcards every RIP-relative displacement, branch target, and stack/struct
+  displacement, and never truncates mid-instruction.
+- **Zero hardcoded RVAs or magic offsets in runtime code**: every subsystem (`SchemaManager`,
+  `IEngineCvar`, `Interfaces`, `CCSGOInput`, `CUserCmd`, `EntitySystem`, `HitboxSystem`,
+  `TraceManager`, built-in class helpers) resolves symbols via `sdk::Patterns::*` or dynamic
+  instruction/vtable slot extraction.
+- **Runtime schema resolution**: `SCHEMA` / `SCHEMA_IN` resolve `(module, class, field)` once at
+  runtime through `sdk::SchemaManager` (with both mutable and `const` overloads), so offset shifts
+  never require recompilation.
+- **Per-module namespaces + short aliases**: every DLL lives in `sdk::<module>` (`sdk::client`,
+  `sdk::server`, `sdk::global_types`, …) while common client classes expose short aliases
+  (`CCSPlayerPawn`, `CBaseEntity`, `CCSWeapon`, `CCSPlayerController`, …) in `namespace sdk`.
+- **Self-checks & self-healing**: every dump verifies signature uniqueness, global twins, data
+  sections, function prologues, and live protobuf layouts vs hand-verified engine structs, writing
+  results to `.state/status.json` and prologue snapshots to `.state/patterns.json`.
 
 ## Tests & Verification
 

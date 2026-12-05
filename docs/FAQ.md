@@ -1,37 +1,41 @@
 # FAQ
 
-**Which build is this for?**
-The repository dump uses the in-game build number recorded in `include/manifest.json`. The current snapshot is build 14201, with client version 2000950 recorded separately in `include/status.json`. The hosted API reports its deployed build via `GET /api/summary`.
+**Which C++ standard does the generated SDK require?**
+**C++23** (`/std:c++23` in MSVC or `-std=c++23` in Clang), primarily because of the bundled
+`vendor/logger/` (`std::expected`, `std::formattable`). Both default split mode (`.h + .cpp`)
+and `--header-only` compile cleanly under `clang++ -std=c++23 -Wall -Wextra -Werror`.
 
-**The game updated. When is the dump refreshed?**
-Usually the same day. Signatures are re-verified after every update, and anything that broke is fixed rather than dropped. Watch the #announcements channel of the Discord, the [releases](https://github.com/scros22/cs2-universal-offsets/releases) page, or poll `GET /api/summary` and compare `build_number`.
+**Should I use default `.h + .cpp` mode or `--header-only`?**
+- **Default (`.h + .cpp`)**: fastest incremental builds in larger projects — just add the
+  generated `.cpp` files (excluding `vendor/logger/*.cpp`) to your CMake/Visual Studio target.
+- **`--header-only`**: zero build-system setup — add `sdk/` to your include path and
+  `#include <sdk.h>` from any number of translation units (ODR-safe).
 
-**Why does the dumper need administrator rights?**
-It opens `cs2.exe` for reading through memflow, which needs `PROCESS_VM_READ` on a process it does not own. It never writes to the process.
+**Can I replace the bundled logger with my own?**
+Yes. Define `#define SDK_EXTERNAL_LOGGER` before `#include <sdk.h>` (or pass
+`-DSDK_EXTERNAL_LOGGER`), and `core/log.h` will include `<logger/logger.h>` from your
+project's include path instead of `vendor/logger/logger.h`.
 
-**Why dump in a match?**
-`weapons.json` and `entities.json` are read from the entities that exist at dump time. In the main menu there are no weapons and few entities; in a match with every weapon spawned you get all 44. Everything else (schemas, signatures, offsets, interfaces, protobufs, convars, events) is the same anywhere.
+**What happens if a schema field is missing at runtime after a CS2 update?**
+`SchemaManager::require_offset` logs the missing `(module, class, field)` and throws
+`std::out_of_range` instead of silently reading `this + 0`. If your project builds without C++
+exceptions, pass `-DSDK_NO_EXCEPTIONS` and the SDK returns a safe `static thread_local`
+zero-initialized dummy value instead.
 
-**Is the dumper detectable?**
-It is an external, read-only tool: it injects nothing and hooks nothing. What you build with the output is a different question, and entirely your responsibility.
+**Do I need to re-dump after every small CS2 patch?**
+Usually no. Schema offsets, ConVars, interfaces, and runtime functions are resolved at
+runtime via `SchemaManager`, `CreateInterface`, and `iced-x86`-synthesized patterns in
+`sdk::Patterns::*`. You only need to re-dump when Valve changes a function's prologue enough
+to break a pattern, adds new schema classes/fields you want to access, or changes a protobuf
+engine struct layout.
 
-**A name I know is missing. Where is it?**
-Probably folded. When several names resolve to the same function, one is published and the rest become aliases; every alias still resolves in the site search, `/api/pattern/<name>` and `/api/query`, and the response says which entry you got. `GET /api/patterns?raw=1` shows the unfolded list. If it really is missing, open an issue with the IDA address and what the function does — see [Contributing](Contributing.md).
+**Why does `cs2-sdk.exe` need administrator rights?**
+It opens `cs2.exe` read-only through `memflow`, which requires `PROCESS_VM_READ` on a process
+it does not own. It never writes to game memory, injects DLLs, or installs hooks.
 
-**Why is the published name different from the name I know?**
-The published name is the most descriptive one for the function that was actually verified. Sixteen widely copied names were removed in v2.1.2 because the function they pointed at does something else (`SendChatMessage` printed to the local HUD; `GetLocalControllerById` returned the local pawn; …). The [Changelog](Changelog.md) lists them.
-
-**Are the `dwXxx` names the same as the a2x dumper's?**
-Yes. `offsets.json` uses the same 32 names, patterns and semantics for the classic globals, and every value is cross-checked against a2x's dump of the same build before a release, so code written against a2x output works unchanged. The other ~170 globals only exist here (`offsets_all.json`, `offsets.hpp`).
-
-**`patterns.json` fails to parse in my language.**
-Since v2.1.4 it is strict JSON (`"rva": "0xB65A70"`). Older dumps wrote bare hex literals; if you are pinned to one of those, quote them (`s/: (0x[0-9A-F]+)/: "\1"/`) or use `GET /api/patterns`.
-
-**How do I get a value from another language?**
-`GET /api/query`, or the JSON files: `schemas.json`, `offsets_all.json`, `patterns.json`, `protobufs.json`, `vtables.json`, the catalogues. Nothing depends on the C++ headers.
+**Where did `--format legacy` / `--legacy-json` / `include/` go?**
+Removed in v4.0.0. `cs2-sdk` now focuses exclusively on generating a clean, ergonomic,
+update-resilient C++23 SDK.
 
 **Can I use this in my project?**
-Yes — MIT licence. A link back is appreciated.
-
-**Where do I ask?**
-GitHub issues for wrong or missing data; the Discord for everything else.
+Yes — MIT license.
