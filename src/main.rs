@@ -4,12 +4,13 @@
 // self-contained, update-resilient C++23 SDK (`sdk/`) directly from in-memory
 // schema, pattern, vtable, and interface structures.
 
+use std::io::IsTerminal;
 use std::path::PathBuf;
 
 use clap::{ArgAction, Parser};
 
 use cs2_sdk::config::{AppConfig, LogVerbosity};
-use cs2_sdk::{console, pipeline, sdk, ui};
+use cs2_sdk::{console, pipeline, sdk, tui, ui};
 
 #[derive(Debug, Parser)]
 #[command(author, version, about = "CS2 SDK Generator — ergonomic, update-resilient C++23 SDK dumper")]
@@ -181,7 +182,21 @@ fn main() {
 
     ui::init(!cfg.sound);
 
-    let exit_code = if args.diagnose_schemas {
+    let interactive = !args.run
+        && !args.diagnose_schemas
+        && std::io::stdout().is_terminal()
+        && std::io::stdin().is_terminal();
+
+    let exit_code = if interactive {
+        should_wait_esc = false; // TUI stays open until user presses Q / Esc
+        match tui::run_tui(cfg, cfg_path) {
+            Ok(code) => code,
+            Err(e) => {
+                eprintln!("TUI error: {e:?}");
+                1
+            }
+        }
+    } else if args.diagnose_schemas {
         match pipeline::run_diagnose_schemas(&cfg, true) {
             Ok(_) => 0,
             Err(e) => {

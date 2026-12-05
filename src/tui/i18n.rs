@@ -1,0 +1,196 @@
+//! Localization strings for the interactive TUI (English default + Russian).
+
+use crate::config::Language;
+
+pub struct Strings {
+    pub tab_dashboard: &'static str,
+    pub tab_settings: &'static str,
+    pub tab_diagnostics: &'static str,
+    pub tab_report: &'static str,
+    pub status_admin: &'static str,
+    pub status_standard: &'static str,
+    pub status_offline: &'static str,
+
+    pub dash_actions: &'static str,
+    pub dash_profile: &'static str,
+    pub dash_last_dump: &'static str,
+    pub dash_no_dump: &'static str,
+    pub act_dump: &'static str,
+    pub act_dump_desc: &'static str,
+    pub act_diag: &'static str,
+    pub act_diag_desc: &'static str,
+    pub act_settings: &'static str,
+    pub act_settings_desc: &'static str,
+    pub act_open_out: &'static str,
+    pub act_open_out_desc: &'static str,
+    pub act_quit: &'static str,
+    pub act_quit_desc: &'static str,
+
+    pub runner_title_running: &'static str,
+    pub runner_title_ok: &'static str,
+    pub runner_title_fail: &'static str,
+    pub runner_stages: &'static str,
+    pub runner_progress: &'static str,
+    pub runner_log: &'static str,
+    pub filter_important: &'static str,
+    pub filter_all: &'static str,
+    pub filter_warn_err: &'static str,
+
+    pub settings_title: &'static str,
+    pub settings_desc_title: &'static str,
+    pub settings_saved: &'static str,
+    pub settings_reset: &'static str,
+    pub modal_edit_hint: &'static str,
+
+    pub diag_title: &'static str,
+    pub diag_files_title: &'static str,
+    pub diag_empty: &'static str,
+    pub diag_running: &'static str,
+
+    pub report_checks_title: &'static str,
+    pub report_build_title: &'static str,
+    pub report_detail_title: &'static str,
+    pub report_empty: &'static str,
+
+    pub footer_dash: &'static str,
+    pub footer_runner_busy: &'static str,
+    pub footer_runner_done: &'static str,
+    pub footer_settings: &'static str,
+    pub footer_diag: &'static str,
+    pub footer_report: &'static str,
+
+    pub toast_opened_dir: &'static str,
+    pub toast_dir_missing: &'static str,
+    pub toast_dump_busy: &'static str,
+}
+
+const EN: Strings = Strings {
+    tab_dashboard: "Dashboard",
+    tab_settings: "Settings",
+    tab_diagnostics: "Diagnostics",
+    tab_report: "Report",
+    status_admin: "Admin",
+    status_standard: "Standard",
+    status_offline: "offline",
+
+    dash_actions: " Actions ",
+    dash_profile: " Active Configuration ",
+    dash_last_dump: " Last Dump Summary ",
+    dash_no_dump: "No dump found in output directory yet.\nPress [D] or Enter on \"Start SDK Dump\" to generate your C++23 SDK.",
+    act_dump: "Start SDK Dump",
+    act_dump_desc: "Attach to cs2.exe (read-only), resolve schemas/patterns/vtables, and generate the C++23 SDK.",
+    act_diag: "Run Schema Diagnostics",
+    act_diag_desc: "Inspect live SchemaSystem type_scopes and !GlobalTypes without modifying sdk/.",
+    act_settings: "Configure Settings",
+    act_settings_desc: "Change output mode (.h+.cpp / --header-only), paths, language, and pipeline options.",
+    act_open_out: "Open Output Folder",
+    act_open_out_desc: "Open the configured SDK output directory in Windows Explorer.",
+    act_quit: "Exit",
+    act_quit_desc: "Close cs2-sdk.",
+
+    runner_title_running: " Running Dump ",
+    runner_title_ok: " Dump Complete ",
+    runner_title_fail: " Dump Failed ",
+    runner_stages: " Pipeline Stages ",
+    runner_progress: " Pattern Scan Progress ",
+    runner_log: " Live Log ",
+    filter_important: "Important",
+    filter_all: "All",
+    filter_warn_err: "Warn/Err",
+
+    settings_title: " Settings (auto-saved to cs2-sdk.toml) ",
+    settings_desc_title: " Option Details ",
+    settings_saved: "Saved settings to cs2-sdk.toml",
+    settings_reset: "Reset all settings to defaults",
+    modal_edit_hint: "Enter: Save · Esc: Cancel · Ctrl+U: Clear",
+
+    diag_title: " Schema Type Scopes ",
+    diag_files_title: " Local Files & Self-Healing State ",
+    diag_empty: "Press [Enter] or [R] to run live SchemaSystem diagnostics against cs2.exe.",
+    diag_running: "Running live schema diagnostics...",
+
+    report_checks_title: " Self-Checks (.state/status.json) ",
+    report_build_title: " BuildReport (manifest.json) ",
+    report_detail_title: " Selected Check Details ",
+    report_empty: "No status.json found yet. Run a dump first to inspect self-checks and BuildReport.",
+
+    footer_dash: "↑↓ Navigate · Enter Run · D Dump · 1-4 / Tab Switch · O Open Dir · Q Quit",
+    footer_runner_busy: "↑↓/PgUp/PgDn Scroll · F Filter Log · Running in background...",
+    footer_runner_done: "↑↓ Scroll · F Filter · R Dump Again · O Open Dir · 4 Report · Esc Dashboard",
+    footer_settings: "↑↓ Select · Space/Enter Toggle or Edit · ←→ Cycle · R Reset Defaults · Tab Switch · Q Quit",
+    footer_diag: "Enter/R Run Diagnostics · ↑↓ Scroll · Tab Switch · Q Quit",
+    footer_report: "↑↓ Select Check · R Reload · Tab Switch · Q Quit",
+
+    toast_opened_dir: "Opened output folder in Explorer",
+    toast_dir_missing: "Output folder does not exist yet — run a dump first",
+    toast_dump_busy: "A task is already running",
+};
+
+const RU: Strings = Strings {
+    tab_dashboard: "Главная",
+    tab_settings: "Настройки",
+    tab_diagnostics: "Диагностика",
+    tab_report: "Отчёт",
+    status_admin: "Админ",
+    status_standard: "Обычный",
+    status_offline: "не запущена",
+
+    dash_actions: " Действия ",
+    dash_profile: " Текущие настройки ",
+    dash_last_dump: " Последний дамп ",
+    dash_no_dump: "В выходной папке ещё нет дампа.\nНажми [D] или Enter на «Запустить дамп SDK», чтобы сгенерировать C++23 SDK.",
+    act_dump: "Запустить дамп SDK",
+    act_dump_desc: "Подключиться к cs2.exe (только чтение), считать схемы/паттерны/vtable и сгенерировать C++23 SDK.",
+    act_diag: "Диагностика схем",
+    act_diag_desc: "Проверить type_scopes и !GlobalTypes в SchemaSystem без перезаписи папки sdk/.",
+    act_settings: "Изменить настройки",
+    act_settings_desc: "Выбрать режим (.h+.cpp / --header-only), пути, язык интерфейса и этапы пайплайна.",
+    act_open_out: "Открыть папку SDK",
+    act_open_out_desc: "Открыть настроенную выходную папку SDK в Проводнике Windows.",
+    act_quit: "Выход",
+    act_quit_desc: "Закрыть cs2-sdk.",
+
+    runner_title_running: " Выполняется дамп ",
+    runner_title_ok: " Дамп завершён ",
+    runner_title_fail: " Ошибка дампа ",
+    runner_stages: " Этапы пайплайна ",
+    runner_progress: " Прогресс сканирования паттернов ",
+    runner_log: " Лог выполнения ",
+    filter_important: "Важное",
+    filter_all: "Всё",
+    filter_warn_err: "Warn/Err",
+
+    settings_title: " Настройки (автосохранение в cs2-sdk.toml) ",
+    settings_desc_title: " Описание параметра ",
+    settings_saved: "Настройки сохранены в cs2-sdk.toml",
+    settings_reset: "Настройки сброшены по умолчанию",
+    modal_edit_hint: "Enter: Сохранить · Esc: Отмена · Ctrl+U: Очистить",
+
+    diag_title: " Type Scopes схемы ",
+    diag_files_title: " Локальные файлы и кэш self-healing ",
+    diag_empty: "Нажми [Enter] или [R], чтобы запустить диагностику SchemaSystem из cs2.exe.",
+    diag_running: "Выполняется диагностика схем...",
+
+    report_checks_title: " Проверки (.state/status.json) ",
+    report_build_title: " BuildReport (manifest.json) ",
+    report_detail_title: " Детали выбранной проверки ",
+    report_empty: "Файл status.json ещё не создан. Сначала запусти дамп.",
+
+    footer_dash: "↑↓ Выбор · Enter Выполнить · D Дамп · 1-4 / Tab Вкладки · O Папка · Q Выход",
+    footer_runner_busy: "↑↓/PgUp/PgDn Скролл · F Фильтр лога · Выполняется в фоне...",
+    footer_runner_done: "↑↓ Скролл · F Фильтр · R Повторить · O Папка · 4 Отчёт · Esc Главная",
+    footer_settings: "↑↓ Выбор · Space/Enter Изменить · ←→ Переключить · R Сброс · Tab Вкладки · Q Выход",
+    footer_diag: "Enter/R Запустить диагностику · ↑↓ Скролл · Tab Вкладки · Q Выход",
+    footer_report: "↑↓ Выбор проверки · R Обновить · Tab Вкладки · Q Выход",
+
+    toast_opened_dir: "Выходная папка открыта в Проводнике",
+    toast_dir_missing: "Выходная папка ещё не создана — сначала запусти дамп",
+    toast_dump_busy: "Задача уже выполняется",
+};
+
+pub fn tr(lang: Language) -> &'static Strings {
+    match lang {
+        Language::En => &EN,
+        Language::Ru => &RU,
+    }
+}
