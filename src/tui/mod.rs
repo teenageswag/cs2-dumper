@@ -1,8 +1,11 @@
 //! Interactive TUI entry point (`ratatui` + `crossterm`).
 
 pub mod dashboard;
+pub mod diagnostics;
 pub mod i18n;
+pub mod report;
 pub mod runner;
+pub mod settings;
 pub mod state;
 pub mod theme;
 
@@ -199,9 +202,15 @@ fn open_output_folder(app: &mut AppState) {
 }
 
 fn handle_key(app: &mut AppState, key: KeyEvent) {
-    // Ctrl+C always exits cleanly when not busy.
+    // Ctrl+C always exits cleanly.
     if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
         app.should_quit = true;
+        return;
+    }
+
+    // Active modal input captures all typing keys.
+    if app.modal.is_some() {
+        settings::handle_modal_key(app, key);
         return;
     }
 
@@ -251,8 +260,47 @@ fn handle_key(app: &mut AppState, key: KeyEvent) {
         _ => {}
     }
 
-    if app.tab == Tab::Dashboard {
-        handle_dashboard_key(app, key);
+    match app.tab {
+        Tab::Dashboard => handle_dashboard_key(app, key),
+        Tab::Settings => settings::handle_key(app, key),
+        Tab::Diagnostics => handle_diagnostics_key(app, key),
+        Tab::Report => handle_report_key(app, key),
+    }
+}
+
+fn handle_diagnostics_key(app: &mut AppState, key: KeyEvent) {
+    match key.code {
+        KeyCode::Enter | KeyCode::Char('r') | KeyCode::Char('R') => start_diagnostics(app),
+        KeyCode::Up | KeyCode::Char('k') => {
+            app.diag_scroll = app.diag_scroll.saturating_sub(1);
+        }
+        KeyCode::Down | KeyCode::Char('j') => {
+            app.diag_scroll = app.diag_scroll.saturating_add(1);
+        }
+        KeyCode::PageUp => {
+            app.diag_scroll = app.diag_scroll.saturating_sub(10);
+        }
+        KeyCode::PageDown => {
+            app.diag_scroll = app.diag_scroll.saturating_add(10);
+        }
+        _ => {}
+    }
+}
+
+fn handle_report_key(app: &mut AppState, key: KeyEvent) {
+    let count = app.report.checks.len();
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') if count > 0 => {
+            app.report_idx = (app.report_idx + count - 1) % count;
+        }
+        KeyCode::Down | KeyCode::Char('j') if count > 0 => {
+            app.report_idx = (app.report_idx + 1) % count;
+        }
+        KeyCode::Char('r') | KeyCode::Char('R') => {
+            app.refresh_reports();
+            app.set_toast("Reloaded status.json & manifest.json", false);
+        }
+        _ => {}
     }
 }
 
@@ -373,9 +421,9 @@ fn render_root(f: &mut Frame, app: &AppState) {
     } else {
         match app.tab {
             Tab::Dashboard => dashboard::render(f, root[1], app),
-            Tab::Settings | Tab::Diagnostics | Tab::Report => {
-                render_placeholder(f, root[1], app);
-            }
+            Tab::Settings => settings::render(f, root[1], app),
+            Tab::Diagnostics => diagnostics::render(f, root[1], app),
+            Tab::Report => report::render(f, root[1], app),
         }
     }
 
@@ -508,16 +556,113 @@ fn render_footer(f: &mut Frame, area: Rect, app: &AppState) {
     }
 }
 
-fn render_placeholder(f: &mut Frame, area: Rect, app: &AppState) {
-    let title = match app.tab {
-        Tab::Settings => " Settings ",
-        Tab::Diagnostics => " Diagnostics ",
-        Tab::Report => " Report ",
-        Tab::Dashboard => " Dashboard ",
-    };
-    let block = theme::card(title, true).padding(Padding::uniform(1));
-    f.render_widget(
-        Paragraph::new("Coming in stage 3...").style(theme::muted()).block(block),
-        area,
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{AppConfig, Language};
+    use ratatui::backend::TestBackend;
+
+    #[test]
+    fn renders_all_tabs_runner_and_modal_without_panicking() {
+        for (w, h) in [(120, 36), (80, 24)] {
+            for lang in [Language::En, Language::Ru] {
+                let cfg = AppConfig {
+                    language: lang,
+                    ..Default::default()
+                };
+                let mut app = AppState::new(cfg, PathBuf::from("cs2-sdk.toml"), true);
+                let backend = TestBackend::new(w, h);
+                let mut term = Terminal::new(backend).expect("test terminal");
+
+                for tab in Tab::ALL {
+                    app.tab = tab;
+                    term.draw(|f| render_root(f, &app)).expect("draw tab");
+                }
+
+                // Settings modal overlay
+                app.tab = Tab::Settings;
+                app.modal = Some(state::InputModal {
+                    title: " Edit: Output Directory ".to_string(),
+                    field_idx: 3,
+                    buffer: "custom_sdk".to_string(),
+                });
+                term.draw(|f| render_root(f, &app)).expect("draw modal");
+                app.modal = None;
+
+                // Live Dump Runner (running + finished)
+                let mut r = RunnerState::fresh(&app.cfg);
+                r.apply_event(ui::UiEvent::Section("Attach".into()));
+                r.apply_event(ui::UiEvent::Ok("attached to cs2.exe (pid 4242)".into()));
+                r.apply_event(ui::UiEvent::Section("Patterns".into()));
+                r.apply_event(ui::UiEvent::Progress {
+                    done: 300,
+                    total: 590,
+                    label: "CreateMove".into(),
+                });
+                r.apply_event(ui::UiEvent::Warn("1 pattern healed".into()));
+                app.runner = Some(r);
+                term.draw(|f| render_root(f, &app)).expect("draw running");
+
+                if let Some(runner) = app.runner.as_mut() {
+                    runner.finish(Ok(pipeline::DumpOutcome {
+                        exit_code: 0,
+                        all_ok: true,
+                        build_number: Some(14201),
+                        output_dir: PathBuf::from("sdk"),
+                        files_emitted: 62,
+                        patterns_found: 590,
+                        patterns_total: 590,
+                        classes_count: 5108,
+                        enums_count: 1101,
+                        methods_count: 10,
+                        interfaces_count: 111,
+                        checks_ok: true,
+                    }));
+                }
+                term.draw(|f| render_root(f, &app)).expect("draw finished");
+            }
+        }
+    }
+
+    #[test]
+    fn settings_auto_saves_on_toggle_and_modal_edit() {
+        let tmp = std::env::temp_dir().join(format!("cs2_sdk_tui_test_{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&tmp);
+
+        let mut app = AppState::new(AppConfig::default(), tmp.clone(), true);
+        app.tab = Tab::Settings;
+
+        // Toggle language (idx 0) -> Ru
+        app.settings_idx = 0;
+        handle_key(&mut app, KeyEvent::from(KeyCode::Char(' ')));
+        assert_eq!(app.cfg.language, Language::Ru);
+
+        // Toggle header_only (idx 1) -> true
+        app.settings_idx = 1;
+        handle_key(&mut app, KeyEvent::from(KeyCode::Enter));
+        assert!(app.cfg.header_only);
+
+        // Open modal for Output Directory (idx 3), clear & type "my_sdk", press Enter
+        app.settings_idx = 3;
+        handle_key(&mut app, KeyEvent::from(KeyCode::Enter));
+        assert!(app.modal.is_some());
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
+        );
+        for c in "my_sdk".chars() {
+            handle_key(&mut app, KeyEvent::from(KeyCode::Char(c)));
+        }
+        handle_key(&mut app, KeyEvent::from(KeyCode::Enter));
+        assert!(app.modal.is_none());
+        assert_eq!(app.cfg.output, PathBuf::from("my_sdk"));
+
+        // Verify persisted automatically to cs2-sdk.toml
+        let reloaded = AppConfig::load_or_default(&tmp).expect("reload saved config");
+        assert_eq!(reloaded.language, Language::Ru);
+        assert!(reloaded.header_only);
+        assert_eq!(reloaded.output, PathBuf::from("my_sdk"));
+
+        let _ = std::fs::remove_file(&tmp);
+    }
 }
