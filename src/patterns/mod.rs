@@ -25,7 +25,6 @@ use crate::ui;
 
 pub mod database;
 pub mod writers;
-pub mod offsets_writer;
 
 // ---------------------------------------------------------------------------
 // Public types

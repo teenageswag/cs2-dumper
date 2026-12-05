@@ -18,8 +18,145 @@ use serde_json::{json, Value};
 
 use crate::analysis::OffsetMap;
 use crate::analysis::ProtobufMap;
-use crate::output::engine_structs::ENGINE_STRUCTS;
 use crate::patterns::{display_name, PatternHit, PatternReport};
+
+struct ProtoField {
+    name: &'static str,
+    offset: u32,
+}
+
+struct ProtoStruct {
+    name: &'static str,
+    size: u32,
+    fields: &'static [ProtoField],
+}
+
+/// Hand-verified protobuf struct layouts emitted in `sdk/structs/c_user_cmd.h`.
+/// Verified on every dump against the live `client.dll` protobuf descriptor tables.
+const PROTO_STRUCTS: &[ProtoStruct] = &[
+    ProtoStruct {
+        name: "CCSGOUserCmdPB",
+        size: 0x48,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "cached_size", offset: 0x14 },
+            ProtoField { name: "input_history", offset: 0x18 },
+            ProtoField { name: "base", offset: 0x30 },
+            ProtoField { name: "left_hand_desired", offset: 0x38 },
+            ProtoField { name: "is_predicting_body_shot_fx", offset: 0x39 },
+            ProtoField { name: "is_predicting_head_shot_fx", offset: 0x3A },
+            ProtoField { name: "is_predicting_kill_ragdolls", offset: 0x3B },
+            ProtoField { name: "attack1_start_history_index", offset: 0x3C },
+            ProtoField { name: "attack2_start_history_index", offset: 0x40 },
+        ],
+    },
+    ProtoStruct {
+        name: "CBaseUserCmdPB",
+        size: 0x88,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "cached_size", offset: 0x14 },
+            ProtoField { name: "subtick_moves", offset: 0x18 },
+            ProtoField { name: "move_crc", offset: 0x30 },
+            ProtoField { name: "buttons_pb", offset: 0x38 },
+            ProtoField { name: "viewangles", offset: 0x40 },
+            ProtoField { name: "legacy_command_number", offset: 0x50 },
+            ProtoField { name: "client_tick", offset: 0x54 },
+            ProtoField { name: "forwardmove", offset: 0x58 },
+            ProtoField { name: "leftmove", offset: 0x5C },
+            ProtoField { name: "upmove", offset: 0x60 },
+            ProtoField { name: "impulse", offset: 0x64 },
+            ProtoField { name: "weaponselect", offset: 0x68 },
+            ProtoField { name: "random_seed", offset: 0x6C },
+            ProtoField { name: "mousedx", offset: 0x70 },
+            ProtoField { name: "mousedy", offset: 0x74 },
+            ProtoField { name: "prediction_offset_ticks_x256", offset: 0x78 },
+            ProtoField { name: "consumed_server_angle_changes", offset: 0x7C },
+            ProtoField { name: "cmd_flags", offset: 0x80 },
+            ProtoField { name: "pawn_entity_handle", offset: 0x84 },
+        ],
+    },
+    ProtoStruct {
+        name: "CSubtickMoveStep",
+        size: 0x38,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "cached_size", offset: 0x14 },
+            ProtoField { name: "button", offset: 0x18 },
+            ProtoField { name: "pressed", offset: 0x20 },
+            ProtoField { name: "when", offset: 0x24 },
+            ProtoField { name: "analog_forward_delta", offset: 0x28 },
+            ProtoField { name: "analog_left_delta", offset: 0x2C },
+            ProtoField { name: "pitch_delta", offset: 0x30 },
+            ProtoField { name: "yaw_delta", offset: 0x34 },
+        ],
+    },
+    ProtoStruct {
+        name: "CInButtonStatePB",
+        size: 0x30,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "cached_size", offset: 0x14 },
+            ProtoField { name: "buttonstate1", offset: 0x18 },
+            ProtoField { name: "buttonstate2", offset: 0x20 },
+            ProtoField { name: "buttonstate3", offset: 0x28 },
+        ],
+    },
+    ProtoStruct {
+        name: "CCSGOInputHistoryEntryPB",
+        size: 0x78,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "cached_size", offset: 0x14 },
+            ProtoField { name: "view_angles", offset: 0x18 },
+            ProtoField { name: "cl_interp", offset: 0x20 },
+            ProtoField { name: "sv_interp0", offset: 0x28 },
+            ProtoField { name: "sv_interp1", offset: 0x30 },
+            ProtoField { name: "player_interp", offset: 0x38 },
+            ProtoField { name: "shoot_position", offset: 0x40 },
+            ProtoField { name: "target_head_pos_check", offset: 0x48 },
+            ProtoField { name: "target_abs_pos_check", offset: 0x50 },
+            ProtoField { name: "target_abs_ang_check", offset: 0x58 },
+            ProtoField { name: "render_tick_count", offset: 0x60 },
+            ProtoField { name: "render_tick_fraction", offset: 0x64 },
+            ProtoField { name: "player_tick_count", offset: 0x68 },
+            ProtoField { name: "player_tick_fraction", offset: 0x6C },
+            ProtoField { name: "frame_number", offset: 0x70 },
+            ProtoField { name: "target_ent_index", offset: 0x74 },
+        ],
+    },
+    ProtoStruct {
+        name: "CSGOInterpolationInfoPB",
+        size: 0x28,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "frac", offset: 0x18 },
+            ProtoField { name: "src_tick", offset: 0x1C },
+            ProtoField { name: "dst_tick", offset: 0x20 },
+        ],
+    },
+    ProtoStruct {
+        name: "CMsgQAngle",
+        size: 0x28,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "x", offset: 0x18 },
+            ProtoField { name: "y", offset: 0x1C },
+            ProtoField { name: "z", offset: 0x20 },
+        ],
+    },
+    ProtoStruct {
+        name: "CMsgVector",
+        size: 0x28,
+        fields: &[
+            ProtoField { name: "has_bits", offset: 0x10 },
+            ProtoField { name: "x", offset: 0x18 },
+            ProtoField { name: "y", offset: 0x1C },
+            ProtoField { name: "z", offset: 0x20 },
+            ProtoField { name: "w", offset: 0x24 },
+        ],
+    },
+];
 
 pub struct Check {
     pub name: &'static str,
@@ -322,13 +459,11 @@ pub fn run<P: Process + MemoryView>(
         let mut compared = 0usize;
         let mut bad = 0usize;
         if let Some(msgs) = client {
-            for es in ENGINE_STRUCTS {
+            for es in PROTO_STRUCTS {
                 let Some(pm) = msgs.iter().find(|m| m.name == proto_name_of(es.name)) else { continue };
-                if let Some(size) = es.size {
-                    if size != pm.size {
-                        bad += 1;
-                        items.push(json!({ "struct": es.name, "field": "(size)", "engine": hex(size as u64), "protobuf": hex(pm.size as u64) }));
-                    }
+                if es.size != pm.size {
+                    bad += 1;
+                    items.push(json!({ "struct": es.name, "field": "(size)", "engine": hex(es.size as u64), "protobuf": hex(pm.size as u64) }));
                 }
                 for f in es.fields {
                     let pf = pm
@@ -352,76 +487,6 @@ pub fn run<P: Process + MemoryView>(
             Check::new("protobufs_vs_engine", "fail", format!("{} field(s) disagree with the hand-verified engine structs", bad), items)
         });
     }
-
-    // --- feature recipes: every field and global resolves -------------------
-    {
-        let unresolved: Vec<(String, String, String)> = crate::output::verified::UNRESOLVED
-            .lock()
-            .map(|u| u.iter().filter(|(k, _, _)| k != "function").cloned().collect())
-            .unwrap_or_default();
-        checks.push(if unresolved.is_empty() {
-            Check::new("verified_fields", "pass", "every field and global in the feature recipes resolves on this build", vec![])
-        } else {
-            Check::new(
-                "verified_fields",
-                "fail",
-                format!("{} field(s) or global(s) in the feature recipes do not resolve on this build", unresolved.len()),
-                unresolved.iter().map(|(k, f, n)| json!({ "kind": k, "feature": f, "name": n })).collect(),
-            )
-        });
-        // Offsets that exist nowhere else carry the build they were verified on.
-        let stale: Vec<Value> = crate::output::verified::manual_fields()
-            .into_iter()
-            .filter(|(_, _, _, b)| Some(*b) != build_number)
-            .map(|(feat, class, field, b)| json!({ "feature": feat, "field": format!("{class}::{field}"), "verified_on": b }))
-            .collect();
-        checks.push(if stale.is_empty() {
-            Check::new("verified_manual", "pass", "every hand-verified offset in the feature recipes was verified on this build", vec![])
-        } else {
-            Check::new("verified_manual", "warn", format!("{} hand-verified offset(s) were verified on an older build — re-check them", stale.len()), stale)
-        });
-    }
-
-    // --- verified feature hooks name signatures that resolved --------------
-    if let Some(r) = report {
-        let mut bad = Vec::new();
-        let hooks = crate::output::verified::hook_signatures();
-        for (feature, module, sig) in &hooks {
-            let key = sig.replace("::", "_");
-            let dn = display_name(&key);
-            let ok = r.hits.iter().any(|h| {
-                h.found && h.module.eq_ignore_ascii_case(module)
-                    && (h.name == *sig || h.name == key || h.name == dn || h.aliases.iter().any(|a| a == sig || *a == key))
-            });
-            if !ok {
-                bad.push(json!({ "feature": feature, "module": module, "signature": sig }));
-            }
-        }
-        checks.push(if bad.is_empty() {
-            Check::new("verified_hooks", "pass", format!("{} feature hooks name signatures that resolved", hooks.len()), vec![])
-        } else {
-            Check::new("verified_hooks", "fail", format!("{} feature hook(s) name a signature that did not resolve", bad.len()), bad)
-        });
-    }
-
-    // --- weapons snapshot (informational) ---------------------------------
-    let weapons_path = {
-        let state_path = out_dir.join(".state").join("weapons.json");
-        if state_path.exists() {
-            state_path
-        } else {
-            out_dir.join("weapons").join("weapons.json")
-        }
-    };
-    let weapons = fs::read_to_string(weapons_path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .and_then(|v| v.get("weapon_count").and_then(|c| c.as_u64()));
-    checks.push(match weapons {
-        Some(n) if n >= 40 => Check::new("weapons_snapshot", "pass", format!("{} weapons read from the session", n), vec![]),
-        Some(n) => Check::new("weapons_snapshot", "warn", format!("only {} weapons present in the session; dump in a match with every weapon spawned for full coverage", n), vec![]),
-        None => Check::new("weapons_snapshot", "warn", "no weapon entities in the session", vec![]),
-    });
 
     // --- game version from steam.inf --------------------------------------
     let mut client_version: Option<String> = None;
@@ -478,11 +543,10 @@ pub fn run<P: Process + MemoryView>(
         })).collect::<Vec<_>>()).unwrap_or_default(),
         "note": "Written by cs2-sdk after every dump. `ok` is false when a check failed; warnings list what to look at. The auto-dump pipeline adds `update`, `auto_healed` and `known_issues`.",
     });
-    let status_path = if out_dir.join(".state").exists() && !out_dir.join("schemas").exists() {
-        out_dir.join(".state").join("status.json")
-    } else {
-        out_dir.join("status.json")
-    };
+    let status_path = out_dir.join(".state").join("status.json");
+    if let Some(parent) = status_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
     fs::write(status_path, serde_json::to_string_pretty(&status)?)?;
     Ok(ok)
 }

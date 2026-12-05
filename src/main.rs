@@ -1,11 +1,12 @@
-﻿// cs2-universal-dumper
-// --------------------
+﻿// cs2-sdk
+// -------
 // External CS2 SDK generator: attaches to cs2.exe (read-only) and emits a
-// ready-to-use header-only C++20 SDK (`sdk/`) directly from in-memory schema,
-// pattern, vtable, and interface structures.
+// self-contained, update-resilient C++23 SDK (`sdk/`) directly from in-memory
+// schema, pattern, vtable, and interface structures.
 //
-// Pass `--legacy-json` (or `--format legacy`) to also emit the v2.1.x JSON
-// and `include/` contract consumed by cs2-sdk.com, discord-bot, and heal.py.
+// By default emits modular `.h` + `.cpp` pairs; pass `--header-only` to emit
+// inline `.h` headers only, and `--per-class-headers` if you prefer one header
+// per schema class instead of compact per-module headers.
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -13,24 +14,16 @@ use std::str::FromStr;
 
 use anyhow::{Context, Result};
 use chrono::Local;
-use clap::{ArgAction, Parser, ValueEnum};
+use clap::{ArgAction, Parser};
 use log::LevelFilter;
 use memflow::prelude::v1::*;
 use serde_json::json;
 use simplelog::*;
 
-use cs2_sdk::{analysis, checks, console, output, patterns, sdk, ui};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-enum OutputFormat {
-    /// Ready-to-use C++20 SDK tree (`sdk/sdk.hpp`, `runtime.hpp`, `<module>/<Class>.hpp`).
-    Sdk,
-    /// Legacy v2.1.x `include/` layout (all headers + JSON catalogues).
-    Legacy,
-}
+use cs2_sdk::{analysis, checks, console, patterns, sdk, ui};
 
 #[derive(Debug, Parser)]
-#[command(author, version, about = "CS2 SDK Generator — direct C++20 SDK + pattern/schema dumper")]
+#[command(author, version, about = "CS2 SDK Generator — ergonomic, update-resilient C++23 SDK dumper")]
 struct Args {
     #[arg(short, long)]
     connector: Option<String>,
@@ -38,26 +31,19 @@ struct Args {
     #[arg(short = 'a', long)]
     connector_args: Option<String>,
 
-    #[arg(short, long, default_value_t = 4)]
-    indent_size: usize,
+    /// Output directory for the generated SDK (defaults to `sdk`).
+    #[arg(short, long, default_value = "sdk")]
+    output: PathBuf,
 
-    /// Output format: `sdk` (default C++20 SDK tree) or `legacy` (v2.1.x include/ layout).
-    #[arg(short, long, value_enum, default_value_t = OutputFormat::Sdk)]
-    format: OutputFormat,
-
-    /// Output directory (defaults to `sdk` for `--format sdk`, `include` for `--format legacy`).
-    #[arg(short, long)]
-    output: Option<PathBuf>,
-
-    /// Also emit the legacy JSON + `schemas/*.hpp` contract for cs2-sdk.com / discord-bot.
+    /// Emit header-only inline `.h` files instead of `.h` + `.cpp` pairs.
     #[arg(long)]
-    legacy_json: bool,
+    header_only: bool,
 
-    /// Directory for `--legacy-json` output (ignored when `--format legacy` is active).
-    #[arg(long, default_value = "include")]
-    legacy_output: PathBuf,
+    /// Emit one `.h` file per schema class instead of compact per-module headers.
+    #[arg(long)]
+    per_class_headers: bool,
 
-    /// Struct layout mode (currently a documented stub; see PLAN.md / CHANGELOG.md).
+    /// Struct layout mode (currently a documented stub).
     #[arg(long)]
     layout: bool,
 
@@ -94,7 +80,7 @@ struct Args {
     no_sound: bool,
 
     /// Previous dump/state directory for signature self-healing.
-    /// Defaults to `<output>/.state` (falls back to `<previous>/patterns/patterns.json`).
+    /// Defaults to `<output>/.state`.
     #[arg(long)]
     previous: Option<PathBuf>,
 
@@ -168,46 +154,34 @@ fn run(args: &Args) -> Result<i32> {
     ui::sound(ui::Cue::Start);
 
     let now = Local::now();
-    let out_dir = args.output.clone().unwrap_or_else(|| match args.format {
-        OutputFormat::Sdk => PathBuf::from("sdk"),
-        OutputFormat::Legacy => PathBuf::from("include"),
-    });
+    let out_dir = args.output.clone();
     let state_dir = out_dir.join(".state");
     fs::create_dir_all(&out_dir)
         .with_context(|| format!("failed to create {}", out_dir.display()))?;
     fs::create_dir_all(&state_dir)
         .with_context(|| format!("failed to create {}", state_dir.display()))?;
 
-    let emit_legacy = args.format == OutputFormat::Legacy || args.legacy_json;
-    let legacy_dir = if args.format == OutputFormat::Legacy {
-        out_dir.clone()
-    } else {
-        args.legacy_output.clone()
-    };
-
-    if emit_legacy {
-        for sub in ["schemas", "patterns", "offsets", "protobufs", "interfaces"] {
-            let d = legacy_dir.join(sub);
-            fs::create_dir_all(&d)
-                .with_context(|| format!("failed to create {}", d.display()))?;
-        }
-    }
-
     init_logging(&out_dir, args.verbose)?;
+
+    let emit_opts = sdk::EmitOptions {
+        header_only: args.header_only,
+        per_class_headers: args.per_class_headers,
+    };
 
     ui::section("Session");
     ui::kv("Timestamp", &now.format("%Y-%m-%d %H:%M:%S").to_string());
-    ui::kv("Format", match args.format { OutputFormat::Sdk => "sdk", OutputFormat::Legacy => "legacy" });
+    ui::kv("Mode", if args.header_only { "header-only (.h)" } else { "split (.h + .cpp)" });
+    ui::kv(
+        "Classes",
+        if args.per_class_headers { "per-class headers" } else { "compact per-module headers" },
+    );
     ui::kv("Output", &out_dir.display().to_string());
-    if args.format == OutputFormat::Sdk && args.legacy_json {
-        ui::kv("Legacy JSON", &legacy_dir.display().to_string());
-    }
     ui::kv("Process", &args.process_name);
     ui::kv("Offsets", if args.skip_offsets { "skipped" } else { "enabled" });
     ui::kv("Patterns", if args.skip_patterns { "skipped" } else { "enabled" });
 
     ui::section("Attach");
-    let mut os = build_os(&args)?;
+    let mut os = build_os(args)?;
     let mut process = os
         .process_by_name(&args.process_name)
         .with_context(|| format!("process '{}' not found", args.process_name))?;
@@ -243,13 +217,13 @@ fn run(args: &Args) -> Result<i32> {
         return Ok(0);
     }
 
-    // --- stage 1: offsets, interfaces, buttons, schemas, vtables -----------
+    // --- stage 1: offsets, interfaces, schemas, vtables --------------------
     let mut offsets_ok = true;
     let mut build_number: Option<u32> = None;
     let mut analysis_result: Option<analysis::AnalysisResult> = None;
 
     if !args.skip_offsets {
-        ui::section("Offsets, interfaces, buttons, schemas");
+        ui::section("Offsets, interfaces, schemas, vtables");
         ui::sound(ui::Cue::Step);
         match analysis::analyze_all(&mut process) {
             Ok(result) => {
@@ -276,14 +250,6 @@ fn run(args: &Args) -> Result<i32> {
                     let o = offs.iter().find(|(n, _)| *n == "dwBuildNumber")?.1;
                     process.read::<u32>(m.base + o).data_part().ok()
                 });
-
-                if emit_legacy {
-                    if let Err(e) = output::dump_sdk_extras(&legacy_dir, &result, build_number) {
-                        ui::warn(&format!("legacy extras emitter failed: {}", e));
-                    } else {
-                        ui::ok("legacy extras emitted");
-                    }
-                }
 
                 let total_vts: usize = result.vtables.values().map(|m| m.len()).sum();
                 let total_methods: usize = result
@@ -314,13 +280,12 @@ fn run(args: &Args) -> Result<i32> {
         }
     }
 
-    // --- stage 2: patterns + internal state + runtime catalogues -----------
+    // --- stage 2: patterns + internal state for self-healing ---------------
     let mut sigs_ok = true;
     let mut sig_report: Option<patterns::PatternReport> = None;
-    let mut convars_dump: Option<analysis::convars::ConVarsDump> = None;
 
     if !args.skip_patterns {
-        ui::section("Patterns (PE/section aware)");
+        ui::section("Patterns (PE/section aware + iced-x86 synthesizer)");
         ui::sound(ui::Cue::Step);
 
         let prev_base = args.previous.clone().unwrap_or_else(|| state_dir.clone());
@@ -351,7 +316,7 @@ fn run(args: &Args) -> Result<i32> {
                     .collect();
                 if !healed.is_empty() {
                     ui::warn(&format!(
-                        "{} pattern(s) re-anchored from the previous dump's prologues: {} — run `py tools/verify/heal.py --apply` to put the new patterns in database.rs",
+                        "{} pattern(s) re-anchored from previous prologues: {} — run `py tools/verify/heal.py --apply` to update database.rs",
                         healed.len(),
                         healed.join(", ")
                     ));
@@ -360,147 +325,6 @@ fn run(args: &Args) -> Result<i32> {
                 // Always persist patterns.json into internal `.state/` for self-healing.
                 let patterns_json_str = format_found_patterns(&report);
                 fs::write(state_dir.join("patterns.json"), &patterns_json_str)?;
-
-                if emit_legacy {
-                    let sig_dir = legacy_dir.join("patterns");
-                    let off_dir = legacy_dir.join("offsets");
-                    fs::write(sig_dir.join("patterns.json"), &patterns_json_str)?;
-                    fs::write(sig_dir.join("patterns.hpp"), patterns::writers::render_hpp(&report.hits))?;
-                    ui::ok("wrote legacy patterns/patterns.{hpp,json}");
-
-                    let _ = fs::write(
-                        legacy_dir.join("verified_features.json"),
-                        output::verified::render_json(
-                            build_number,
-                            analysis_result.as_ref().map(|r| &r.schemas),
-                            analysis_result.as_ref().map(|r| &r.offsets),
-                            &report.hits,
-                        ),
-                    );
-
-                    match output::write_engine_structs(&legacy_dir, build_number, &report.hits) {
-                        Ok(()) => ui::ok(&format!(
-                            "legacy engine structs emitted ({})",
-                            output::engine_structs::ENGINE_STRUCTS.len()
-                        )),
-                        Err(e) => ui::warn(&format!("legacy engine structs emit failed: {}", e)),
-                    }
-
-                    let empty_offsets = analysis::OffsetMap::new();
-                    let empty_ifaces = analysis::InterfaceMap::new();
-                    let offset_map = analysis_result.as_ref().map(|r| &r.offsets).unwrap_or(&empty_offsets);
-                    let iface_map = analysis_result.as_ref().map(|r| &r.interfaces).unwrap_or(&empty_ifaces);
-                    fs::write(
-                        off_dir.join("offsets.hpp"),
-                        patterns::offsets_writer::render_offsets_hpp(&report.hits, offset_map, iface_map),
-                    )?;
-                    fs::write(
-                        off_dir.join("offsets.json"),
-                        patterns::offsets_writer::render_offsets_json(offset_map),
-                    )?;
-                    fs::write(
-                        off_dir.join("offsets_all.json"),
-                        patterns::offsets_writer::render_offsets_all_json(&report.hits, offset_map, iface_map),
-                    )?;
-
-                    if let Some(result) = analysis_result.as_ref()
-                        && !result.buttons.is_empty()
-                        && let Err(e) = output::write_buttons(&legacy_dir, &result.buttons)
-                    {
-                        ui::warn(&format!("legacy buttons emit failed: {}", e));
-                    }
-                }
-
-                // ConVars / ConCommands — walk for SDK `convars.hpp` and legacy JSON.
-                if let Some(hit) = report.hits.iter().find(|h| h.name == "pCvarRegistry" && h.found)
-                    && let Some(va) = hit.va
-                {
-                    match analysis::convars::walk(&mut process, va) {
-                        Ok(dump) => {
-                            if emit_legacy {
-                                let cv_dir = legacy_dir.join("convars");
-                                if fs::create_dir_all(&cv_dir).is_ok() {
-                                    let _ = fs::write(
-                                        cv_dir.join("convars.json"),
-                                        output::convars::render_json(&dump, build_number),
-                                    );
-                                    let _ = fs::write(
-                                        cv_dir.join("convars.hpp"),
-                                        output::convars::render_hpp(&dump, build_number),
-                                    );
-                                }
-                            }
-                            ui::ok(&format!(
-                                "convars read ({} convars, {} commands)",
-                                dump.convars.len(),
-                                dump.commands.len()
-                            ));
-                            convars_dump = Some(dump);
-                        }
-                        Err(e) => ui::warn(&format!("convars walk failed: {}", e)),
-                    }
-                }
-
-                // Weapons — always write internal `.state/weapons.json` for checks.rs.
-                if let Some(hit) = report.hits.iter().find(|h| h.name == "pEntitySystem" && h.found)
-                    && let Some(va) = hit.va
-                {
-                    match analysis::weapons::walk(&mut process, va, analysis_result.as_ref().map(|r| &r.schemas)) {
-                        Ok(weapons) if !weapons.is_empty() => {
-                            let w_json = output::weapons::render_json(&weapons, build_number);
-                            let _ = fs::write(state_dir.join("weapons.json"), &w_json);
-                            if emit_legacy {
-                                let wp_dir = legacy_dir.join("weapons");
-                                if fs::create_dir_all(&wp_dir).is_ok() {
-                                    let _ = fs::write(wp_dir.join("weapons.json"), &w_json);
-                                }
-                            }
-                            ui::ok(&format!("weapons read ({} weapons)", weapons.len()));
-                        }
-                        Ok(_) => ui::warn("weapons: no weapon entities found (run the dump in a match for coverage)"),
-                        Err(e) => ui::warn(&format!("weapons walk failed: {}", e)),
-                    }
-                }
-
-                if emit_legacy {
-                    if let Some(hit) = report.hits.iter().find(|h| h.name == "pGameEventManager" && h.found)
-                        && let Some(va) = hit.va
-                    {
-                        match analysis::gameevents::walk(&mut process, va) {
-                            Ok(events) if !events.is_empty() => {
-                                let ge_dir = legacy_dir.join("gameevents");
-                                if fs::create_dir_all(&ge_dir).is_ok() {
-                                    let _ = fs::write(
-                                        ge_dir.join("gameevents.json"),
-                                        output::gameevents::render_json(&events, build_number),
-                                    );
-                                    ui::ok(&format!("legacy game events emitted ({} events)", events.len()));
-                                }
-                            }
-                            Ok(_) => ui::warn("game events: registry empty"),
-                            Err(e) => ui::warn(&format!("game events walk failed: {}", e)),
-                        }
-                    }
-
-                    if let Some(hit) = report.hits.iter().find(|h| h.name == "pEntitySystem" && h.found)
-                        && let Some(va) = hit.va
-                    {
-                        match analysis::entities::walk(&mut process, va, analysis_result.as_ref().map(|r| &r.schemas)) {
-                            Ok(ents) if !ents.is_empty() => {
-                                let en_dir = legacy_dir.join("entities");
-                                if fs::create_dir_all(&en_dir).is_ok() {
-                                    let _ = fs::write(
-                                        en_dir.join("entities.json"),
-                                        output::entities::render_json(&ents, build_number),
-                                    );
-                                    ui::ok(&format!("legacy entity snapshot emitted ({} entities)", ents.len()));
-                                }
-                            }
-                            Ok(_) => ui::warn("entities: none found (run the dump in-game)"),
-                            Err(e) => ui::warn(&format!("entity snapshot failed: {}", e)),
-                        }
-                    }
-                }
 
                 sig_report = Some(report);
             }
@@ -512,7 +336,7 @@ fn run(args: &Args) -> Result<i32> {
     }
 
     // --- stage 3: vtable name recovery + interface class collection --------
-    let mut iface_classes: Vec<output::interface_classes::IfaceClass> = Vec::new();
+    let mut iface_classes: Vec<analysis::IfaceClass> = Vec::new();
     if let Some(result) = analysis_result.as_mut() {
         if let Some(sig) = sig_report.as_ref() {
             analysis::recover_names(&mut result.vtables, &sig.hits);
@@ -528,12 +352,12 @@ fn run(args: &Args) -> Result<i32> {
                             .methods
                             .iter()
                             .enumerate()
-                            .map(|(idx, m)| output::interface_classes::Method {
+                            .map(|(idx, m)| analysis::IfaceMethod {
                                 index: idx,
                                 name: m.name.clone(),
                             })
                             .collect();
-                        output::interface_classes::IfaceClass {
+                        analysis::IfaceClass {
                             module: module.clone(),
                             iface_name: iface.clone(),
                             rtti_class: info.rtti_class.clone(),
@@ -548,179 +372,104 @@ fn run(args: &Args) -> Result<i32> {
                 let discovered = analysis::manual_iface::discover(&mut process, sig);
                 iface_classes.extend(discovered);
             }
-
-            if emit_legacy {
-                let ifc_dir = legacy_dir.join("interfaces");
-                if let Ok(j) = output::vtables::render_json(&result.vtables) {
-                    let _ = fs::write(ifc_dir.join("vtables.json"), j);
-                }
-                let _ = fs::write(
-                    ifc_dir.join("interfaces.hpp"),
-                    output::interface_classes::render_hpp(&result.interfaces, &iface_classes, build_number),
-                );
-                ui::ok(&format!("legacy interfaces emitted ({} classes)", iface_classes.len()));
-            }
         }
     }
 
-    // --- stage 4: protobuf message layouts (run after patterns) ------------
+    // --- stage 4: protobuf layout verification table (after patterns) ------
     let protobufs = analysis::protobufs(&mut process).unwrap_or_default();
-    if !protobufs.is_empty() && emit_legacy {
-        let proto_dir = legacy_dir.join("protobufs");
-        let _ = fs::write(proto_dir.join("protobufs.hpp"), output::protobufs::render_hpp(&protobufs, build_number));
-        let _ = fs::write(proto_dir.join("protobufs.json"), output::protobufs::render_json(&protobufs));
-        let total: usize = protobufs.values().map(|m| m.len()).sum();
-        ui::ok(&format!("legacy protobufs emitted ({} messages)", total));
-    }
 
-    // --- stage 5: direct C++20 SDK generation (after stage 3 + protobufs) --
+    // --- stage 5: direct C++23 SDK generation ------------------------------
     let mut sdk_ok = true;
     let mut sdk_summary = json!(null);
     let mut build_report_json = json!(null);
 
-    if args.format == OutputFormat::Sdk {
-        ui::section("C++20 SDK generation");
-        ui::sound(ui::Cue::Step);
+    ui::section("C++23 SDK generation");
+    ui::sound(ui::Cue::Step);
 
-        let overrides = sdk::NameOverrides::load_file(&args.overrides).unwrap_or_else(|e| {
-            ui::warn(&format!("failed to load {}: {}", args.overrides.display(), e));
-            sdk::NameOverrides::empty()
-        });
-        let mut names_lock = sdk::NamesLock::load_file(&args.names_lock).unwrap_or_else(|e| {
-            ui::warn(&format!("failed to load {}: {}", args.names_lock.display(), e));
-            sdk::NamesLock::empty()
-        });
-        let methods_cfg = sdk::MethodsConfig::load_file(&args.methods).unwrap_or_else(|e| {
-            ui::warn(&format!("failed to load {}: {}", args.methods.display(), e));
-            sdk::MethodsConfig::empty()
-        });
+    let overrides = sdk::NameOverrides::load_file(&args.overrides).unwrap_or_else(|e| {
+        ui::warn(&format!("failed to load {}: {}", args.overrides.display(), e));
+        sdk::NameOverrides::empty()
+    });
+    let mut names_lock = sdk::NamesLock::load_file(&args.names_lock).unwrap_or_else(|e| {
+        ui::warn(&format!("failed to load {}: {}", args.names_lock.display(), e));
+        sdk::NamesLock::empty()
+    });
+    let methods_cfg = sdk::MethodsConfig::load_file(&args.methods).unwrap_or_else(|e| {
+        ui::warn(&format!("failed to load {}: {}", args.methods.display(), e));
+        sdk::MethodsConfig::empty()
+    });
 
-        let empty_schemas = analysis::SchemaMap::new();
-        let schema_map = analysis_result.as_ref().map(|r| &r.schemas).unwrap_or(&empty_schemas);
-        let vtable_map = analysis_result.as_ref().map(|r| &r.vtables);
+    let empty_schemas = analysis::SchemaMap::new();
+    let schema_map = analysis_result.as_ref().map(|r| &r.schemas).unwrap_or(&empty_schemas);
+    let vtable_map = analysis_result.as_ref().map(|r| &r.vtables);
 
-        let model = sdk::build_model(
-            schema_map,
-            sig_report.as_ref(),
-            vtable_map,
-            &iface_classes,
-            &overrides,
-            &mut names_lock,
-            &methods_cfg,
-            build_number,
-        );
+    let model = sdk::build_model(
+        schema_map,
+        sig_report.as_ref(),
+        vtable_map,
+        &iface_classes,
+        &overrides,
+        &mut names_lock,
+        &methods_cfg,
+        build_number,
+    );
 
-        // Emit supplementary SDK headers (offsets, patterns, engine/*.h, entity_system, buttons, convars, protobufs).
-        let mut extras = sdk::ExtraIncludes::default();
+    // Clear stale generated files from previous mode (preserving `.state/` and `cs2-sdk.log`).
+    clean_generated_sdk_dir(&out_dir);
 
-        let empty_offsets = analysis::OffsetMap::new();
-        let empty_ifaces = analysis::InterfaceMap::new();
-        let offset_map = analysis_result.as_ref().map(|r| &r.offsets).unwrap_or(&empty_offsets);
-        let iface_map = analysis_result.as_ref().map(|r| &r.interfaces).unwrap_or(&empty_ifaces);
-        let empty_hits: Vec<patterns::PatternHit> = Vec::new();
-        let hits = sig_report.as_ref().map(|r| r.hits.as_slice()).unwrap_or(&empty_hits);
-
-        if !offset_map.is_empty() || !hits.is_empty() || !iface_map.is_empty() {
-            fs::write(
-                out_dir.join("offsets.hpp"),
-                patterns::offsets_writer::render_offsets_hpp(hits, offset_map, iface_map),
-            )?;
-            extras.headers.push("offsets.hpp".to_string());
-        }
-        if !hits.is_empty() {
-            fs::write(out_dir.join("patterns.hpp"), patterns::writers::render_hpp(hits))?;
-            extras.headers.push("patterns.hpp".to_string());
-
-            let engine_dir = out_dir.join("engine");
-            fs::create_dir_all(&engine_dir)?;
-            for es in output::engine_structs::ENGINE_STRUCTS {
-                let fname = format!("{}.h", es.name.to_ascii_lowercase());
-                fs::write(
-                    engine_dir.join(&fname),
-                    output::engine_structs::render_header(es, build_number, hits),
-                )?;
-                extras.headers.push(format!("engine/{}", fname));
-            }
-        }
-        if let Some(result) = analysis_result.as_ref()
-            && !result.buttons.is_empty()
-        {
-            fs::write(out_dir.join("buttons.hpp"), output::buttons::render_hpp(&result.buttons))?;
-            extras.headers.push("buttons.hpp".to_string());
-        }
-        if let Some(dump) = convars_dump.as_ref() {
-            fs::write(out_dir.join("convars.hpp"), output::convars::render_hpp(dump, build_number))?;
-            extras.headers.push("convars.hpp".to_string());
-        }
-        if !protobufs.is_empty() {
-            fs::write(
-                out_dir.join("protobufs.hpp"),
-                output::protobufs::render_hpp(&protobufs, build_number),
-            )?;
-            extras.headers.push("protobufs.hpp".to_string());
-        }
-        if !offset_map.is_empty() || !hits.is_empty() {
-            let impl_dir = out_dir.join("impl");
-            fs::create_dir_all(&impl_dir)?;
-            fs::write(
-                impl_dir.join("entity_system.hpp"),
-                output::entity_system::render_sdk_hpp(build_number, hits, !offset_map.is_empty()),
-            )?;
-            extras.headers.push("impl/entity_system.hpp".to_string());
-        }
-
-        match sdk::write_sdk(&out_dir, &model, &extras) {
-            Ok(file_count) => {
-                let class_count: usize = model.modules.values().map(|m| m.classes.len()).sum();
-                let enum_count: usize = model.modules.values().map(|m| m.enums.len()).sum();
-                let method_count: usize = model
-                    .modules
-                    .values()
-                    .flat_map(|m| m.classes.iter())
-                    .map(|c| c.methods.len())
-                    .sum();
-                ui::ok(&format!(
-                    "SDK emitted: {} files ({} modules, {} classes, {} enums, {} methods, {} interfaces)",
-                    file_count,
-                    model.modules.len(),
-                    class_count,
-                    enum_count,
-                    method_count,
-                    model.interfaces.len()
+    match sdk::write_sdk(&out_dir, &model, emit_opts) {
+        Ok(file_count) => {
+            let class_count: usize = model.modules.values().map(|m| m.classes.len()).sum();
+            let enum_count: usize = model.modules.values().map(|m| m.enums.len()).sum();
+            let method_count: usize = model
+                .modules
+                .values()
+                .flat_map(|m| m.classes.iter())
+                .map(|c| c.methods.len())
+                .sum();
+            ui::ok(&format!(
+                "SDK emitted: {} files ({} modules, {} classes, {} enums, {} methods, {} interfaces)",
+                file_count,
+                model.modules.len(),
+                class_count,
+                enum_count,
+                method_count,
+                model.interfaces.len()
+            ));
+            if !model.report.out_of_bounds_fields.is_empty() {
+                ui::warn(&format!(
+                    "{} field(s) have offset >= k_size (see manifest.json build_report)",
+                    model.report.out_of_bounds_fields.len()
                 ));
-                if !model.report.out_of_bounds_fields.is_empty() {
-                    ui::warn(&format!(
-                        "{} field(s) have offset >= k_size (see manifest.json build_report)",
-                        model.report.out_of_bounds_fields.len()
-                    ));
-                }
-                if !model.report.skipped_methods.is_empty() {
-                    ui::warn(&format!(
-                        "{} method(s) skipped (see manifest.json build_report)",
-                        model.report.skipped_methods.len()
-                    ));
-                }
-                if let Err(e) = names_lock.save_file(&args.names_lock) {
-                    ui::warn(&format!("failed to save {}: {}", args.names_lock.display(), e));
-                }
-                sdk_summary = json!({
-                    "files": file_count,
-                    "modules": model.modules.len(),
-                    "classes": class_count,
-                    "enums": enum_count,
-                    "methods": method_count,
-                    "interfaces": model.interfaces.len(),
-                });
-                build_report_json = serde_json::to_value(&model.report).unwrap_or(json!(null));
             }
-            Err(e) => {
-                sdk_ok = false;
-                ui::err(&format!("SDK emitter failed: {}", e));
+            if !model.report.skipped_methods.is_empty() {
+                ui::warn(&format!(
+                    "{} method(s) skipped (see manifest.json build_report)",
+                    model.report.skipped_methods.len()
+                ));
             }
+            if let Err(e) = names_lock.save_file(&args.names_lock) {
+                ui::warn(&format!("failed to save {}: {}", args.names_lock.display(), e));
+            }
+            sdk_summary = json!({
+                "files": file_count,
+                "header_only": emit_opts.header_only,
+                "per_class_headers": emit_opts.per_class_headers,
+                "modules": model.modules.len(),
+                "classes": class_count,
+                "enums": enum_count,
+                "methods": method_count,
+                "interfaces": model.interfaces.len(),
+            });
+            build_report_json = serde_json::to_value(&model.report).unwrap_or(json!(null));
+        }
+        Err(e) => {
+            sdk_ok = false;
+            ui::err(&format!("SDK emitter failed: {}", e));
         }
     }
 
-    // --- self-checks + status.json ----------------------------------------
+    // --- self-checks + .state/status.json ----------------------------------
     ui::section("Self-checks");
     let checks_ok = match checks::run(
         &mut process,
@@ -738,7 +487,7 @@ fn run(args: &Args) -> Result<i32> {
         }
     };
 
-    // --- minimal manifest.json ---------------------------------------------
+    // --- manifest.json -----------------------------------------------------
     let sig_counts = sig_report
         .as_ref()
         .map(|r| json!({ "found": r.found, "total": r.total }))
@@ -749,7 +498,8 @@ fn run(args: &Args) -> Result<i32> {
     let manifest = json!({
         "generated_at": now.to_rfc3339(),
         "process": args.process_name,
-        "format": match args.format { OutputFormat::Sdk => "sdk", OutputFormat::Legacy => "legacy" },
+        "header_only": emit_opts.header_only,
+        "per_class_headers": emit_opts.per_class_headers,
         "build_number": build_number,
         "modules": module_names,
         "offsets_ok": offsets_ok,
@@ -777,9 +527,7 @@ fn run(args: &Args) -> Result<i32> {
             None => ui::kv("Patterns", "FAIL"),
         }
     }
-    if args.format == OutputFormat::Sdk {
-        ui::kv("SDK", if sdk_ok { "ok" } else { "FAIL" });
-    }
+    ui::kv("SDK", if sdk_ok { "ok" } else { "FAIL" });
     if let Some(bn) = build_number {
         ui::kv("Build number", &bn.to_string());
     }
@@ -806,6 +554,28 @@ fn run(args: &Args) -> Result<i32> {
     }
 }
 
+/// Remove previously generated SDK files/folders inside `out_dir` so switching
+/// between default `.h + .cpp` and `--header-only` leaves no stale artifacts,
+/// while preserving `.state/` and `cs2-sdk.log`.
+fn clean_generated_sdk_dir(out_dir: &Path) {
+    let Ok(entries) = fs::read_dir(out_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str == ".state" || name_str == "cs2-sdk.log" {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            let _ = fs::remove_dir_all(&path);
+        } else {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
 fn resolve_previous_patterns_path(base: &Path) -> PathBuf {
     let direct = base.join("patterns.json");
     if direct.exists() {
@@ -814,10 +584,6 @@ fn resolve_previous_patterns_path(base: &Path) -> PathBuf {
     let state = base.join(".state").join("patterns.json");
     if state.exists() {
         return state;
-    }
-    let legacy = base.join("patterns").join("patterns.json");
-    if legacy.exists() {
-        return legacy;
     }
     direct
 }

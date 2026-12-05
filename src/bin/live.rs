@@ -92,6 +92,7 @@ struct Session {
 /// exactly like the dumper's `ModuleCache::load` — same RVA-aligned layout,
 /// since the Windows loader maps PE sections at their virtual offsets.
 struct ModuleImage {
+    #[allow(dead_code)]
     base: u64,
     bytes: Vec<u8>,
     text_rva: u32,

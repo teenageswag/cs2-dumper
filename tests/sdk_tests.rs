@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 
 use cs2_sdk::analysis::{
     BaseClassInfo, Class as RawClass, ClassField as RawField, Enum as RawEnum,
-    EnumMember as RawEnumMember, SchemaMap, VTableInfo, VTableMap, VTableMethod,
+    EnumMember as RawEnumMember, IfaceClass, IfaceMethod, SchemaMap, VTableInfo, VTableMap,
+    VTableMethod,
 };
-use cs2_sdk::output::interface_classes::{IfaceClass, Method as IfaceSlot};
 use cs2_sdk::patterns::{PatternHit, PatternReport, ResolveKind};
 use cs2_sdk::sdk::{
-    ExtraIncludes, MethodsConfig, NameOverrides, NamesLock, STATIC_README_MD, STATIC_RUNTIME_HPP,
-    build_model, layout_mode_error, render_sdk, write_sdk,
+    EmitOptions, MethodsConfig, NameOverrides, NamesLock, STATIC_README_MD, build_model,
+    layout_mode_error, render_sdk, write_sdk,
 };
 
 fn raw_field(name: &str, type_name: &str, offset: i32) -> RawField {
@@ -87,7 +87,7 @@ fn make_hit(
     }
 }
 
-/// Build a comprehensive 14-class fixture covering every required edge case:
+/// Build a comprehensive multi-module fixture covering every SDK edge case:
 /// - empty class in inheritance chain (`C_EmptyMarker`)
 /// - 3-level inheritance chain (`C_BaseEntity` -> `C_BasePlayerPawn` -> `C_CSPlayerPawn`)
 /// - cross-module base via explicit `parent_module` (`client::C_PlayerCamera` -> `server::CPlayerPawnComponent`)
@@ -104,7 +104,14 @@ fn make_hit(
 /// - `offset >= k_size` bounds check in `BuildReport`
 /// - same-named class in `client.dll` and `server.dll` (`CBasePlayerController`) with different module in `SCHEMA_IN`
 /// - explicit methods (pattern, dynamic vfunc from VTableMap RVA, skipped missing pattern, ignored Hex-Rays prototype)
-fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<IfaceClass>, NameOverrides, MethodsConfig) {
+fn build_comprehensive_fixture() -> (
+    SchemaMap,
+    PatternReport,
+    VTableMap,
+    Vec<IfaceClass>,
+    NameOverrides,
+    MethodsConfig,
+) {
     let mut schemas: SchemaMap = BTreeMap::new();
 
     // !GlobalTypes
@@ -164,9 +171,7 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
 
     // client.dll
     let client_classes = vec![
-        // Empty class used as base and as array element
         raw_class("client.dll", "C_EmptyMarker", None, None, 0x8, Vec::new()),
-        // 3-level chain: C_BaseEntity -> C_BasePlayerPawn -> C_CSPlayerPawn
         raw_class(
             "client.dll",
             "C_BaseEntity",
@@ -218,7 +223,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
                 raw_field("m_iOutOfBounds", "int32", 0x2100),
             ],
         ),
-        // Same-named class in client.dll (distinct from server.dll's CBasePlayerController)
         raw_class(
             "client.dll",
             "CBasePlayerController",
@@ -230,7 +234,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
                 raw_field("m_iDesiredFOV", "uint32", 0x6D0),
             ],
         ),
-        // Cross-module base via explicit parent_module
         raw_class(
             "client.dll",
             "C_PlayerCamera",
@@ -239,7 +242,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             0x60,
             vec![raw_field("m_iFOV", "uint32", 0x44)],
         ),
-        // Global-scope base (`!GlobalTypes`)
         raw_class(
             "client.dll",
             "C_GlobalDerived",
@@ -248,7 +250,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             0x20,
             vec![raw_field("m_flWeight", "float32", 0x10)],
         ),
-        // Unresolved cross-module base without explicit parent_module -> base=None + warning
         raw_class(
             "client.dll",
             "C_OrphanDerived",
@@ -257,7 +258,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             0x30,
             vec![raw_field("m_iLocalVal", "int32", 0x20)],
         ),
-        // Scoped nested class name (`::` -> `_`)
         raw_class(
             "client.dll",
             "CPulseCell_Timeline::TimelineEvent_t",
@@ -266,7 +266,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             0x18,
             vec![raw_field("m_flTime", "float32", 0x0)],
         ),
-        // Additional empty leaf class
         raw_class(
             "client.dll",
             "C_EmptyLeaf",
@@ -307,9 +306,9 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
     schemas.insert("client.dll".to_string(), (client_classes, client_enums));
 
     let patterns = PatternReport {
-        total: 10,
-        found: 9,
-        unique_functions: 9,
+        total: 12,
+        found: 11,
+        unique_functions: 11,
         modules: vec!["client.dll".into(), "engine2.dll".into()],
         hits: vec![
             make_hit(
@@ -320,7 +319,7 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
                 Some("4C 8B DC 53 48 81 EC ? ? ? ? 48 8B 41 10"),
             ),
             make_hit(
-                "C_CSPlayerPawn_IsAlive",
+                "C_CSPlayerPawn_CanShoot",
                 "client.dll",
                 true,
                 Some(0x2020),
@@ -336,7 +335,6 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             ),
             // Missing pattern — must NOT emit method, recorded in BuildReport::skipped_methods
             make_hit("C_CSPlayerPawn_BrokenPattern", "client.dll", false, None, None),
-            // Engine / input helpers + pattern-backed singletons for sdk::Interfaces
             make_hit(
                 "IsInGame",
                 "engine2.dll",
@@ -377,6 +375,18 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
                 pattern: "48 8D 0D ? ? ? ? 33 D2 FF 50".into(),
                 ..make_hit("pPVSManager", "engine2.dll", true, Some(0x6B9110), None)
             },
+            PatternHit {
+                resolve: "rip_rel",
+                resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+                pattern: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?".into(),
+                ..make_hit("pGameEntitySystem", "client.dll", true, Some(0x27145B0), None)
+            },
+            PatternHit {
+                resolve: "rip_rel",
+                resolve_kind: ResolveKind::RipRel { rel_off: 3 },
+                pattern: "48 8B 05 ? ? ? ? 41 89 BE".into(),
+                ..make_hit("pLocalPlayerController", "client.dll", true, Some(0x2536300), None)
+            },
         ],
     };
 
@@ -394,7 +404,7 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
                 VTableMethod {
                     module: "client.dll".into(),
                     rva: 0x2020,
-                    name: Some("C_CSPlayerPawn_IsAlive".into()),
+                    name: Some("C_CSPlayerPawn_CanShoot".into()),
                 },
             ],
         },
@@ -407,8 +417,8 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             iface_name: "InputSystemVersion001".into(),
             rtti_class: Some("CInputSystem".into()),
             methods: vec![
-                IfaceSlot { index: 0, name: Some("Connect".into()) },
-                IfaceSlot { index: 76, name: None },
+                IfaceMethod { index: 0, name: Some("Connect".into()) },
+                IfaceMethod { index: 76, name: None },
             ],
             manual: false,
         },
@@ -416,28 +426,28 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             module: "engine2.dll".into(),
             iface_name: "Source2EngineToClient001".into(),
             rtti_class: Some("CEngineClient".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: false,
         },
         IfaceClass {
             module: "tier0.dll".into(),
             iface_name: "VEngineCvar007".into(),
             rtti_class: Some("CCvar".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: false,
         },
         IfaceClass {
             module: "schemasystem.dll".into(),
             iface_name: "SchemaSystem_001".into(),
             rtti_class: Some("CSchemaSystem".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: false,
         },
         IfaceClass {
             module: "client.dll".into(),
             iface_name: "pCSGOInputInstance".into(),
             rtti_class: Some("CCSGOInput".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: true,
         },
         IfaceClass {
@@ -445,24 +455,23 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
             iface_name: "pPVSManager".into(),
             rtti_class: Some("CEnginePVSManager".into()),
             methods: vec![
-                IfaceSlot { index: 0, name: None },
-                IfaceSlot { index: 6, name: None },
+                IfaceMethod { index: 0, name: None },
+                IfaceMethod { index: 6, name: None },
             ],
             manual: true,
         },
-        // Cross-module interface name collision test (client vs server CEmptyWorldService)
         IfaceClass {
             module: "client.dll".into(),
             iface_name: "EmptyWorldService001_Client".into(),
             rtti_class: Some("CEmptyWorldService".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: false,
         },
         IfaceClass {
             module: "server.dll".into(),
             iface_name: "EmptyWorldService001_Server".into(),
             rtti_class: Some("CEmptyWorldService".into()),
-            methods: vec![IfaceSlot { index: 0, name: None }],
+            methods: vec![IfaceMethod { index: 0, name: None }],
             manual: false,
         },
     ];
@@ -483,10 +492,10 @@ fn build_comprehensive_fixture() -> (SchemaMap, PatternReport, VTableMap, Vec<If
         args = []
 
         [[method]]
-        signature = "C_CSPlayerPawn_IsAlive"
+        signature = "C_CSPlayerPawn_CanShoot"
         class = "C_CSPlayerPawn"
         module = "client"
-        method = "is_alive"
+        method = "can_shoot"
         ret = "bool"
         args = []
         is_vfunc = true
@@ -519,33 +528,111 @@ fn client_and_server_same_named_classes_use_distinct_modules_in_schema_in() {
         &methods_cfg,
         Some(14201),
     );
-    let files = render_sdk(&model, &ExtraIncludes::default());
+    let files = render_sdk(&model, EmitOptions::default());
 
-    let client_ctrl = files
-        .get("client/CBasePlayerController.hpp")
-        .expect("client CBasePlayerController.hpp must exist");
-    let server_ctrl = files
-        .get("server/CBasePlayerController.hpp")
-        .expect("server CBasePlayerController.hpp must exist");
+    let client_mod = files
+        .get("classes/modules/client.h")
+        .expect("classes/modules/client.h must exist");
+    let server_mod = files
+        .get("classes/modules/server.h")
+        .expect("classes/modules/server.h must exist");
 
     assert!(
-        client_ctrl.contains(r#"SCHEMA_IN("client.dll", "CBasePlayerController", "m_steamID", get_steam_id, std::uint64_t)"#),
-        "client header must pass client.dll to SCHEMA_IN:\n{}",
-        client_ctrl
+        client_mod.contains(r#"SCHEMA_IN("client.dll", "CBasePlayerController", "m_steamID", get_steam_id, std::uint64_t)"#),
+        "client module header must pass client.dll to SCHEMA_IN"
     );
     assert!(
-        !client_ctrl.contains(r#""server.dll""#),
-        "client header must not reference server.dll"
+        server_mod.contains(r#"SCHEMA_IN("server.dll", "CBasePlayerController", "m_nTickBase", get_tick_base, std::uint32_t)"#),
+        "server module header must pass server.dll to SCHEMA_IN"
     );
     assert!(
-        server_ctrl.contains(r#"SCHEMA_IN("server.dll", "CBasePlayerController", "m_nTickBase", get_tick_base, std::uint32_t)"#),
-        "server header must pass server.dll to SCHEMA_IN:\n{}",
-        server_ctrl
+        !server_mod.contains(r#""client.dll""#),
+        "server module header must not reference client.dll"
+    );
+}
+
+#[test]
+fn per_class_headers_mode_emits_individual_headers() {
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let mut lock = NamesLock::empty();
+    let model = build_model(
+        &schemas,
+        Some(&patterns),
+        Some(&vtables),
+        &ifaces,
+        &overrides,
+        &mut lock,
+        &methods_cfg,
+        Some(14201),
+    );
+    let opts = EmitOptions {
+        header_only: false,
+        per_class_headers: true,
+    };
+    let files = render_sdk(&model, opts);
+
+    assert!(files.contains_key("classes/modules/client/CBasePlayerController.h"));
+    assert!(files.contains_key("classes/modules/server/CBasePlayerController.h"));
+    assert!(
+        files["classes/modules/client/CBasePlayerController.h"]
+            .contains(r#"SCHEMA_IN("client.dll", "CBasePlayerController", "m_steamID", get_steam_id, std::uint64_t)"#)
     );
     assert!(
-        !server_ctrl.contains(r#""client.dll""#),
-        "server header must not reference client.dll"
+        files["classes/modules/server/CBasePlayerController.h"]
+            .contains(r#"SCHEMA_IN("server.dll", "CBasePlayerController", "m_nTickBase", get_tick_base, std::uint32_t)"#)
     );
+}
+
+#[test]
+fn split_and_header_only_modes_emit_expected_file_sets() {
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let mut lock = NamesLock::empty();
+    let model = build_model(
+        &schemas,
+        Some(&patterns),
+        Some(&vtables),
+        &ifaces,
+        &overrides,
+        &mut lock,
+        &methods_cfg,
+        Some(14201),
+    );
+
+    let split_files = render_sdk(&model, EmitOptions::default());
+    assert!(split_files.contains_key("sdk.h"));
+    assert!(split_files.contains_key("sdk.cpp"));
+    assert!(split_files.contains_key("core/memory.cpp"));
+    assert!(split_files.contains_key("schema/schema.cpp"));
+    assert!(split_files.contains_key("interfaces/interfaces.cpp"));
+    assert!(split_files.contains_key("convars/convars.cpp"));
+    assert!(split_files.contains_key("structs/c_user_cmd.cpp"));
+    assert!(split_files.contains_key("classes/entities.cpp"));
+    assert!(split_files.contains_key("classes/players.cpp"));
+    assert!(split_files.contains_key("functions/entity_system.cpp"));
+    assert!(split_files.contains_key("functions/hitbox_system.cpp"));
+    assert!(split_files.contains_key("functions/trace_manager.cpp"));
+    assert!(split_files.contains_key("vendor/logger/logger.h"));
+
+    let ho_files = render_sdk(
+        &model,
+        EmitOptions {
+            header_only: true,
+            per_class_headers: false,
+        },
+    );
+    assert!(ho_files.contains_key("sdk.h"));
+    assert!(!ho_files.contains_key("sdk.cpp"));
+    // No .cpp files anywhere in header-only mode (including bundled vendor logger!).
+    let cpp_files: Vec<&String> = ho_files
+        .keys()
+        .filter(|k| k.ends_with(".cpp"))
+        .collect();
+    assert!(
+        cpp_files.is_empty(),
+        "header-only mode must not emit any .cpp files, found: {:?}",
+        cpp_files
+    );
+    assert!(ho_files.contains_key("vendor/logger/logger.h"));
 }
 
 #[test]
@@ -562,7 +649,7 @@ fn fixture_enforces_build_report_rules_and_determinism() {
         &methods_cfg,
         Some(14201),
     );
-    let files1 = render_sdk(&model1, &ExtraIncludes::default());
+    let files1 = render_sdk(&model1, EmitOptions::default());
 
     let mut lock2 = NamesLock::empty();
     let model2 = build_model(
@@ -575,13 +662,11 @@ fn fixture_enforces_build_report_rules_and_determinism() {
         &methods_cfg,
         Some(14201),
     );
-    let files2 = render_sdk(&model2, &ExtraIncludes::default());
+    let files2 = render_sdk(&model2, EmitOptions::default());
 
-    // Deterministic output across repeated runs.
     assert_eq!(files1, files2);
     assert_eq!(lock1, lock2);
 
-    // BuildReport checks:
     assert_eq!(model1.report.skipped_methods.len(), 1);
     assert_eq!(model1.report.skipped_methods[0].method, "broken_call");
 
@@ -594,13 +679,12 @@ fn fixture_enforces_build_report_rules_and_determinism() {
     assert_eq!(model1.report.out_of_bounds_fields.len(), 1);
     assert_eq!(model1.report.out_of_bounds_fields[0].field, "m_iOutOfBounds");
 
-    // Layout mode returns documented stub error.
     let err_msg = layout_mode_error().to_string();
     assert!(err_msg.contains("--layout") && err_msg.contains("SchemaType"));
 }
 
 #[test]
-fn interfaces_registry_and_setup_are_generated_automatically() {
+fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
     let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
@@ -613,59 +697,43 @@ fn interfaces_registry_and_setup_are_generated_automatically() {
         &methods_cfg,
         Some(14201),
     );
-    let files = render_sdk(&model, &ExtraIncludes::default());
+    let files = render_sdk(&model, EmitOptions::default());
 
-    let ifaces_hpp = files
-        .get("interfaces.hpp")
-        .expect("interfaces.hpp must be emitted");
-    assert!(ifaces_hpp.contains("class Interfaces {"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::inputsystem::CInputSystem* input_system = nullptr;"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::engine2::CEngineClient* engine_client = nullptr;"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::tier0::CCvar* convar = nullptr;"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::schemasystem::CSchemaSystem* schema_system = nullptr;"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::client::CCSGOInput* csgo_input = nullptr;"));
-    assert!(ifaces_hpp.contains("static inline ::sdk::interfaces::engine2::CEnginePVSManager* pvs_manager = nullptr;"));
-    // Disambiguated cross-module collision:
-    assert!(ifaces_hpp.contains("empty_world_service_client = nullptr;"));
-    assert!(ifaces_hpp.contains("empty_world_service_server = nullptr;"));
-    // CreateInterface + Pattern auto-resolution inside setup():
-    assert!(ifaces_hpp.contains(r#"::sdk::get_interface<::sdk::interfaces::inputsystem::CInputSystem>("inputsystem.dll", "InputSystemVersion001")"#));
-    assert!(ifaces_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05", 3, 0)"#));
-    assert!(ifaces_hpp.contains(r#"::sdk::find_rel32("engine2.dll", "48 8D 0D ? ? ? ? 33 D2 FF 50", 3, 0)"#));
-    // Non-virtual curated helpers:
-    assert!(ifaces_hpp.contains("bool is_in_game() const noexcept"));
-    assert!(ifaces_hpp.contains("bool is_connected() const noexcept"));
-    assert!(ifaces_hpp.contains("::sdk::QAngle get_view_angles(int split_screen_slot = 0) noexcept"));
-    assert!(ifaces_hpp.contains("void set_view_angles(const ::sdk::QAngle& angles, int split_screen_slot = 0) noexcept"));
-    assert!(ifaces_hpp.contains("::sdk::CConVar* get_convar(const char* name) noexcept"));
+    // Patterns::* namespace
+    let pat_h = files.get("patterns/patterns.h").expect("patterns/patterns.h must exist");
+    assert!(pat_h.contains("namespace sdk::Patterns"));
+    assert!(pat_h.contains("namespace Client"));
+    assert!(pat_h.contains("namespace Engine2"));
+    assert!(pat_h.contains("inline constexpr std::string_view P_CSGO_INPUT_INSTANCE"));
+    assert!(pat_h.contains("inline constexpr std::string_view IS_IN_GAME"));
 
-    let sdk_hpp = files.get("sdk.hpp").expect("sdk.hpp must be emitted");
-    assert!(sdk_hpp.contains("inline bool setup()"));
-    assert!(sdk_hpp.contains("Interfaces::setup()"));
-    assert!(sdk_hpp.contains("SchemaManager::validate()"));
-    assert!(sdk_hpp.contains("Interfaces::convar->setup()"));
+    // Interfaces
+    let ifc_h = files.get("interfaces/interfaces.h").expect("interfaces/interfaces.h must exist");
+    let ifc_cpp = files.get("interfaces/interfaces.cpp").expect("interfaces/interfaces.cpp must exist");
+    assert!(ifc_h.contains("class Interfaces"));
+    assert!(ifc_h.contains("static inline CEngineClient* engine_client = nullptr;"));
+    assert!(ifc_h.contains("static inline CInputSystem* input_system = nullptr;"));
+    assert!(ifc_h.contains("static inline IEngineCvar* convar = nullptr;"));
+    assert!(ifc_h.contains("static inline ISchemaSystem* schema_system = nullptr;"));
+    assert!(ifc_h.contains("static inline CCSGOInput* csgo_input = nullptr;"));
+    assert!(ifc_cpp.contains("Interfaces::setup()"));
+    assert!(ifc_cpp.contains("Memory::get_interface<CEngineClient>"));
 
-    // Pattern-backed EntitySystem rendering:
-    let es_hits = vec![
-        PatternHit {
-            resolve: "rip_rel",
-            resolve_kind: ResolveKind::RipRel { rel_off: 3 },
-            pattern: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?".into(),
-            ..make_hit("pGameEntitySystem", "client.dll", true, Some(0x27145B0), None)
-        },
-        PatternHit {
-            resolve: "rip_rel",
-            resolve_kind: ResolveKind::RipRel { rel_off: 3 },
-            pattern: "48 8B 05 ? ? ? ? 41 89 BE".into(),
-            ..make_hit("pLocalPlayerController", "client.dll", true, Some(0x2536300), None)
-        },
-    ];
-    let es_hpp = cs2_sdk::output::entity_system::render_sdk_hpp(Some(14201), &es_hits, false);
-    assert!(es_hpp.contains("class EntitySystem {"));
-    assert!(es_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?", 3, 0)"#));
-    assert!(es_hpp.contains(r#"::sdk::find_rel32("client.dll", "48 8B 05 ? ? ? ? 41 89 BE", 3, 0)"#));
-    assert!(es_hpp.contains("get_local_pawn()"));
-    assert!(es_hpp.contains("using CGameEntitySystem = ::sdk::EntitySystem;"));
+    // Classes facades with short aliases
+    let entities_h = files.get("classes/entities.h").expect("classes/entities.h must exist");
+    assert!(entities_h.contains("using CBaseEntity = ::sdk::client::C_BaseEntity;"));
+    let players_h = files.get("classes/players.h").expect("classes/players.h must exist");
+    assert!(players_h.contains("using CCSPlayerPawn = ::sdk::client::C_CSPlayerPawn;"));
+
+    // Top-level sdk.h + sdk.cpp
+    let sdk_h = files.get("sdk.h").expect("sdk.h must exist");
+    let sdk_cpp = files.get("sdk.cpp").expect("sdk.cpp must exist");
+    assert!(sdk_h.contains("class SDK"));
+    assert!(sdk_h.contains("static bool setup();"));
+    assert!(sdk_h.contains("static void update_local_state() noexcept;"));
+    assert!(sdk_cpp.contains("Interfaces::setup()"));
+    assert!(sdk_cpp.contains("SchemaManager::setup()"));
+    assert!(sdk_cpp.contains("Functions::setup()"));
 }
 
 #[test]
@@ -682,19 +750,22 @@ fn golden_fixture_matches_expected_tree() {
         &methods_cfg,
         Some(14201),
     );
-    let files = render_sdk(&model, &ExtraIncludes::default());
+    let files = render_sdk(&model, EmitOptions::default());
 
     let golden_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("golden");
+
+    let is_excluded_from_golden = |rel: &str| {
+        rel == "README.md" || rel.starts_with("vendor/logger/")
+    };
 
     if std::env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
         if golden_root.exists() {
             fs::remove_dir_all(&golden_root).expect("clear golden dir");
         }
         for (rel, content) in &files {
-            // runtime.hpp and README.md are static files in src/sdk/; golden stores generated files only.
-            if rel == "runtime.hpp" || rel == "README.md" {
+            if is_excluded_from_golden(rel) {
                 continue;
             }
             let target = golden_root.join(rel);
@@ -706,7 +777,6 @@ fn golden_fixture_matches_expected_tree() {
         return;
     }
 
-    // Collect every expected golden file on disk and verify exact 1-to-1 match.
     let mut golden_files: BTreeMap<String, String> = BTreeMap::new();
     collect_files(&golden_root, &golden_root, &mut golden_files);
     assert!(
@@ -714,18 +784,18 @@ fn golden_fixture_matches_expected_tree() {
         "tests/golden/ is empty — generate it with UPDATE_GOLDEN=1"
     );
 
-    let generated_no_runtime: BTreeMap<String, String> = files
+    let generated_for_golden: BTreeMap<String, String> = files
         .into_iter()
-        .filter(|(k, _)| k != "runtime.hpp" && k != "README.md")
+        .filter(|(k, _)| !is_excluded_from_golden(k))
         .map(|(k, v)| (k, normalize_lf(&v)))
         .collect();
 
     let golden_keys: Vec<&String> = golden_files.keys().collect();
-    let gen_keys: Vec<&String> = generated_no_runtime.keys().collect();
+    let gen_keys: Vec<&String> = generated_for_golden.keys().collect();
     assert_eq!(gen_keys, golden_keys, "generated file set differs from tests/golden/");
 
     for (rel, expected) in &golden_files {
-        let actual = generated_no_runtime.get(rel).expect("present in generated");
+        let actual = generated_for_golden.get(rel).expect("present in generated");
         assert_eq!(
             actual, expected,
             "golden mismatch for tests/golden/{}",
@@ -809,44 +879,113 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
         schemas.insert(mod_name.clone(), (classes, enums));
     }
 
+    // Build synthetic hits for the database patterns so methods.toml and Patterns::* are populated too.
+    let db_hits: Vec<PatternHit> = cs2_sdk::patterns::database::CS2_PATTERNS
+        .iter()
+        .enumerate()
+        .map(|(idx, entry)| PatternHit {
+            name: entry.name.to_string(),
+            raw_name: entry.name.to_string(),
+            module: entry.module.to_string(),
+            resolve: match entry.resolve {
+                ResolveKind::None => "raw",
+                ResolveKind::Rel32 { .. } => "rel32",
+                ResolveKind::RipRel { .. } => "riprel",
+            },
+            resolve_kind: entry.resolve,
+            extra_off: entry.extra_off,
+            pattern: entry.needle.to_string(),
+            class: entry.class.map(str::to_string),
+            method: entry.method.map(str::to_string),
+            ret: entry.ret.map(str::to_string),
+            args: entry.args.iter().map(|s| (*s).to_string()).collect(),
+            is_vfunc: entry.is_vfunc,
+            vfunc_interface: entry.vfunc_interface.map(str::to_string),
+            prototype: None,
+            bytes: None,
+            pattern_synth: None,
+            healed_from: None,
+            found: true,
+            match_rva: Some(0x10000 + (idx as u64) * 0x100),
+            match_va: Some(0x180010000 + (idx as u64) * 0x100),
+            rva: Some(0x10000 + (idx as u64) * 0x100),
+            va: Some(0x180010000 + (idx as u64) * 0x100),
+            matches: 1,
+            error: None,
+            aliases: Vec::new(),
+        })
+        .collect();
+    let pattern_report = PatternReport {
+        total: db_hits.len(),
+        found: db_hits.len(),
+        unique_functions: db_hits.len(),
+        modules: vec!["client.dll".into(), "engine2.dll".into(), "tier0.dll".into(), "schemasystem.dll".into()],
+        hits: db_hits,
+    };
+
+    let overrides = NameOverrides::load_file(Path::new(env!("CARGO_MANIFEST_DIR")).join("overrides.toml").as_path())
+        .unwrap_or_else(|_| NameOverrides::empty());
+    let methods_cfg = MethodsConfig::load_file(Path::new(env!("CARGO_MANIFEST_DIR")).join("methods.toml").as_path())
+        .unwrap_or_else(|_| MethodsConfig::empty());
+
     let mut lock1 = NamesLock::empty();
     let model1 = build_model(
         &schemas,
-        None,
+        Some(&pattern_report),
         None,
         &[],
-        &NameOverrides::empty(),
+        &overrides,
         &mut lock1,
-        &MethodsConfig::empty(),
+        &methods_cfg,
         Some(14201),
     );
-    let files1 = render_sdk(&model1, &ExtraIncludes::default());
+    let files1 = render_sdk(&model1, EmitOptions::default());
 
     let mut lock2 = NamesLock::empty();
     let model2 = build_model(
         &schemas,
-        None,
+        Some(&pattern_report),
         None,
         &[],
-        &NameOverrides::empty(),
+        &overrides,
         &mut lock2,
-        &MethodsConfig::empty(),
+        &methods_cfg,
         Some(14201),
     );
-    let files2 = render_sdk(&model2, &ExtraIncludes::default());
+    let files2 = render_sdk(&model2, EmitOptions::default());
 
     assert_eq!(files1, files2, "real dump emission must be deterministic");
-    assert!(files1.contains_key("client/CBasePlayerController.hpp"));
-    assert!(files1.contains_key("server/CBasePlayerController.hpp"));
-    assert!(files1["client/CBasePlayerController.hpp"].contains(r#"SCHEMA_IN("client.dll","#));
-    assert!(files1["server/CBasePlayerController.hpp"].contains(r#"SCHEMA_IN("server.dll","#));
-    assert_eq!(files1.get("runtime.hpp").map(String::as_str), Some(STATIC_RUNTIME_HPP));
+    assert!(files1.contains_key("classes/modules/client.h"));
+    assert!(files1.contains_key("classes/modules/server.h"));
+    assert!(files1["classes/modules/client.h"].contains(r#"SCHEMA_IN("client.dll","#));
+    assert!(files1["classes/modules/server.h"].contains(r#"SCHEMA_IN("server.dll","#));
+    assert!(files1["classes/players.h"].contains("using CCSPlayerPawn = ::sdk::client::C_CSPlayerPawn;"));
+    assert!(files1["classes/players.h"].contains("using CCSPlayerController = ::sdk::client::CCSPlayerController;"));
+    assert!(files1["classes/entities.h"].contains("using CCSWeapon = ::sdk::client::C_CSWeaponBase;"));
     assert_eq!(files1.get("README.md").map(String::as_str), Some(STATIC_README_MD));
 
-    // Optionally dump to a temp dir when CS2_SYNTAX_CHECK_DIR is set so external C++ compiler checks can run.
+    // Optionally dump to temp dirs when CS2_SYNTAX_CHECK_DIR is set so clang++ can compile both modes.
     if let Ok(out_dir) = std::env::var("CS2_SYNTAX_CHECK_DIR") {
-        write_sdk(Path::new(&out_dir), &model1, &ExtraIncludes::default())
-            .expect("write real dump SDK for syntax check");
+        let base = Path::new(&out_dir);
+        let split_dir = base.join("split");
+        let ho_dir = base.join("header_only");
+        if split_dir.exists() {
+            let _ = fs::remove_dir_all(&split_dir);
+        }
+        if ho_dir.exists() {
+            let _ = fs::remove_dir_all(&ho_dir);
+        }
+        write_sdk(&split_dir, &model1, EmitOptions::default())
+            .expect("write real dump SDK (split) for syntax check");
+        write_sdk(
+            &ho_dir,
+            &model1,
+            EmitOptions {
+                header_only: true,
+                per_class_headers: false,
+            },
+        )
+        .expect("write real dump SDK (header-only) for syntax check");
     }
 }
 

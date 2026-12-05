@@ -8,7 +8,7 @@ use log::warn;
 use crate::analysis::{
     Class as RawClass, ClassMetadata, Enum as RawEnum, SchemaMap, VTableMap,
 };
-use crate::output::interface_classes::IfaceClass;
+use crate::analysis::manual_iface::IfaceClass;
 use crate::patterns::{PatternHit, PatternReport, ResolveKind};
 
 use super::methods::{MethodsConfig, normalize_mod_key, resolve_methods};

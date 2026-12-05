@@ -1081,7 +1081,6 @@ public:
     CTraceFilter(CCSPlayerPawn* p_pawn, std::uint64_t mask, std::uint8_t collision_layer, std::uint8_t object_set);
     bool is_valid() const noexcept { return v_table != nullptr; }
 
-private:
     void* v_table{};
     std::byte data[0x40]{};
 };

@@ -13,8 +13,25 @@
 use memflow::prelude::v1::*;
 
 use crate::analysis::rtti;
-use crate::output::interface_classes::{IfaceClass, Method};
 use crate::patterns::PatternReport;
+
+/// A single vtable method slot on a discovered interface class.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Method {
+    pub index: usize,
+    pub name: Option<String>,
+}
+
+/// An interface or pattern-discovered singleton class with its vtable slots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IfaceClass {
+    pub module: String,
+    pub iface_name: String,
+    pub rtti_class: Option<String>,
+    pub methods: Vec<Method>,
+    /// True when discovered via a `p*` pattern singleton rather than `CreateInterface`.
+    pub manual: bool,
+}
 
 /// Maximum vtable slots we attempt to walk before bailing.
 const MAX_METHODS: usize = 256;
