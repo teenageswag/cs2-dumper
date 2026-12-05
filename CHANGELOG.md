@@ -2,6 +2,21 @@
 
 Все заметные изменения публичного контракта и архитектуры `cs2-sdk` фиксируются здесь.
 
+## v4.1.0 — 2026-12-06
+
+### Новый интерактивный TUI / CLI (`ratatui` + `crossterm`)
+- **Запуск дампа по нажатию, а не сразу при открытии `.exe`**:
+  - При обычном запуске `cs2-sdk.exe` (с автоматическим UAC на Windows) открывается интерактивный 4-вкладочный **TUI** в фирменной тёмно-золотой палитре; дамп запускается вручную по `Enter` / `D`.
+  - Для скриптов, батников и CI добавлен флаг `--run` (и автоматический fallback в headless-режим, если stdout/stdin не TTY).
+- **4 полноценных экрана TUI**:
+  - **`[1] Dashboard`**: живой статус процесса `cs2.exe` (PID через WinAPI `CreateToolhelp32Snapshot`, без нагрузки на memflow) + индикатор прав `Admin`, меню действий (`Start SDK Dump`, `Run Schema Diagnostics`, `Settings`, `Open Output Folder`, `Exit`), карточка активного профиля и сводка последнего дампа из `manifest.json`/`.state/status.json`.
+  - **`Live Dump Runner`**: фоновый запуск пайплайна без зависания интерфейса, 5-ступенчатый stepper с таймерами, плавный прогресс-бар сканирования паттернов и прокручиваемый лог с фильтром `[F]` (`Important` / `All` / `Warn/Err`), кнопками повторного запуска и открытия `sdk/` в Проводнике.
+  - **`[2] Settings`**: редактирование всех 15 параметров (`Language`, `Output Mode`, `Class Layout`, `Output Directory`, `Target Process`, этапы пайплайна, пути `overrides.toml`/`methods.toml`/`names.lock.toml`/`previous`, звук, verbosity, memflow connector) с модальным редактором строк, сбросом на дефолты `[R]` и **автоматическим сохранением** в `cs2-sdk.toml`.
+  - **`[3] Diagnostics`**: живой запуск `SchemaSystem` диагностики с таблицей `type_scopes` и `!GlobalTypes` + проверка локальных конфигов и прологов self-healing.
+  - **`[4] Report`**: интерактивный просмотр всех self-checks из `.state/status.json` и счётчиков `BuildReport` из `manifest.json`.
+- **Мультиязычность (`EN` / `RU`)**: английский по умолчанию с мгновенным переключением на русский в Settings (`src/tui/i18n.rs`).
+- **Архитектура**: вынесены `src/config.rs` (`AppConfig`), `src/pipeline.rs` (`run_dump`, `run_diagnose_schemas`), `src/process_probe.rs` и потокобезопасная event-шина `UiEvent` в `src/ui.rs` (`AtomicBool` вместо `static mut NO_SOUND`). Покрыто юнит-тестами рендера на `ratatui::backend::TestBackend` и автосохранения конфига.
+
 ## v4.0.0 — 2026-12-06
 
 ### Полная переработка генерируемого SDK (C++23, устойчивость к обновлениям, удаление legacy)

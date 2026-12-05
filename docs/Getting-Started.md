@@ -13,28 +13,29 @@ Outputs (Rust 2024 edition, Windows):
 ## 2. Generate `sdk/` from a live CS2 process
 
 1. Launch CS2.
-2. Run:
+2. Run `cs2-sdk.exe`:
 
 ```powershell
-# Default: modular .h + .cpp pairs + compact per-module schema headers
+# Default: opens the interactive TUI (automatic UAC elevation; dump runs when you press D / Enter)
 .\target\release\cs2-sdk.exe
 ```
 
-Console behavior:
-- **Launched from a console** (`PowerShell`, `cmd`, Windows Terminal): runs directly in your parent console (if the console is not elevated, `cs2-sdk.exe` requests UAC and attaches the elevated output back to your console).
-- **Double-clicked as `.exe`**: opens its own window and keeps it open at the end until you press **`ESC`**.
+Inside the TUI:
+- **`[1] Dashboard`**: check the live `cs2.exe` PID badge and press **`D`** (or **`Enter`** on *Start SDK Dump*) to run the dump in the background with a live progress gauge and scrollable log.
+- **`[2] Settings`**: toggle `Output Mode` (`Split .h+.cpp` / `Header-only .h`), `Class Layout`, `Language` (`English` / `Русский`), paths, sound, and pipeline flags — every change auto-saves to `cs2-sdk.toml`.
+- **`[3] Diagnostics`** / **`[4] Report`**: inspect live `SchemaSystem` scopes, self-checks (`.state/status.json`), and `BuildReport`.
 
-### Useful invocations
+### Non-interactive / script invocations (`--run`)
 
 ```powershell
-# Emit header-only inline .h SDK (no .cpp files to add to your build)
-.\target\release\cs2-sdk.exe --header-only
+# Run dump immediately without opening the TUI
+.\target\release\cs2-sdk.exe --run
 
-# Emit one .h file per schema class instead of compact per-module headers
-.\target\release\cs2-sdk.exe --per-class-headers
+# Emit header-only inline .h SDK directly
+.\target\release\cs2-sdk.exe --run --header-only
 
-# Emit into a custom directory
-.\target\release\cs2-sdk.exe -o path\to\my_project\sdk
+# Emit one .h file per schema class into a custom directory
+.\target\release\cs2-sdk.exe --run --per-class-headers -o path\to\my_project\sdk
 
 # Inspect SchemaSystem type_scopes, !GlobalTypes, and base classes only
 .\target\release\cs2-sdk.exe --diagnose-schemas

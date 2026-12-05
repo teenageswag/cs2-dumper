@@ -10,10 +10,11 @@ By default `cs2-sdk` emits modular **`.h` + `.cpp`** pairs with compact per-modu
 headers; pass `--header-only` for inline `.h`-only output or `--per-class-headers` for one
 file per schema class.
 
-## Latest verification (v4.0.0)
+## Latest verification (v4.1.0)
 
 | Metric | Value |
 |---|---|
+| CLI / TUI | Interactive 4-tab TUI (`ratatui` + `crossterm`, EN/RU, auto-saved `cs2-sdk.toml`, on-demand dump) + `--run` headless mode |
 | Target C++ standard | **C++23** (`clang++ -std=c++23 -Wall -Wextra -Werror` clean in both split and `--header-only` modes, 2-TU ODR link verified) |
 | Schema coverage (build 14201 fixture) | **5,000+ classes** across **33 generated module/enum headers** (`client`, `server`, `global_types`, …) — 0 syntax errors |
 | Pattern engine | `iced-x86` whole-instruction decoder & wildcard synthesizer (`sdk::Patterns::<Module>::<CONST>`) |

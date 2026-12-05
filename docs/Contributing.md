@@ -36,7 +36,12 @@ with explicit `class`, `module`, `method`, `ret`, `args`, and optional `is_stati
 
 | Path | Responsibility |
 |---|---|
-| `src/main.rs` | CLI (`--header-only`, `--per-class-headers`, `--diagnose-schemas`, …) and dump pipeline |
+| `src/main.rs` | Thin entry point: `clap` CLI parsing, UAC elevation, launches interactive TUI by default or headless `--run` |
+| `src/config.rs` | `AppConfig`, `Language` (`En`/`Ru`), `LogVerbosity`, auto-saved `cs2-sdk.toml` persistence |
+| `src/pipeline.rs` | Reusable `run_dump` and `run_diagnose_schemas` pipeline shared by TUI background thread and `--run` |
+| `src/process_probe.rs` | Non-intrusive WinAPI `CreateToolhelp32Snapshot` live `cs2.exe` PID probe for TUI header |
+| `src/ui.rs` | Dual-mode UI output: structured `UiEvent` sink for TUI + ANSI stdout renderer for `--run` |
+| `src/tui/` | Interactive `ratatui` + `crossterm` TUI (`mod.rs`, `theme.rs`, `i18n.rs`, `state.rs`, `dashboard.rs`, `runner.rs`, `settings.rs`, `diagnostics.rs`, `report.rs`) |
 | `src/bin/live.rs` | Non-intrusive loopback HTTP memory inspector (`127.0.0.1:13380`) |
 | `src/patterns/mod.rs` | PE-section-aware scanner, `iced-x86` instruction-aware pattern synthesizer, self-healing, alias folding |
 | `src/patterns/database.rs` | Master signature database |
