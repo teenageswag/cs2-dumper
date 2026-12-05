@@ -1,11 +1,13 @@
-# Schemas
+# Schemas & Customization
 
 Source 2 exposes runtime reflection for its classes and enums through `schemasystem.dll`.
 `cs2-sdk` walks every `SchemaSystemTypeScope` **and** `global_scope` (`!GlobalTypes`),
 emitting clean C++23 schema definitions under `sdk/classes/modules/` (compact per-module
 `<module>.h` + `<module>_enums.h` by default, or one file per class with `--per-class-headers`).
 
-## Per-module namespaces + short aliases
+---
+
+## 1. Per-Module Namespaces + Short Aliases
 
 Each DLL lives in its own `namespace sdk::<module>` (`sdk::client`, `sdk::server`,
 `sdk::global_types`, `sdk::engine2`, …), so same-named classes in `client.dll` and
@@ -28,52 +30,129 @@ public:
 } // namespace sdk::client
 ```
 
-For ergonomics, `classes/entities.h` and `classes/players.h` expose short aliases for common
-`client.dll` classes directly in `namespace sdk`:
-- `CEntityInstance`, `CBaseEntity`, `CBaseModelEntity`, `CBasePlayerPawn`
-- `CCSPlayerController`, `CCSPlayerPawn`, `CCSPlayerControllerInGameMoneyServices`
-- `CCSWeapon`, `CCSWeaponGun`, `CCSWeaponBaseVData`, `CC4`
-- `CPlayerWeaponServices`, `CPlayerItemServices`, `CPlayerMovementServices`
-- `CGameSceneNode`, `CSkeletonInstance`, `CModelState`, `CCollisionProperty`
+For ergonomics, `classes/entities.h` and `classes/players.h` expose short aliases for the most
+commonly used `client.dll` classes directly in `namespace sdk`:
 
-## `SCHEMA` and `SCHEMA_IN` macros
+| Short Alias (`sdk::`) | Underlying Type (`sdk::client::`) |
+|---|---|
+| `CEntityInstance` | `CEntityInstance` |
+| `CBaseEntity` | `C_BaseEntity` |
+| `CBaseModelEntity` | `C_BaseModelEntity` |
+| `CBasePlayerPawn` | `C_BasePlayerPawn` |
+| `CCSPlayerController` | `CCSPlayerController` |
+| `CCSPlayerPawn` | `C_CSPlayerPawn` |
+| `CCSPlayerControllerInGameMoneyServices` | `CCSPlayerController_InGameMoneyServices` |
+| `CCSWeapon` | `C_CSWeaponBase` |
+| `CCSWeaponGun` | `C_CSWeaponBaseGun` |
+| `CCSWeaponBaseVData` | `CCSWeaponBaseVData` |
+| `CC4` | `C_C4` |
+| `CPlayerWeaponServices` | `CPlayer_WeaponServices` |
+| `CPlayerItemServices` | `CCSPlayer_ItemServices` |
+| `CPlayerMovementServices` | `CPlayer_MovementServices` |
+| `CGameSceneNode` | `CGameSceneNode` |
+| `CSkeletonInstance` | `CSkeletonInstance` |
+| `CModelState` | `CModelState` |
+| `CCollisionProperty` | `CCollisionProperty` |
+
+---
+
+## 2. `SCHEMA`, `SCHEMA_IN`, and Missing-Field Safety
 
 Defined in `sdk/schema/schema.h`:
-- `SCHEMA_IN(module, class, field, name, ...)` resolves the offset once at runtime via `sdk::SchemaManager::require_offset(module, class, field)` and emits **both mutable (`T& name()`) and `const` (`const T& name() const`)** overloads.
+- `SCHEMA_IN(module, class, field, name, ...)` resolves the offset once at runtime via `sdk::SchemaManager::require_offset(module, class, field)` and generates **both mutable (`T& name()`) and `const` (`const T& name() const`)** accessors.
 - `SCHEMA(class, field, name, ...)` is a shorthand for `"client.dll"`.
-- Uses `__VA_ARGS__` for the type, so multi-argument templates and `std::array<T, N>` need no helper `using` aliases.
-- If a field is missing at runtime, `SchemaManager::require_offset` logs the error via `core/log.h` and throws `std::out_of_range` (never dereferencing `this + 0`). When compiled with `-DSDK_NO_EXCEPTIONS`, it returns a safe `static thread_local` zero-initialized dummy instead.
+- Uses `__VA_ARGS__` for the type, so multi-argument templates (`CUtlHashtable<K, V>`) and `std::array<T, N>` require no helper `using` aliases.
 
-## Type translation rules
+### What happens if a field is missing at runtime?
+- **Default**: `SchemaManager::require_offset` logs the missing `(module, class, field)` through `core/log.h` and throws `std::out_of_range` — it **never** silently dereferences `this + 0`.
+- **With `-DSDK_NO_EXCEPTIONS`**: logs the error and returns a reference to a zero-initialized `static thread_local` dummy object instead of throwing.
 
-- **Primitives**: `int32` → `std::int32_t`, `uint8` → `std::uint8_t`, `float32` → `float`, `float64` → `double`, `bool`, `char`, etc.
-- **Fixed & multi-dimensional arrays**: `T[N]` → `std::array<T, N>`, `T[A][B]` → `std::array<std::array<T, B>, A>`.
-- **Nested templates**: parsed into an AST (`TypeExpr`) with full nesting (`CNetworkUtlVectorBase<CHandle<C_BaseEntity>>`, `CUtlHashtable<K, V>`).
-- **Unresolved value types & `bitfield:N`**: never receive a typed `SCHEMA_IN` accessor. Instead they emit `void* <name>_ptr()` (and `const void* <name>_ptr() const`) with a `// unresolved: <type>` comment.
-- **Unresolved pointer types** (`OpaqueType*`): emit `std::uintptr_t` with `/* unresolved: OpaqueType* */`.
+---
 
-## Built-in ergonomic helpers
+## 3. Built-In Ergonomic Helpers
 
-Key client classes automatically receive pattern-backed / schema-backed helper methods declared in `classes/modules/client.h` and implemented in `classes/entities.cpp` / `classes/players.cpp` (or inline in `--header-only` mode):
-- `CEntityInstance` / `C_BaseEntity`: `as<T>()`, `get_schema_class_binding()`, `is_entity_player_controller()`, `is_entity_player()`, `is_entity_alive()`, `get_eye_position()`, `get_shoot_position(tick_fraction)`
-- `C_CSWeaponBase`: `get_weapon_data()` (pattern-resolved `WeaponVDataOffset`), `can_fire()`
-- `CCSPlayer_ItemServices`: `has_player_armor(hit_group, pawn)`
-- `CPlayer_MovementServices`: `get_duck_amount()`
-- `CCSPlayerController`: `get_local_player()`, `set_tick_base(tick_base)`
-- `C_CSPlayerPawn`: `get_local_player()`, `get_interpolation_timing(a, b)`, `get_hitbox_set(index)`, `hitbox_to_world_transform(...)`, `get_cs_item_services()`, `get_cs_movement_services()`, `get_cs_weapon_services()`
+Key `client.dll` classes automatically receive pattern-backed / schema-backed helper methods
+declared in `classes/modules/client.h` and implemented in `classes/entities.cpp` /
+`classes/players.cpp` (or inline in `--header-only` mode):
 
-## Accessor naming, `overrides.toml`, and `names.lock.toml`
+| Class | Built-In Helper Methods |
+|---|---|
+| `CEntityInstance` | `as<T>()` (mutable & `const`), `get_schema_class_binding()`, `is_entity_player_controller()`, `is_entity_player()` |
+| `C_BaseEntity` | `as<T>()` (mutable & `const`), `get_schema_class_binding()`, `is_entity_player_controller()`, `is_entity_player()`, `is_entity_alive()`, `get_eye_position()`, `get_shoot_position(float tick_fraction = 0.0f)` |
+| `C_CSWeaponBase` | `get_weapon_data()` (pattern-resolved `WeaponVDataOffset`), `can_fire()` |
+| `CCSPlayer_ItemServices` | `has_player_armor(int hit_group, const C_CSPlayerPawn* pawn = nullptr)` |
+| `CPlayer_MovementServices` | `get_duck_amount()` |
+| `CCSPlayerController` | `static get_local_player()`, `set_tick_base(std::uint32_t tick_base)` |
+| `C_CSPlayerPawn` | `static get_local_player()`, `get_interpolation_timing(int a, int b)`, `get_hitbox_set(int index = 0)`, `hitbox_to_world_transform(...)`, `get_cs_item_services()`, `get_cs_movement_services()`, `get_cs_weapon_services()` |
 
+---
+
+## 4. Type Translation Rules
+
+| Source 2 Schema Type | Generated C++23 Type |
+|---|---|
+| `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `bool`, `char` | `std::int8_t`..`std::int64_t`, `std::uint8_t`..`std::uint64_t`, `float`, `double`, `bool`, `char` |
+| `T[N]`, `T[A][B]` | `std::array<T, N>`, `std::array<std::array<T, B>, A>` |
+| Nested templates (`CNetworkUtlVectorBase<CHandle<C_BaseEntity>>`, `CUtlHashtable<K, V>`) | Parsed via full recursive AST (`TypeExpr`) with qualified inner types |
+| Unresolved value types & `bitfield:N` | `void* <name>_ptr()` + `const void* <name>_ptr() const` + `// unresolved: <type>` |
+| Unresolved pointer types (`OpaqueType*`) | `std::uintptr_t` + `/* unresolved: OpaqueType* */` |
+
+---
+
+## 5. Accessor Naming, `overrides.toml`, `names.lock.toml`, and `methods.toml`
+
+### Naming Pipeline
 1. Strip leading `m_`.
-2. Strip Hungarian prefixes (`isz`, `vec`, `ang`, `fl`, `sz`, `nt`, `un`, `ui`, `ul`, `ub`, `us`, `arr`, `pch`, `psz`, `ch`, `rt`, `ms`, `v`, `q`, `f`, `i`, `n`, `b`, `h`, `p`, `u`, `e`, `s`) only when followed by an ASCII uppercase letter or `_` (preserving words like `m_steamID` → `get_steam_id`).
+2. Strip Hungarian prefixes (`isz`, `vec`, `ang`, `fl`, `sz`, `nt`, `un`, `ui`, `ul`, `ub`, `us`, `arr`, `pch`, `psz`, `ch`, `rt`, `ms`, `v`, `q`, `f`, `i`, `n`, `b`, `h`, `p`, `u`, `e`, `s`) **only** when followed by an ASCII uppercase letter or `_` (preserving `m_steamID` → `get_steam_id`).
 3. Normalize plural acronyms (`m_iMVPs` → `get_mvps`) and convert to `snake_case`; names starting with `is_`, `has_`, `can_`, or `should_` stay unprefixed (`is_scoped`, `has_helmet`), others get `get_`.
 4. Built-in helper names are reserved before field resolution; collisions within a class fall back to `get_<raw_field>`.
-5. **`overrides.toml`** (`"Class::m_field" = "custom_name"`) has highest priority.
-6. **`names.lock.toml`** records assigned names so existing accessors never get renamed if a future CS2 update adds a colliding field.
 
-## Inheritance & validation
+### `overrides.toml` — Manual Accessor Renaming
 
-- Base classes are resolved strictly from the same module, an explicit `parent_module`, or `global_types` (`!GlobalTypes`) — never via cross-module heuristics.
-- Inherited fields are removed from derived classes **only** when both `raw_name` and `offset` match the ancestor; differing offsets are kept and reported in `manifest.json` (`build_report.shadowed_fields_diff_offset`).
-- Every field is checked for `offset < k_size` (`build_report.out_of_bounds_fields`).
-- Run `cs2-sdk.exe --diagnose-schemas` (or `GET /diagnose-schemas` on `live.exe`) to inspect raw `type_scopes`, `!GlobalTypes`, and base-class metadata on a live process.
+Highest priority over automatic naming:
+
+```toml
+"CGameSceneNode::m_bDormant" = "is_dormant"
+"C_CSWeaponBase::m_bInReload" = "is_reloading"
+"C_CSWeaponBase::m_bReloadVisuallyComplete" = "is_reloading_single"
+"C_PlantedC4::m_bBombTicking" = "is_planted"
+```
+
+### `methods.toml` — Binding Explicit C++ Class Methods
+
+Class methods are never guessed from Hex-Rays prototypes. Declare them explicitly with `ret`,
+`args`, `signature`, and optional `is_static`, `is_const`, or `is_vfunc`:
+
+```toml
+[[method]]
+signature = "C_BaseEntity_UpdateSubclass"
+class = "C_BaseEntity"
+module = "client"
+method = "update_subclass"
+ret = "void"
+args = []
+
+[[method]]
+signature = "C_CSPlayerPawn_IsAlive"
+class = "C_CSPlayerPawn"
+module = "client"
+method = "is_alive_vfunc"
+ret = "bool"
+args = []
+is_const = true
+is_vfunc = true
+```
+
+### `names.lock.toml` — Cross-Update Name Stability
+
+Automatically updated on each dump so an existing accessor is never silently renamed if a future
+CS2 patch adds a second field whose stripped name would otherwise collide.
+
+---
+
+## 6. Inheritance & Validation
+
+- Base classes resolve strictly within the same module, via explicit `parent_module`, or in `global_types` (`!GlobalTypes`) — never via cross-module guesswork.
+- Inherited fields are deduplicated **only** when both `raw_name` and `offset` match the ancestor; differing offsets are kept and reported in `manifest.json` (`build_report.shadowed_fields_diff_offset`).
+- Every field is verified for `offset < k_size` (`build_report.out_of_bounds_fields`).
+- Use the **`[3] Diagnostics`** tab in the TUI (or `cs2-sdk.exe --diagnose-schemas` / `GET /diagnose-schemas` on `live.exe`) to inspect raw `type_scopes`, `!GlobalTypes`, and cross-module bases live.
