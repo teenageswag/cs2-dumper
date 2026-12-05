@@ -4,11 +4,13 @@ pub mod builder;
 pub mod convars_emit;
 pub mod core_emit;
 pub mod emitter;
+pub mod functions_emit;
 pub mod interfaces_emit;
 pub mod methods;
 pub mod model;
 pub mod naming;
 pub mod schema_emit;
+pub mod structs_emit;
 pub mod type_parser;
 pub mod vendor_logger;
 
