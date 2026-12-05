@@ -24,7 +24,8 @@ use super::type_parser::{is_cpp_keyword, sanitize_cpp_ident};
 
 /// Hungarian prefixes ordered longest-first so multi-char prefixes match before single-char ones.
 const HUNGARIAN_PREFIXES: &[&str] = &[
-    "isz", "vec", "ang", "fl", "sz", "nt", "i", "n", "b", "h", "p", "u", "e", "s",
+    "isz", "vec", "ang", "arr", "pch", "psz", "fl", "sz", "nt", "un", "ui", "ul", "ub", "us",
+    "ch", "rt", "ms", "i", "n", "b", "h", "p", "u", "e", "s", "v", "q", "f",
 ];
 
 /// Manual accessor overrides loaded from `overrides.toml`.
@@ -156,20 +157,66 @@ pub fn derive_accessor_name(raw_field: &str) -> String {
     // and only if the remainder is non-empty.
     let stripped = strip_hungarian_prefix(without_m);
 
-    let snake = stripped.to_snake_case();
+    // Normalize pluralized uppercase acronyms (e.g. `MVPs` -> `Mvps`, `IDs` -> `Ids`)
+    // so `to_snake_case()` yields `mvps` / `ids` instead of `mv_ps` / `i_ds`.
+    let normalized = normalize_plural_acronyms(stripped);
+
+    let snake = normalized.to_snake_case();
     let base = if snake.is_empty() {
         sanitize_cpp_ident(trimmed)
     } else {
         snake
     };
 
-    let candidate = if base.starts_with("is_") || base.starts_with("has_") {
+    let candidate = if base.starts_with("is_")
+        || base.starts_with("has_")
+        || base.starts_with("can_")
+        || base.starts_with("should_")
+    {
         base
     } else {
         format!("get_{}", base)
     };
 
     sanitize_accessor_ident(&candidate)
+}
+
+fn normalize_plural_acronyms(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        // Detect a run of >= 2 uppercase letters followed by a single lowercase 's'
+        // at end-of-string or before an uppercase letter / '_' / digit (e.g. MVPs, IDs, NPCs).
+        if bytes[i].is_ascii_uppercase() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_uppercase() {
+                i += 1;
+            }
+            let run_len = i - start;
+            let followed_by_plural_s = run_len >= 2
+                && i < bytes.len()
+                && bytes[i] == b's'
+                && (i + 1 == bytes.len()
+                    || bytes[i + 1].is_ascii_uppercase()
+                    || bytes[i + 1] == b'_'
+                    || bytes[i + 1].is_ascii_digit());
+            if followed_by_plural_s {
+                out.push(bytes[start] as char);
+                for &b in &bytes[start + 1..i] {
+                    out.push((b as char).to_ascii_lowercase());
+                }
+                out.push('s');
+                i += 1;
+            } else {
+                out.push_str(&s[start..i]);
+            }
+        } else {
+            out.push(bytes[i] as char);
+            i += 1;
+        }
+    }
+    out
 }
 
 fn strip_hungarian_prefix(s: &str) -> &str {
@@ -338,6 +385,16 @@ mod tests {
         assert_eq!(derive_accessor_name("m_uFlags"), "get_flags");
         assert_eq!(derive_accessor_name("m_eState"), "get_state");
         assert_eq!(derive_accessor_name("m_sLabel"), "get_label");
+        assert_eq!(derive_accessor_name("m_iMVPs"), "get_mvps");
+        assert_eq!(derive_accessor_name("m_iMusicKitMVPs"), "get_music_kit_mvps");
+        assert_eq!(derive_accessor_name("m_unWeaponHash"), "get_weapon_hash");
+        assert_eq!(derive_accessor_name("m_uiAbandonRecordedReason"), "get_abandon_recorded_reason");
+        assert_eq!(derive_accessor_name("m_vRagdollDamageForce"), "get_ragdoll_damage_force");
+        assert_eq!(derive_accessor_name("m_qDeathEyeAngles"), "get_death_eye_angles");
+        assert_eq!(derive_accessor_name("m_fMolotovDamageTime"), "get_molotov_damage_time");
+        assert_eq!(derive_accessor_name("m_arrOldEyeAngles"), "get_old_eye_angles");
+        assert_eq!(derive_accessor_name("m_bCanControlObservedBot"), "can_control_observed_bot");
+        assert_eq!(derive_accessor_name("m_bShouldAutobuyDMWeapons"), "should_autobuy_dm_weapons");
     }
 
     #[test]

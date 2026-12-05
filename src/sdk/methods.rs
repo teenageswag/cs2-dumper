@@ -55,6 +55,12 @@ pub struct MethodSpec {
     /// Optional interface or RTTI class name to disambiguate vtable slot lookup.
     #[serde(default)]
     pub vfunc_interface: Option<String>,
+    /// Emit as a `static` class method (no `this` pointer passed to the native function).
+    #[serde(default)]
+    pub is_static: bool,
+    /// Emit as a `const` member function.
+    #[serde(default)]
+    pub is_const: bool,
 }
 
 impl MethodsConfig {
@@ -175,6 +181,8 @@ pub fn resolve_methods(
                     args: hit.args.clone(),
                     is_vfunc: hit.is_vfunc,
                     vfunc_interface: hit.vfunc_interface.clone(),
+                    is_static: false,
+                    is_const: false,
                 });
             }
         }
@@ -288,13 +296,31 @@ pub fn resolve_methods(
                     continue;
                 }
             }
-        } else if let Some(synth) = hit.pattern_synth.as_deref() {
-            // Synthesized pattern is already anchored at the resolved function prologue.
+        } else if let Some(best) = hit.best_runtime_pattern() {
+            let uses_rel32 = hit.pattern_synth.is_none()
+                && matches!(
+                    hit.resolve_kind,
+                    ResolveKind::Rel32 { .. } | ResolveKind::RipRel { .. }
+                );
+            let rel32 = if uses_rel32 {
+                match hit.resolve_kind {
+                    ResolveKind::Rel32 { rel_off } | ResolveKind::RipRel { rel_off } => {
+                        Some((rel_off, hit.extra_off))
+                    }
+                    ResolveKind::None => None,
+                }
+            } else {
+                None
+            };
             MethodKind::Pattern {
                 module: hit.module.clone(),
-                pattern: synth.to_string(),
-                rel32: None,
-                extra_off: 0,
+                pattern: best.to_string(),
+                rel32,
+                extra_off: if rel32.is_some() || hit.pattern_synth.is_some() {
+                    0
+                } else {
+                    hit.extra_off
+                },
             }
         } else {
             let rel32 = match hit.resolve_kind {
@@ -316,6 +342,8 @@ pub fn resolve_methods(
             ret: ret.to_string(),
             args: parsed_args,
             kind,
+            is_static: spec.is_static,
+            is_const: spec.is_const,
             source: spec.signature,
         };
 

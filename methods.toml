@@ -1,26 +1,89 @@
-# Manual method definitions for generated C++ SDK classes.
+# Explicit method definitions for generated C++ SDK classes.
 #
 # Methods are ONLY emitted when explicit `ret` and `args` are specified here
 # (or on a Pattern entry in src/patterns/database.rs). Hex-Rays prototypes
 # alone are never used as a source of C++ types.
 #
-# Virtual methods resolve their vtable slot index dynamically at dump time
-# from VTableMap using the bound signature's RVA (`is_vfunc = true`):
-#   [[method]]
-#   signature = "C_CSPlayerPawn_IsAlive"
-#   class = "C_CSPlayerPawn"
-#   module = "client"
-#   method = "is_alive"
-#   ret = "bool"
-#   args = []
-#   is_vfunc = true
-#   vfunc_interface = "C_CSPlayerPawn" # optional
-#
-# Pattern-backed non-virtual methods:
-#   [[method]]
-#   signature = "C_BaseEntity_UpdateSubclass"
-#   class = "C_BaseEntity"
-#   module = "client"
-#   method = "update_subclass"
-#   ret = "void"
-#   args = []
+# Pattern-backed methods resolve via `sdk::Patterns::<Module>::<CONST>` at runtime.
+# Virtual methods (`is_vfunc = true`) resolve their vtable slot dynamically at
+# dump time from `VTableMap` using the bound signature's RVA.
+
+[[method]]
+signature = "C_BaseEntity_UpdateSubclass"
+class = "C_BaseEntity"
+module = "client"
+method = "update_subclass"
+ret = "void"
+args = []
+
+[[method]]
+signature = "C_BaseEntity_ComputeHitboxSurroundingBox"
+class = "C_BaseEntity"
+module = "client"
+method = "compute_hitbox_surrounding_box"
+ret = "bool"
+args = ["::sdk::Vector3* mins", "::sdk::Vector3* maxs"]
+
+[[method]]
+signature = "C_BaseEntity_GetBoneIdByName"
+class = "C_BaseEntity"
+module = "client"
+method = "get_bone_id_by_name"
+ret = "int"
+args = ["const char* name"]
+
+[[method]]
+signature = "CBaseEntity_ChangeModel"
+class = "C_BaseEntity"
+module = "client"
+method = "set_model"
+ret = "void"
+args = ["const char* model_name"]
+
+[[method]]
+signature = "PhysicsRunThink_Ctrl"
+class = "CCSPlayerController"
+module = "client"
+method = "run_physics_think"
+ret = "void"
+args = []
+
+[[method]]
+signature = "C_CSWeaponBase_UpdateAccuracyPenalty"
+class = "C_CSWeaponBase"
+module = "client"
+method = "update_accuracy"
+ret = "void"
+args = []
+
+[[method]]
+signature = "C_CSWeaponBaseGun_GetInaccuracy"
+class = "C_CSWeaponBaseGun"
+module = "client"
+method = "get_inaccuracy"
+ret = "float"
+args = []
+
+[[method]]
+signature = "C_CSWeaponBaseGun_GetSpread"
+class = "C_CSWeaponBaseGun"
+module = "client"
+method = "get_spread"
+ret = "float"
+args = []
+
+[[method]]
+signature = "CPlayerMovementServices_SetPredictionData"
+class = "CPlayer_MovementServices"
+module = "client"
+method = "set_prediction_data"
+ret = "void"
+args = ["::sdk::CUserCmd* p_command"]
+
+[[method]]
+signature = "CPlayerMovementServices_ResetPredictionData"
+class = "CPlayer_MovementServices"
+module = "client"
+method = "reset_prediction_data"
+ret = "void"
+args = []

@@ -9,6 +9,18 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::type_parser::TypeExpr;
+use crate::patterns::PatternHit;
+
+/// Emission mode options for the C++ SDK generator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EmitOptions {
+    /// When `true` (`--header-only`), emit inline definitions inside `.h` files only.
+    /// When `false` (default), emit `.h` + `.cpp` translation units.
+    pub header_only: bool,
+    /// When `true` (`--per-class-headers`), emit one header per schema class instead
+    /// of compact per-module headers under `classes/modules/`.
+    pub per_class_headers: bool,
+}
 
 /// Root in-memory representation of the generated C++ SDK.
 #[derive(Clone, Debug, Default)]
@@ -18,6 +30,8 @@ pub struct SdkModel {
     pub modules: BTreeMap<String, Module>,
     /// Interface vtable wrappers collected from registered & RTTI-discovered interfaces.
     pub interfaces: Vec<SdkInterface>,
+    /// Resolved pattern hits used to emit `patterns/patterns.h` and wire subsystems.
+    pub patterns: Vec<PatternHit>,
     /// Diagnostics and skipped items recorded while constructing the model.
     pub report: BuildReport,
 }
@@ -130,6 +144,8 @@ pub struct Method {
     pub ret: String,
     pub args: Vec<MethodArg>,
     pub kind: MethodKind,
+    pub is_static: bool,
+    pub is_const: bool,
     /// Source signature / configuration name for comments and diagnostics.
     pub source: String,
 }

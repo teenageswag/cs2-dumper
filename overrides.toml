@@ -3,6 +3,9 @@
 # Format:
 #   "ClassName::m_fieldName" = "custom_accessor_name"
 #   "module::ClassName::m_fieldName" = "custom_accessor_name"
-#
-# Example:
-#   "C_CSPlayerPawn::m_iHealth" = "get_health"
+
+"CGameSceneNode::m_bDormant" = "is_dormant"
+"C_CSWeaponBase::m_bInReload" = "is_reloading"
+"CCSWeaponBaseVData::m_bReloadsSingleShells" = "is_reloading_single"
+"C_C4::m_bStartedArming" = "is_planting"
+"C_C4::m_bBombPlanted" = "is_planted"

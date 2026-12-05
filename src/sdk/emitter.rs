@@ -1,16 +1,25 @@
-//! Deterministic C++20 SDK emitter.
+//! Deterministic C++23 SDK emitter.
 //!
-//! Emits directly from the in-memory [`SdkModel`]:
+//! Default output layout (`.h` + `.cpp`, compact per-module headers):
 //! ```text
 //! <out>/
-//!   sdk.hpp
-//!   runtime.hpp              (copied verbatim from src/sdk/runtime.hpp)
-//!   interfaces.hpp           (when interfaces are present)
-//!   <module>/
-//!     module.hpp
-//!     enums.hpp              (when module has enums)
-//!     <ClassName>.hpp        (one class per file)
+//!   sdk.h / sdk.cpp
+//!   README.md
+//!   vendor/logger/...
+//!   core/{macros,log,fnv1a,math,types,memory}.h (+ memory.cpp)
+//!   patterns/patterns.h
+//!   schema/schema.{h,cpp}
+//!   interfaces/{schema_system,engine_client,input_system,interfaces}.{h,cpp}
+//!   interfaces/all_interfaces.h
+//!   convars/convars.{h,cpp}
+//!   structs/{utl_vector,repeated_ptr_field,c_csgo_input,c_user_cmd,c_view_setup,c_swap_chain_dx11}.h (+ .cpp)
+//!   classes/{entities,players}.{h,cpp}
+//!   classes/modules/<module>{,_enums}.h   (or `--per-class-headers`: classes/modules/<module>/<Class>.h)
+//!   functions/{functions,entity_system,hitbox_system,trace_manager}.{h,cpp}
 //! ```
+//!
+//! Pass `EmitOptions { header_only: true, .. }` (`--header-only`) to emit inline
+//! definitions inside headers with zero `.cpp` translation units.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -19,35 +28,30 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
-use super::model::{
-    Class, Field, InterfaceResolution, Method, MethodKind, Module, SdkInterface, SdkModel,
-};
+use super::classes_emit::{builtin_class_helper_decls, emit_class_facades};
+use super::convars_emit::emit_convars;
+use super::core_emit::emit_core;
+use super::functions_emit::emit_functions;
+use super::interfaces_emit::emit_interfaces;
+use super::model::{Class, EmitOptions, Field, Method, MethodKind, Module, SdkModel};
+use super::schema_emit::{PatternRefMap, emit_schema_manager, emit_schema_system};
+use super::structs_emit::emit_structs;
 use super::type_parser::{
     TypeExpr, is_runtime_template, is_runtime_type, sanitize_comment, sanitize_cpp_ident,
 };
+use crate::patterns::module_pascal_ident;
+use crate::patterns::writers::{build_pattern_const_map, render_hpp as render_patterns_h};
 
-/// Static runtime header text (never generated dynamically).
-pub const STATIC_RUNTIME_HPP: &str = include_str!("runtime.hpp");
-/// Static SDK usage guide copied alongside `sdk.hpp`.
+/// Static SDK usage guide copied alongside `sdk.h`.
 pub const STATIC_README_MD: &str = include_str!("README.md");
-
-/// Optional extra generated headers to include from `sdk.hpp`.
-#[derive(Clone, Debug, Default)]
-pub struct ExtraIncludes {
-    /// Relative paths from the SDK root (e.g. `"offsets.hpp"`, `"engine/cusercmd.h"`).
-    pub headers: Vec<String>,
-}
 
 /// Result of emitting an SDK tree in memory (`relative_path -> file_contents`).
 pub type EmittedFiles = BTreeMap<String, String>;
 
 #[derive(Clone, Debug)]
 struct TypeLookup {
-    /// `(module_ns, cpp_name)` of every class in the model.
     classes: BTreeSet<(String, String)>,
-    /// `(module_ns, cpp_name)` of every enum in the model.
     enums: BTreeSet<(String, String)>,
-    /// `cpp_name -> sorted list of module_ns` for cross-module resolution of field types.
     class_modules: BTreeMap<String, Vec<String>>,
     enum_modules: BTreeMap<String, Vec<String>>,
 }
@@ -90,7 +94,6 @@ impl TypeLookup {
         }
 
         let cpp = sanitize_cpp_ident(raw_name);
-        // Same-module class or enum has priority.
         if self.classes.contains(&(current_mod.to_string(), cpp.clone())) {
             return NamedResolution::Class {
                 module_ns: current_mod.to_string(),
@@ -104,7 +107,6 @@ impl TypeLookup {
             };
         }
 
-        // Global scope (`!GlobalTypes` -> `global_types`) fallback.
         if self.classes.contains(&("global_types".to_string(), cpp.clone())) {
             return NamedResolution::Class {
                 module_ns: "global_types".to_string(),
@@ -118,7 +120,6 @@ impl TypeLookup {
             };
         }
 
-        // Unique cross-module match (only when unambiguous — 1 owning module).
         if let Some(mods) = self.class_modules.get(&cpp)
             && mods.len() == 1
         {
@@ -149,84 +150,105 @@ enum NamedResolution {
 
 #[derive(Default)]
 struct FieldDeps {
-    /// Forward-declared classes keyed by `module_ns -> set of cpp_name`.
     forward_classes: BTreeMap<String, BTreeSet<String>>,
-    /// Modules whose `enums.hpp` must be included.
     enum_modules: BTreeSet<String>,
 }
 
 enum RenderedFieldType {
-    /// Fully typed accessor using `SCHEMA_IN(mod, cls, fld, name, <cpp_type>)`.
     Typed {
         cpp_type: String,
         unresolved_comment: Option<String>,
     },
-    /// Unresolved value type or bitfield: emits `void* <name>_ptr()` + comment.
-    RawPtr { reason: String },
+    RawPtr {
+        reason: String,
+    },
 }
 
 /// Render the entire SDK tree into an in-memory map (`relative_path -> content`).
 ///
 /// 100% deterministic: no timestamps, sorted keys, topological class/module ordering.
-pub fn render_sdk(model: &SdkModel, extras: &ExtraIncludes) -> EmittedFiles {
+pub fn render_sdk(model: &SdkModel, opts: EmitOptions) -> EmittedFiles {
     let mut files = EmittedFiles::new();
     let lookup = TypeLookup::from_model(model);
+    let pat_map = build_pattern_const_map(&model.patterns);
 
-    // Static runtime.hpp and README.md (copied verbatim).
-    files.insert("runtime.hpp".to_string(), STATIC_RUNTIME_HPP.to_string());
+    // 1. README.md
     files.insert("README.md".to_string(), STATIC_README_MD.to_string());
 
-    // Per-module headers.
+    // 2. Core + bundled vendor logger
+    emit_core(&mut files, opts.header_only);
+
+    // 3. Patterns header (`patterns/patterns.h`)
+    files.insert(
+        "patterns/patterns.h".to_string(),
+        render_patterns_h(&model.patterns),
+    );
+
+    // 4. Schema system + SchemaManager
+    emit_schema_system(&mut files, &pat_map, opts.header_only);
+    emit_schema_manager(&mut files, opts.header_only);
+
+    // 5. ConVars (`convars/convars.{h,cpp}`)
+    emit_convars(&mut files, &pat_map, opts.header_only);
+
+    // 6. Interfaces (`interfaces/{engine_client,input_system,interfaces}.{h,cpp}` + `all_interfaces.h`)
+    emit_interfaces(&mut files, &model.interfaces, &pat_map, opts.header_only);
+
+    // 7. Engine structs (`structs/*`)
+    emit_structs(&mut files, &pat_map, opts.header_only);
+
+    // 8. Subsystems (`functions/*`)
+    emit_functions(&mut files, &pat_map, opts.header_only);
+
+    // 9. Schema modules (`classes/modules/*`)
     for (mod_ns, module) in &model.modules {
         if !module.enums.is_empty() {
-            files.insert(
-                format!("{}/enums.hpp", mod_ns),
-                render_enums_hpp(module),
-            );
+            let enum_path = if opts.per_class_headers {
+                format!("classes/modules/{}/enums.h", mod_ns)
+            } else {
+                format!("classes/modules/{}_enums.h", mod_ns)
+            };
+            files.insert(enum_path, render_enums_h(module));
         }
 
-        for cls in &module.classes {
+        if opts.per_class_headers {
+            for cls in &module.classes {
+                files.insert(
+                    format!("classes/modules/{}/{}.h", mod_ns, cls.cpp_name),
+                    render_single_class_h(cls, &lookup, &pat_map),
+                );
+            }
             files.insert(
-                format!("{}/{}.hpp", mod_ns, cls.cpp_name),
-                render_class_hpp(cls, &lookup),
+                format!("classes/modules/{}/module.h", mod_ns),
+                render_per_class_module_h(module),
+            );
+        } else {
+            files.insert(
+                format!("classes/modules/{}.h", mod_ns),
+                render_combined_module_h(module, &lookup, &pat_map),
             );
         }
-
-        files.insert(
-            format!("{}/module.hpp", mod_ns),
-            render_module_hpp(module),
-        );
     }
 
-    // Interfaces header (if any interfaces exist).
-    let has_interfaces = !model.interfaces.is_empty();
-    let has_convar = model.interfaces.iter().any(|i| i.field_name == "convar");
-    if has_interfaces {
-        files.insert(
-            "interfaces.hpp".to_string(),
-            render_interfaces_hpp(&model.interfaces),
-        );
-    }
-
-    // Umbrella sdk.hpp.
-    let module_order = topo_sort_modules(model);
-    files.insert(
-        "sdk.hpp".to_string(),
-        render_umbrella_hpp(
-            &module_order,
-            has_interfaces,
-            has_convar,
-            extras,
-            model.build_number,
-        ),
+    // 10. Ergonomic client class facades (`classes/entities.{h,cpp}`, `classes/players.{h,cpp}`)
+    emit_class_facades(
+        &mut files,
+        model,
+        &pat_map,
+        opts.header_only,
+        opts.per_class_headers,
     );
+
+    // 11. Top-level umbrella `sdk.h` (+ `sdk.cpp` in split mode)
+    emit_root_sdk(&mut files, model, opts);
 
     files
 }
 
-/// Write all emitted SDK files to `out_dir`.
-pub fn write_sdk(out_dir: &Path, model: &SdkModel, extras: &ExtraIncludes) -> Result<usize> {
-    let files = render_sdk(model, extras);
+/// Write all emitted SDK files to `out_dir`, removing stale `.h`/`.cpp`/`.hpp`
+/// files from earlier layouts when needed while preserving `.state/`.
+pub fn write_sdk(out_dir: &Path, model: &SdkModel, opts: EmitOptions) -> Result<usize> {
+    let files = render_sdk(model, opts);
     fs::create_dir_all(out_dir)
         .with_context(|| format!("failed to create {}", out_dir.display()))?;
 
@@ -248,13 +270,161 @@ pub fn layout_mode_error() -> anyhow::Error {
     anyhow::anyhow!(
         "--layout mode is not yet supported: CS2's SchemaType reader (src/source2/schema_system/schema_type.rs) \
          currently extracts only the type name string at +0x08 and does not read field byte sizes \
-         (type_category / GetSize()). In addition, the schema references external non-schema types and \
-         bitfields without known sizeof, making exact padding and `static_assert(sizeof(T) == k_size)` \
-         unsound. Run without --layout to use the default runtime-offset SDK mode."
+         (type_category / GetSize()). Run without --layout to use the default runtime-offset SDK mode."
     )
 }
 
-fn render_enums_hpp(module: &Module) -> String {
+fn emit_root_sdk(files: &mut EmittedFiles, model: &SdkModel, opts: EmitOptions) {
+    let has_client = model.modules.contains_key("client");
+    let client_classes: BTreeSet<&str> = model
+        .modules
+        .get("client")
+        .map(|m| m.classes.iter().map(|c| c.cpp_name.as_str()).collect())
+        .unwrap_or_default();
+
+    let has_pawn = client_classes.contains("C_CSPlayerPawn");
+    let has_ctrl = client_classes.contains("CCSPlayerController");
+    let has_wpn = client_classes.contains("C_CSWeaponBase");
+
+    let mut h = String::with_capacity(2048);
+    h.push_str("// Generated by cs2-sdk (do not edit)\n");
+    h.push_str("#pragma once\n\n");
+    h.push_str("#include \"core/log.h\"\n");
+    h.push_str("#include \"core/macros.h\"\n");
+    h.push_str("#include \"core/fnv1a.h\"\n");
+    h.push_str("#include \"core/math.h\"\n");
+    h.push_str("#include \"core/memory.h\"\n");
+    h.push_str("#include \"core/types.h\"\n");
+    h.push_str("#include \"patterns/patterns.h\"\n");
+    h.push_str("#include \"schema/schema.h\"\n");
+    h.push_str("#include \"interfaces/interfaces.h\"\n");
+    h.push_str("#include \"convars/convars.h\"\n");
+    h.push_str("#include \"structs/utl_vector.h\"\n");
+    h.push_str("#include \"structs/repeated_ptr_field.h\"\n");
+    h.push_str("#include \"structs/c_user_cmd.h\"\n");
+    h.push_str("#include \"structs/c_csgo_input.h\"\n");
+    h.push_str("#include \"structs/c_view_setup.h\"\n");
+    h.push_str("#include \"structs/c_swap_chain_dx11.h\"\n");
+    h.push_str("#include \"functions/functions.h\"\n");
+    h.push_str("#include \"functions/entity_system.h\"\n");
+    h.push_str("#include \"functions/hitbox_system.h\"\n");
+    h.push_str("#include \"functions/trace_manager.h\"\n");
+    if has_client {
+        h.push_str("#include \"classes/entities.h\"\n");
+        h.push_str("#include \"classes/players.h\"\n");
+    } else {
+        for mod_ns in topo_sort_modules(model) {
+            if opts.per_class_headers {
+                let _ = writeln!(h, "#include \"classes/modules/{}/module.h\"", mod_ns);
+            } else {
+                let _ = writeln!(h, "#include \"classes/modules/{}.h\"", mod_ns);
+            }
+        }
+    }
+
+    h.push_str("\nnamespace sdk {\n\n");
+    if let Some(bn) = model.build_number {
+        let _ = writeln!(h, "inline constexpr std::uint32_t k_build = {};\n", bn);
+    }
+
+    h.push_str("class SDK {\n");
+    h.push_str("public:\n");
+    h.push_str("    static bool setup();\n");
+    h.push_str("    static void update_local_state() noexcept;\n\n");
+
+    if has_pawn {
+        h.push_str("    static inline CCSPlayerPawn* local_player_pawn = nullptr;\n");
+    }
+    if has_ctrl {
+        h.push_str("    static inline CCSPlayerController* local_player_controller = nullptr;\n");
+    }
+    if has_wpn {
+        h.push_str("    static inline CCSWeapon* active_weapon = nullptr;\n");
+    }
+    h.push_str("    static inline Vector3 predicted_eye_position{ 0.0f, 0.0f, 0.0f };\n");
+    h.push_str("    static inline QAngle cam_view_angles{};\n");
+    h.push_str("};\n\n");
+    h.push_str("inline bool setup() { return SDK::setup(); }\n\n");
+    h.push_str("} // namespace sdk\n");
+
+    let mut update_body = String::new();
+    if has_ctrl {
+        update_body.push_str("    local_player_controller = CCSPlayerController::get_local_player();\n");
+    }
+    if has_pawn {
+        update_body.push_str("    local_player_pawn = CCSPlayerPawn::get_local_player();\n");
+    }
+    if has_wpn && has_pawn {
+        update_body.push_str(
+            r#"    active_weapon = nullptr;
+    if (local_player_pawn) {
+        const auto wpn_srv_off = SchemaManager::get_offset("client.dll", "C_BasePlayerPawn", "m_pWeaponServices");
+        const auto act_wpn_off = SchemaManager::get_offset("client.dll", "CPlayer_WeaponServices", "m_hActiveWeapon");
+        if (wpn_srv_off && act_wpn_off) {
+            const auto srv = *reinterpret_cast<const std::uintptr_t*>(
+                reinterpret_cast<std::uintptr_t>(local_player_pawn) + *wpn_srv_off
+            );
+            if (srv) {
+                const auto handle = *reinterpret_cast<const CBaseHandle*>(srv + *act_wpn_off);
+                active_weapon = reinterpret_cast<CCSWeapon*>(EntitySystem::get_entity_by_handle(handle));
+            }
+        }
+    }
+"#,
+        );
+    }
+
+    let impl_body = format!(
+        r#"namespace sdk {{
+
+SDK_ROOT_LINKAGE bool SDK::setup() {{
+    if (!Interfaces::setup() || !Functions::setup() || !SchemaManager::setup()) {{
+        ::log::error("SDK setup failed");
+        return false;
+    }}
+    if (!Interfaces::convar || !Interfaces::convar->setup()) {{
+        ::log::error("Console variable cache setup failed");
+        return false;
+    }}
+    ::log::success("SDK setup completed");
+    return true;
+}}
+
+SDK_ROOT_LINKAGE void SDK::update_local_state() noexcept {{
+{update_body}}}
+
+}} // namespace sdk
+"#
+    );
+
+    if opts.header_only {
+        h.push('\n');
+        h.push_str(&impl_body.replace("SDK_ROOT_LINKAGE ", "inline "));
+        if has_client {
+            h.push_str("\n#include \"classes/entities_impl.h\"\n");
+            h.push_str("#include \"classes/players_impl.h\"\n");
+            if has_ctrl && has_pawn {
+                h.push_str("#include \"structs/c_user_cmd_impl.h\"\n");
+            }
+            if has_pawn {
+                h.push_str("#include \"functions/hitbox_system_impl.h\"\n");
+            }
+            if has_pawn && has_wpn {
+                h.push_str("#include \"functions/trace_manager_impl.h\"\n");
+            }
+        }
+        files.insert("sdk.h".to_string(), h);
+    } else {
+        files.insert("sdk.h".to_string(), h);
+        let mut cpp = String::with_capacity(impl_body.len() + 64);
+        cpp.push_str("// Generated by cs2-sdk (do not edit)\n");
+        cpp.push_str("#include \"sdk.h\"\n\n");
+        cpp.push_str(&impl_body.replace("SDK_ROOT_LINKAGE ", ""));
+        files.insert("sdk.cpp".to_string(), cpp);
+    }
+}
+
+fn render_enums_h(module: &Module) -> String {
     let mut s = String::with_capacity(4096);
     s.push_str("// Generated by cs2-sdk (do not edit)\n");
     s.push_str("#pragma once\n\n");
@@ -293,7 +463,119 @@ fn render_enums_hpp(module: &Module) -> String {
     s
 }
 
-fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
+/// Compact per-module header (`classes/modules/<mod>.h`) containing all classes
+/// of `module` in topological order with minimal `#include`s and full forward declarations.
+fn render_combined_module_h(
+    module: &Module,
+    lookup: &TypeLookup,
+    pat_map: &PatternRefMap,
+) -> String {
+    let mut base_modules: BTreeSet<String> = BTreeSet::new();
+    let mut deps = FieldDeps::default();
+    let mut per_class_fields: Vec<Vec<(&Field, RenderedFieldType)>> =
+        Vec::with_capacity(module.classes.len());
+
+    for cls in &module.classes {
+        if let Some(base) = &cls.base
+            && base.module_ns != module.ns_name
+        {
+            base_modules.insert(base.module_ns.clone());
+        }
+        let mut rendered_fields = Vec::with_capacity(cls.fields.len());
+        for f in &cls.fields {
+            let r = render_field_type(&f.ty, &f.raw_type, &cls.module_ns, lookup, &mut deps);
+            rendered_fields.push((f, r));
+        }
+        per_class_fields.push(rendered_fields);
+    }
+
+    let mut s = String::with_capacity(module.classes.len() * 256 + 1024);
+    s.push_str("// Generated by cs2-sdk (do not edit)\n");
+    s.push_str("#pragma once\n\n");
+    s.push_str("#include <array>\n");
+    s.push_str("#include <cstdint>\n");
+    s.push_str("#include \"../../core/types.h\"\n");
+    s.push_str("#include \"../../core/memory.h\"\n");
+    s.push_str("#include \"../../structs/utl_vector.h\"\n");
+    s.push_str("#include \"../../schema/schema.h\"\n");
+    s.push_str("#include \"../../patterns/patterns.h\"\n");
+
+    if !module.enums.is_empty() {
+        let _ = writeln!(s, "#include \"{}_enums.h\"", module.ns_name);
+    }
+    for emod in &deps.enum_modules {
+        if emod != &module.ns_name {
+            let _ = writeln!(s, "#include \"{}_enums.h\"", emod);
+        }
+    }
+    for bmod in &base_modules {
+        let _ = writeln!(s, "#include \"{}.h\"", bmod);
+    }
+    s.push('\n');
+
+    // Forward declarations for helper return/arg types in `namespace sdk`.
+    s.push_str("namespace sdk {\n");
+    s.push_str("class CSchemaClassBinding;\n");
+    s.push_str("class CHitboxSet;\n");
+    s.push_str("class CUserCmd;\n");
+    s.push_str("}\n\n");
+
+    // Cross-module forward declarations.
+    let mut wrote_cross = false;
+    for (fmod, fnames) in &deps.forward_classes {
+        if fmod == &module.ns_name || base_modules.contains(fmod) || fnames.is_empty() {
+            continue;
+        }
+        let _ = writeln!(s, "namespace sdk::{} {{", fmod);
+        for fname in fnames {
+            let _ = writeln!(s, "    class {};", fname);
+        }
+        s.push_str("}\n");
+        wrote_cross = true;
+    }
+    if wrote_cross {
+        s.push('\n');
+    }
+
+    let _ = writeln!(s, "namespace sdk::{} {{\n", module.ns_name);
+
+    // Forward-declare every class in this module (+ any built-in helper target classes for client).
+    let mut all_local_fwds: BTreeSet<String> = module
+        .classes
+        .iter()
+        .map(|c| c.cpp_name.clone())
+        .collect();
+    if module.ns_name == "client" {
+        for extra in [
+            "CCSWeaponBaseVData",
+            "CCSPlayer_ItemServices",
+            "CCSPlayer_MovementServices",
+            "CCSPlayer_WeaponServices",
+            "C_CSPlayerPawn",
+        ] {
+            all_local_fwds.insert(extra.to_string());
+        }
+    }
+    for name in &all_local_fwds {
+        let _ = writeln!(s, "class {};", name);
+    }
+    s.push('\n');
+
+    for (cls, rendered_fields) in module.classes.iter().zip(per_class_fields.iter()) {
+        write_class_body(&mut s, cls, rendered_fields, pat_map);
+        s.push('\n');
+    }
+
+    let _ = writeln!(s, "}} // namespace sdk::{}", module.ns_name);
+    s
+}
+
+/// Optional per-class header (`classes/modules/<mod>/<Class>.h`) when `--per-class-headers` is active.
+fn render_single_class_h(
+    cls: &Class,
+    lookup: &TypeLookup,
+    pat_map: &PatternRefMap,
+) -> String {
     let mut deps = FieldDeps::default();
     let mut rendered_fields: Vec<(&Field, RenderedFieldType)> = Vec::with_capacity(cls.fields.len());
 
@@ -302,7 +584,6 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
         rendered_fields.push((f, rendered));
     }
 
-    // Do not forward-declare the class itself or its direct base (already included).
     if let Some(local_fwds) = deps.forward_classes.get_mut(&cls.module_ns) {
         local_fwds.remove(&cls.cpp_name);
     }
@@ -312,31 +593,59 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
         base_mod_fwds.remove(&base.cpp_name);
     }
 
-    let mut s = String::with_capacity(2048);
-    s.push_str("// Generated by cs2-sdk (do not edit)\n");
-    s.push_str("#pragma once\n\n");
-    s.push_str("#include \"../runtime.hpp\"\n");
-
-    // Base class include ONLY (no element includes for arrays or fields).
-    if let Some(base) = &cls.base {
-        if base.module_ns == cls.module_ns {
-            let _ = writeln!(s, "#include \"{}.hpp\"", base.cpp_name);
-        } else {
-            let _ = writeln!(s, "#include \"../{}/{}.hpp\"", base.module_ns, base.cpp_name);
+    if cls.module_ns == "client" {
+        let extra: &[&str] = match cls.raw_name.as_str() {
+            "C_CSWeaponBase" => &["CCSWeaponBaseVData"],
+            "CCSPlayer_ItemServices" => &["C_CSPlayerPawn"],
+            "C_CSPlayerPawn" => &[
+                "CCSPlayer_ItemServices",
+                "CCSPlayer_MovementServices",
+                "CCSPlayer_WeaponServices",
+            ],
+            _ => &[],
+        };
+        if !extra.is_empty() {
+            let entry = deps.forward_classes.entry("client".to_string()).or_default();
+            for &name in extra {
+                entry.insert(name.to_string());
+            }
         }
     }
 
-    // Enum header includes (acyclic — enums.hpp only includes <cstdint>).
+    let mut s = String::with_capacity(2048);
+    s.push_str("// Generated by cs2-sdk (do not edit)\n");
+    s.push_str("#pragma once\n\n");
+    s.push_str("#include <array>\n");
+    s.push_str("#include <cstdint>\n");
+    s.push_str("#include \"../../../core/types.h\"\n");
+    s.push_str("#include \"../../../core/memory.h\"\n");
+    s.push_str("#include \"../../../structs/utl_vector.h\"\n");
+    s.push_str("#include \"../../../schema/schema.h\"\n");
+    s.push_str("#include \"../../../patterns/patterns.h\"\n");
+
+    if let Some(base) = &cls.base {
+        if base.module_ns == cls.module_ns {
+            let _ = writeln!(s, "#include \"{}.h\"", base.cpp_name);
+        } else {
+            let _ = writeln!(s, "#include \"../{}/{}.h\"", base.module_ns, base.cpp_name);
+        }
+    }
+
     for emod in &deps.enum_modules {
         if emod == &cls.module_ns {
-            s.push_str("#include \"enums.hpp\"\n");
+            s.push_str("#include \"enums.h\"\n");
         } else {
-            let _ = writeln!(s, "#include \"../{}/enums.hpp\"", emod);
+            let _ = writeln!(s, "#include \"../{}/enums.h\"", emod);
         }
     }
     s.push('\n');
 
-    // Cross-module forward declarations (sorted deterministically by BTreeMap/BTreeSet).
+    s.push_str("namespace sdk {\n");
+    s.push_str("class CSchemaClassBinding;\n");
+    s.push_str("class CHitboxSet;\n");
+    s.push_str("class CUserCmd;\n");
+    s.push_str("}\n\n");
+
     let mut wrote_cross_fwd = false;
     for (fmod, fnames) in &deps.forward_classes {
         if fmod == &cls.module_ns || fnames.is_empty() {
@@ -355,7 +664,6 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
 
     let _ = writeln!(s, "namespace sdk::{} {{\n", cls.module_ns);
 
-    // Same-module forward declarations.
     if let Some(local_fwds) = deps.forward_classes.get(&cls.module_ns)
         && !local_fwds.is_empty()
     {
@@ -365,6 +673,31 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
         s.push('\n');
     }
 
+    write_class_body(&mut s, cls, &rendered_fields, pat_map);
+    s.push('\n');
+    let _ = writeln!(s, "}} // namespace sdk::{}", cls.module_ns);
+    s
+}
+
+fn render_per_class_module_h(module: &Module) -> String {
+    let mut s = String::with_capacity(1024);
+    s.push_str("// Generated by cs2-sdk (do not edit)\n");
+    s.push_str("#pragma once\n\n");
+    if !module.enums.is_empty() {
+        s.push_str("#include \"enums.h\"\n");
+    }
+    for cls in &module.classes {
+        let _ = writeln!(s, "#include \"{}.h\"", cls.cpp_name);
+    }
+    s
+}
+
+fn write_class_body(
+    s: &mut String,
+    cls: &Class,
+    rendered_fields: &[(&Field, RenderedFieldType)],
+    pat_map: &PatternRefMap,
+) {
     let base_clause = match &cls.base {
         Some(base) if base.module_ns == cls.module_ns => format!(" : public {}", base.cpp_name),
         Some(base) => format!(" : public ::sdk::{}::{}", base.module_ns, base.cpp_name),
@@ -377,7 +710,7 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
 
     if !rendered_fields.is_empty() {
         s.push('\n');
-        for (f, rendered) in &rendered_fields {
+        for (f, rendered) in rendered_fields {
             match rendered {
                 RenderedFieldType::Typed {
                     cpp_type,
@@ -416,11 +749,11 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
                     let _ = writeln!(s, "    void* {}_ptr() {{", f.accessor_name);
                     let _ = writeln!(
                         s,
-                        "        static const auto offset = ::sdk::SchemaManager::require_offset(\"{}\", \"{}\", \"{}\");",
+                        "        static const auto offset = ::sdk::SchemaManager::get_offset(\"{}\", \"{}\", \"{}\");",
                         mod_esc, cls_esc, fld_esc
                     );
                     s.push_str(
-                        "        return reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(this) + offset);\n",
+                        "        return offset ? reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(this) + *offset) : nullptr;\n",
                     );
                     s.push_str("    }\n");
                 }
@@ -428,19 +761,25 @@ fn render_class_hpp(cls: &Class, lookup: &TypeLookup) -> String {
         }
     }
 
-    if !cls.methods.is_empty() {
-        s.push_str("\n    // Methods\n");
-        for m in &cls.methods {
-            render_method(&mut s, m);
+    let helpers = builtin_class_helper_decls(&cls.module_ns, &cls.raw_name);
+    if !helpers.is_empty() {
+        s.push_str("\n    // Built-in helpers\n");
+        for decl in helpers {
+            let _ = writeln!(s, "    {}", decl);
         }
     }
 
-    s.push_str("};\n\n");
-    let _ = writeln!(s, "}} // namespace sdk::{}", cls.module_ns);
-    s
+    if !cls.methods.is_empty() {
+        s.push_str("\n    // Methods\n");
+        for m in &cls.methods {
+            render_method(s, m, pat_map);
+        }
+    }
+
+    s.push_str("};\n");
 }
 
-fn render_method(s: &mut String, m: &Method) {
+fn render_method(s: &mut String, m: &Method, pat_map: &PatternRefMap) {
     let params = m
         .args
         .iter()
@@ -453,8 +792,18 @@ fn render_method(s: &mut String, m: &Method) {
         .map(|a| a.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let fn_arg_types = if m.args.is_empty() {
-        "void*".to_string()
+    let fn_arg_types = if m.is_static {
+        m.args
+            .iter()
+            .map(|a| a.ty.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    } else if m.args.is_empty() {
+        if m.is_const {
+            "const void*".to_string()
+        } else {
+            "void*".to_string()
+        }
     } else {
         let rest = m
             .args
@@ -462,25 +811,40 @@ fn render_method(s: &mut String, m: &Method) {
             .map(|a| a.ty.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        format!("void*, {}", rest)
+        let self_ty = if m.is_const { "const void*" } else { "void*" };
+        format!("{}, {}", self_ty, rest)
     };
     let is_void = m.ret.trim() == "void";
+    let static_kw = if m.is_static { "static " } else { "" };
+    let const_kw = if m.is_const && !m.is_static {
+        " const"
+    } else {
+        ""
+    };
 
-    let _ = writeln!(s, "    {} {}({}) {{", m.ret, m.name, params);
+    let _ = writeln!(s, "    {}{} {}({}){} {{", static_kw, m.ret, m.name, params, const_kw);
     match &m.kind {
         MethodKind::Virtual { index } => {
             if call_args.is_empty() {
                 if is_void {
-                    let _ = writeln!(s, "        ::sdk::vfunc<void>(this, {});", index);
+                    let _ = writeln!(s, "        ::sdk::Memory::call_vmt<void>(this, {});", index);
                 } else {
-                    let _ = writeln!(s, "        return ::sdk::vfunc<{}>(this, {});", m.ret, index);
+                    let _ = writeln!(
+                        s,
+                        "        return ::sdk::Memory::call_vmt<{}>(this, {});",
+                        m.ret, index
+                    );
                 }
             } else if is_void {
-                let _ = writeln!(s, "        ::sdk::vfunc<void>(this, {}, {});", index, call_args);
+                let _ = writeln!(
+                    s,
+                    "        ::sdk::Memory::call_vmt<void>(this, {}, {});",
+                    index, call_args
+                );
             } else {
                 let _ = writeln!(
                     s,
-                    "        return ::sdk::vfunc<{}>(this, {}, {});",
+                    "        return ::sdk::Memory::call_vmt<{}>(this, {}, {});",
                     m.ret, index, call_args
                 );
             }
@@ -493,20 +857,26 @@ fn render_method(s: &mut String, m: &Method) {
         } => {
             let _ = writeln!(s, "        using fn_t = {}(__fastcall*)({});", m.ret, fn_arg_types);
             let mod_esc = escape_cpp_str(module);
-            let pat_esc = escape_cpp_str(pattern);
+            let mod_pascal = module_pascal_ident(module);
+            // Reference centralized Patterns::<Module>::<CONST>.data() whenever present!
+            let pat_arg = pat_map
+                .get(&(mod_pascal, m.source.clone()))
+                .map(|c| format!("{}.data()", c))
+                .unwrap_or_else(|| format!("\"{}\"", escape_cpp_str(pattern)));
+
             match rel32 {
                 Some((rel_off, rel_extra)) => {
                     let _ = writeln!(
                         s,
-                        "        static const auto fn = reinterpret_cast<fn_t>(::sdk::find_rel32(\"{}\", \"{}\", {}, {}));",
-                        mod_esc, pat_esc, rel_off, rel_extra
+                        "        static const auto fn = reinterpret_cast<fn_t>(::sdk::Memory::find_rel32(\"{}\", {}, {}, {}));",
+                        mod_esc, pat_arg, rel_off, rel_extra
                     );
                 }
                 None if *extra_off != 0 => {
                     let _ = writeln!(
                         s,
-                        "        static const auto addr = reinterpret_cast<std::uintptr_t>(::sdk::find(\"{}\", \"{}\"));",
-                        mod_esc, pat_esc
+                        "        static const auto addr = reinterpret_cast<std::uintptr_t>(::sdk::Memory::find_pattern(\"{}\", {}));",
+                        mod_esc, pat_arg
                     );
                     let _ = writeln!(
                         s,
@@ -517,35 +887,32 @@ fn render_method(s: &mut String, m: &Method) {
                 None => {
                     let _ = writeln!(
                         s,
-                        "        static const auto fn = reinterpret_cast<fn_t>(::sdk::find(\"{}\", \"{}\"));",
-                        mod_esc, pat_esc
+                        "        static const auto fn = reinterpret_cast<fn_t>(::sdk::Memory::find_pattern(\"{}\", {}));",
+                        mod_esc, pat_arg
                     );
                 }
             }
+
+            let invoke_args = if m.is_static {
+                call_args
+            } else if call_args.is_empty() {
+                "this".to_string()
+            } else {
+                format!("this, {}", call_args)
+            };
+
             if is_void {
                 s.push_str("        if (!fn) return;\n");
-                if call_args.is_empty() {
-                    s.push_str("        fn(this);\n");
-                } else {
-                    let _ = writeln!(s, "        fn(this, {});", call_args);
-                }
+                let _ = writeln!(s, "        fn({});", invoke_args);
             } else {
                 let _ = writeln!(s, "        if (!fn) return {}{{}};", m.ret);
-                if call_args.is_empty() {
-                    s.push_str("        return fn(this);\n");
-                } else {
-                    let _ = writeln!(s, "        return fn(this, {});", call_args);
-                }
+                let _ = writeln!(s, "        return fn({});", invoke_args);
             }
         }
     }
     s.push_str("    }\n");
 }
 
-/// Render a field's [`TypeExpr`] according to rules 1 and 2:
-/// - Unresolved VALUE types and `bitfield:N` -> `RawPtr` (`void* <name>_ptr()` + comment).
-/// - Unresolved POINTER types (`Unknown*`, `Unknown**`, `Unknown*[N]`) -> `std::uintptr_t` + comment.
-/// - Arrays `T[N]` -> `std::array<T, N>` (no `FixedArray`, no element includes; forward-decl only).
 fn render_field_type(
     ty: &TypeExpr,
     raw_type: &str,
@@ -558,7 +925,6 @@ fn render_field_type(
 
     match render_type_inner(ty, current_mod, lookup, &mut local_deps, &mut had_unresolved_ptr) {
         Some(cpp_type) => {
-            // Merge dependencies only when we actually emit the typed accessor.
             for (m, set) in local_deps.forward_classes {
                 deps.forward_classes.entry(m).or_default().extend(set);
             }
@@ -574,8 +940,6 @@ fn render_field_type(
     }
 }
 
-/// Returns `Some(cpp_type)` when the type can be emitted as a typed `SCHEMA_IN` accessor,
-/// or `None` when an unresolved VALUE type / bitfield is encountered (caller emits `void* _ptr()`).
 fn render_type_inner(
     ty: &TypeExpr,
     current_mod: &str,
@@ -633,7 +997,6 @@ fn render_type_inner(
                     }
                 }
                 None => {
-                    // Pointer to an unresolved type -> std::uintptr_t (Rule 2).
                     *had_unresolved_ptr = true;
                     Some("std::uintptr_t".to_string())
                 }
@@ -662,293 +1025,6 @@ fn render_type_inner(
     }
 }
 
-fn render_module_hpp(module: &Module) -> String {
-    let mut s = String::with_capacity(1024);
-    s.push_str("// Generated by cs2-sdk (do not edit)\n");
-    s.push_str("#pragma once\n\n");
-    if !module.enums.is_empty() {
-        s.push_str("#include \"enums.hpp\"\n");
-    }
-    for cls in &module.classes {
-        let _ = writeln!(s, "#include \"{}.hpp\"", cls.cpp_name);
-    }
-    s
-}
-
-fn interface_display_priority(field_name: &str) -> u8 {
-    match field_name {
-        "schema_system" => 0,
-        "input_system" => 1,
-        "engine_client" => 2,
-        "convar" => 3,
-        "csgo_input" => 4,
-        "pvs_manager" => 5,
-        "panorama_ui_engine" => 6,
-        "source2_client" => 7,
-        "prediction" => 8,
-        "inventory_manager" => 9,
-        "client_mode" => 10,
-        "game_resource_service" => 11,
-        "game_event_system" => 12,
-        "material_system" => 13,
-        "scene_system" => 14,
-        "resource_system" => 15,
-        "network_system" => 16,
-        "localize" => 17,
-        "sound_system" => 18,
-        "particle_system_mgr" => 19,
-        "render_device_mgr" => 20,
-        "animation_system" => 21,
-        _ => 100,
-    }
-}
-
-fn render_interfaces_hpp(interfaces: &[SdkInterface]) -> String {
-    let mut s = String::with_capacity(8192);
-    s.push_str("// Generated by cs2-sdk (do not edit)\n");
-    s.push_str("#pragma once\n\n");
-    s.push_str("#include <cstddef>\n");
-    s.push_str("#include <cstdint>\n");
-    s.push_str("#include \"runtime.hpp\"\n\n");
-    s.push_str("namespace sdk::interfaces {\n\n");
-
-    let mut by_mod: BTreeMap<&str, Vec<&SdkInterface>> = BTreeMap::new();
-    for iface in interfaces {
-        by_mod.entry(iface.module_ns.as_str()).or_default().push(iface);
-    }
-
-    for (mod_ns, list) in by_mod {
-        let _ = writeln!(s, "namespace {} {{\n", mod_ns);
-        for iface in list {
-            if !iface.iface_names.is_empty() {
-                let _ = writeln!(s, "// interfaces: {}", iface.iface_names.join(", "));
-            }
-            let _ = writeln!(s, "struct {} {{", iface.cpp_name);
-            for m in &iface.methods {
-                let params = m
-                    .args
-                    .iter()
-                    .map(|a| format!("{} {}", a.ty, a.name))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let _ = writeln!(
-                    s,
-                    "    virtual {} {}({}) = 0; // slot {}",
-                    m.ret, m.name, params, m.index
-                );
-            }
-            if !iface.helpers.is_empty() {
-                s.push('\n');
-                for h in &iface.helpers {
-                    let params = h
-                        .args
-                        .iter()
-                        .map(|a| format!("{} {}", a.ty, a.name))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    let const_qual = if h.is_const { " const" } else { "" };
-                    let _ = writeln!(s, "    {} {}({}){} noexcept {{", h.ret, h.name, params, const_qual);
-                    let _ = writeln!(s, "        {}", h.body);
-                    s.push_str("    }\n");
-                }
-            }
-            s.push_str("};\n\n");
-        }
-        let _ = writeln!(s, "}} // namespace {}\n", mod_ns);
-    }
-
-    s.push_str("} // namespace sdk::interfaces\n\n");
-
-    // Emit ready-to-use `sdk::Interfaces` registry with automatic setup().
-    let mut ordered: Vec<&SdkInterface> = interfaces.iter().collect();
-    ordered.sort_by(|a, b| {
-        interface_display_priority(&a.field_name)
-            .cmp(&interface_display_priority(&b.field_name))
-            .then_with(|| a.field_name.cmp(&b.field_name))
-    });
-
-    s.push_str("namespace sdk {\n\n");
-    s.push_str("/// Pre-resolved CS2 interface pointers (populated by `sdk::setup()` / `sdk::Interfaces::setup()`).\n");
-    s.push_str("class Interfaces {\n");
-    s.push_str("public:\n");
-    for iface in &ordered {
-        let _ = writeln!(
-            s,
-            "    static inline ::sdk::interfaces::{}::{}* {} = nullptr;",
-            iface.module_ns, iface.cpp_name, iface.field_name
-        );
-    }
-
-    s.push('\n');
-    s.push_str("    /// Automatically resolves all registered (CreateInterface) and pattern-backed\n");
-    s.push_str("    /// singleton interfaces. Safe to call multiple times as new DLLs load.\n");
-    s.push_str("    static bool setup() noexcept {\n");
-    for iface in &ordered {
-        let cpp_ty = format!("::sdk::interfaces::{}::{}", iface.module_ns, iface.cpp_name);
-        match &iface.resolution {
-            InterfaceResolution::CreateInterface {
-                module,
-                interface_name,
-            } => {
-                let _ = writeln!(s, "        if (!{}) {{", iface.field_name);
-                let _ = writeln!(
-                    s,
-                    "            {} = ::sdk::get_interface<{}>(\"{}\", \"{}\");",
-                    iface.field_name,
-                    cpp_ty,
-                    escape_cpp_str(module),
-                    escape_cpp_str(interface_name)
-                );
-                s.push_str("        }\n");
-            }
-            InterfaceResolution::Pattern {
-                module,
-                pattern,
-                rel32,
-                deref,
-            } => {
-                let _ = writeln!(s, "        if (!{}) {{", iface.field_name);
-                let addr_expr = match rel32 {
-                    Some((rel_off, extra_off)) => format!(
-                        "::sdk::find_rel32(\"{}\", \"{}\", {}, {})",
-                        escape_cpp_str(module),
-                        escape_cpp_str(pattern),
-                        rel_off,
-                        extra_off
-                    ),
-                    None => format!(
-                        "::sdk::find(\"{}\", \"{}\")",
-                        escape_cpp_str(module),
-                        escape_cpp_str(pattern)
-                    ),
-                };
-                if *deref {
-                    let _ = writeln!(
-                        s,
-                        "            if (auto* slot = reinterpret_cast<{}**>({})) {} = *slot;",
-                        cpp_ty, addr_expr, iface.field_name
-                    );
-                } else {
-                    let _ = writeln!(
-                        s,
-                        "            {} = reinterpret_cast<{}*>({});",
-                        iface.field_name, cpp_ty, addr_expr
-                    );
-                }
-                s.push_str("        }\n");
-            }
-            InterfaceResolution::None => {}
-        }
-    }
-    s.push_str("        return is_ready();\n");
-    s.push_str("    }\n\n");
-
-    let required_fields: Vec<&str> = ordered
-        .iter()
-        .filter(|i| i.required && i.resolution != InterfaceResolution::None)
-        .map(|i| i.field_name.as_str())
-        .collect();
-    s.push_str("    static bool is_ready() noexcept {\n");
-    if required_fields.is_empty() {
-        s.push_str("        return true;\n");
-    } else {
-        let _ = writeln!(s, "        return {};", required_fields.join(" && "));
-    }
-    s.push_str("    }\n\n");
-
-    s.push_str("    static void reset() noexcept {\n");
-    for iface in &ordered {
-        let _ = writeln!(s, "        {} = nullptr;", iface.field_name);
-    }
-    s.push_str("    }\n");
-    s.push_str("};\n\n");
-    s.push_str("} // namespace sdk\n");
-    s
-}
-
-fn render_umbrella_hpp(
-    module_order: &[String],
-    has_interfaces: bool,
-    has_convar: bool,
-    extras: &ExtraIncludes,
-    build_number: Option<u32>,
-) -> String {
-    let mut s = String::with_capacity(1024);
-    s.push_str("// Generated by cs2-sdk (do not edit)\n");
-    s.push_str("#pragma once\n\n");
-    s.push_str("#include \"runtime.hpp\"\n\n");
-    if let Some(bn) = build_number {
-        let _ = writeln!(s, "namespace sdk {{ inline constexpr std::uint32_t k_build = {}; }}\n", bn);
-    }
-
-    for mod_ns in module_order {
-        let _ = writeln!(s, "#include \"{}/module.hpp\"", mod_ns);
-    }
-
-    if has_interfaces {
-        s.push_str("\n#include \"interfaces.hpp\"\n");
-    }
-
-    let mut has_entity_system = false;
-    if !extras.headers.is_empty() {
-        s.push('\n');
-        let mut sorted = extras.headers.clone();
-        sorted.sort();
-        sorted.dedup();
-        for h in sorted {
-            if h == "impl/entity_system.hpp" {
-                has_entity_system = true;
-            }
-            let _ = writeln!(s, "#include \"{}\"", h);
-        }
-    }
-
-    // Emit unified one-shot `sdk::setup()` entry point.
-    s.push_str("\nnamespace sdk {\n\n");
-    s.push_str("/// One-shot SDK initialization: resolves game interfaces, initializes\n");
-    s.push_str("/// EntitySystem, loads/validates SchemaManager offsets, and populates\n");
-    s.push_str("/// the runtime ConVar cache.\n");
-    s.push_str("inline bool setup() {\n");
-    s.push_str("    bool ok = true;\n");
-    if has_interfaces {
-        s.push_str("    ok = Interfaces::setup() && ok;\n");
-    }
-    if has_entity_system {
-        s.push_str("    EntitySystem::setup();\n");
-    }
-    s.push_str("    ok = SchemaManager::validate() && ok;\n");
-    if has_convar {
-        s.push_str("    if (Interfaces::convar) {\n");
-        s.push_str("        Interfaces::convar->setup();\n");
-        s.push_str("    }\n");
-    }
-    s.push_str("    return ok;\n");
-    s.push_str("}\n\n");
-    s.push_str("#ifndef SDK_CUSTOM_SCHEMA_MANAGER\n");
-    s.push_str("inline bool setup(SchemaManager::ValidationFailCallback on_missing_schema) {\n");
-    s.push_str("    bool ok = true;\n");
-    if has_interfaces {
-        s.push_str("    ok = Interfaces::setup() && ok;\n");
-    }
-    if has_entity_system {
-        s.push_str("    EntitySystem::setup();\n");
-    }
-    s.push_str("    ok = SchemaManager::validate(on_missing_schema) && ok;\n");
-    if has_convar {
-        s.push_str("    if (Interfaces::convar) {\n");
-        s.push_str("        Interfaces::convar->setup();\n");
-        s.push_str("    }\n");
-    }
-    s.push_str("    return ok;\n");
-    s.push_str("}\n");
-    s.push_str("#endif // SDK_CUSTOM_SCHEMA_MANAGER\n\n");
-    s.push_str("} // namespace sdk\n");
-
-    s
-}
-
-/// Topologically sort modules by cross-module base dependencies (`global_types` first,
-/// alphabetical tie-breaking via `BTreeSet`).
 fn topo_sort_modules(model: &SdkModel) -> Vec<String> {
     let all_mods: BTreeSet<String> = model.modules.keys().cloned().collect();
     let mut in_degree: BTreeMap<String, usize> = BTreeMap::new();
@@ -978,7 +1054,7 @@ fn topo_sort_modules(model: &SdkModel) -> Vec<String> {
     let mut ready: BTreeSet<(u8, String)> = in_degree
         .iter()
         .filter(|&(_, &deg)| deg == 0)
-        .map(|(m, _)| (mod_priority(m), m.clone()))
+        .map(|(m, _)| (if m == "global_types" { 0 } else { 1 }, m.clone()))
         .collect();
 
     let mut order = Vec::with_capacity(all_mods.len());
@@ -989,7 +1065,7 @@ fn topo_sort_modules(model: &SdkModel) -> Vec<String> {
                 if let Some(deg) = in_degree.get_mut(kid) {
                     *deg = deg.saturating_sub(1);
                     if *deg == 0 {
-                        ready.insert((mod_priority(kid), kid.clone()));
+                        ready.insert((if kid == "global_types" { 0 } else { 1 }, kid.clone()));
                     }
                 }
             }
@@ -1006,10 +1082,6 @@ fn topo_sort_modules(model: &SdkModel) -> Vec<String> {
     }
 
     order
-}
-
-fn mod_priority(mod_ns: &str) -> u8 {
-    if mod_ns == "global_types" { 0 } else { 1 }
 }
 
 fn escape_cpp_str(s: &str) -> String {

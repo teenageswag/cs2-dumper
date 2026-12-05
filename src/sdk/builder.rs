@@ -199,13 +199,22 @@ pub fn build_model(
             // Sort fields deterministically by (offset, raw_name).
             own_raw_fields.sort_by(|(a, oa), (b, ob)| oa.cmp(ob).then_with(|| a.name.cmp(&b.name)));
 
-            let methods = resolved_methods
+            let mut methods = resolved_methods
                 .remove(&(mod_ns.clone(), raw_name.clone()))
                 .unwrap_or_default();
 
-            // Reserve `k_size` and method names so field accessors never collide with them.
+            // Reserve `k_size`, built-in helper names, and explicit method names so field accessors never collide.
             let mut reserved: BTreeSet<String> = BTreeSet::new();
             reserved.insert("k_size".to_string());
+            let builtin_reserved: BTreeSet<&str> =
+                super::classes_emit::builtin_reserved_method_names(mod_ns, raw_name)
+                    .iter()
+                    .copied()
+                    .collect();
+            for &bname in &builtin_reserved {
+                reserved.insert(bname.to_string());
+            }
+            methods.retain(|m| !builtin_reserved.contains(m.name.as_str()));
             for m in &methods {
                 reserved.insert(m.name.clone());
             }
@@ -300,11 +309,13 @@ pub fn build_model(
     }
 
     let interfaces = build_interfaces(iface_classes, patterns);
+    let pattern_hits = patterns.map(|p| p.hits.clone()).unwrap_or_default();
 
     SdkModel {
         build_number,
         modules,
         interfaces,
+        patterns: pattern_hits,
         report,
     }
 }
