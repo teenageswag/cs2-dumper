@@ -15,8 +15,9 @@
 
 use std::collections::BTreeMap;
 
-
 use anyhow::{Context, Result, anyhow};
+use heck::ToShoutySnakeCase;
+use iced_x86::{Decoder, DecoderOptions, OpKind};
 use memflow::prelude::v1::*;
 use pelite::pe64::{Pe, PeView};
 
@@ -715,6 +716,55 @@ fn kind_name(k: ResolveKind) -> &'static str {
 }
 
 impl PatternHit {
+    /// Return the most update-resilient IDA byte pattern for runtime scanning.
+    ///
+    /// Rules:
+    /// - For `Rel32` / `RipRel` entries resolving into `.text` (function reached
+    ///   through a call/lea), prefer the instruction-aware `pattern_synth`
+    ///   anchored directly at the function entry.
+    /// - For `RipRel` data globals (`pattern_synth == None`), return the raw
+    ///   instruction needle `pattern` so the caller can scan + RIP-resolve.
+    /// - For direct function patterns (`ResolveKind::None`, `extra_off == 0`),
+    ///   compare the database `pattern` against `pattern_synth`: prefer whichever
+    ///   has no unmasked relocatable displacements (and when both are clean,
+    ///   prefer the database pattern if it matched uniquely and already has
+    ///   wildcards, otherwise `pattern_synth`).
+    pub fn best_runtime_pattern(&self) -> Option<&str> {
+        if !self.found {
+            return None;
+        }
+        if self.resolve == "StringRef" {
+            return self.pattern_synth.as_deref();
+        }
+        match self.resolve_kind {
+            ResolveKind::Rel32 { .. } => self.pattern_synth.as_deref().or(Some(self.pattern.as_str())),
+            ResolveKind::RipRel { .. } => {
+                // Globals have pattern_synth == None -> return the RIP-rel needle.
+                // Functions reached via LEA have pattern_synth == Some -> return entry pattern.
+                self.pattern_synth.as_deref().or(Some(self.pattern.as_str()))
+            }
+            ResolveKind::None => {
+                if self.extra_off != 0 {
+                    return self.pattern_synth.as_deref().or(Some(self.pattern.as_str()));
+                }
+                match self.pattern_synth.as_deref() {
+                    Some(synth) => {
+                        let db_wild = self.pattern.split_ascii_whitespace().filter(|t| *t == "?" || *t == "??").count();
+                        let db_clean = self.matches == 1
+                            && db_wild > 0
+                            && !pattern_has_unmasked_reloc(&self.pattern);
+                        if db_clean {
+                            Some(self.pattern.as_str())
+                        } else {
+                            Some(synth)
+                        }
+                    }
+                    None => Some(self.pattern.as_str()),
+                }
+            }
+        }
+    }
+
     fn fail(sig: &Pattern, err: &str) -> Self {
         Self {
             name: display_name(sig.name),
@@ -805,22 +855,166 @@ fn opt_proto(sig_name: &str, p: &'static str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Auto-tightened pattern synthesiser
+// Auto-tightened x86-64 instruction-aware pattern synthesiser (`iced-x86`)
 // ---------------------------------------------------------------------------
 
-/// Build the shortest unique-in-`.text` IDA pattern at `rva`, with `?`
-/// wildcards on bytes that look like rel32 displacements (CALL/JMP near,
-/// jcc near, RIP-relative LEA/MOV).  The result is deterministic and
-/// safe to paste into IDA, x64dbg, ReClass.NET, etc. without any
-/// post-processing.
+/// Decode whole x86-64 instructions starting at `bytes[0]` and build a boolean
+/// keep-mask (`true` = match exact byte, `false` = `?` wildcard).
+///
+/// Never splits an instruction across the end of the slice: any trailing
+/// partial instruction is excluded by returning the exact covered byte length.
+///
+/// When `mask_fragile_disp` is `true` (resilient tier), in addition to all
+/// RIP-relative `disp32` and `CALL`/`JMP`/`Jcc` relative branch targets, also
+/// wildcards stack/struct displacements (`[rsp+disp]`, `[rbp+disp]`, 4-byte
+/// struct field offsets) and `sub rsp, imm` stack-frame sizes.
+pub fn build_instruction_mask(bytes: &[u8], mask_fragile_disp: bool) -> (usize, Vec<bool>) {
+    if bytes.is_empty() {
+        return (0, Vec::new());
+    }
+
+    let mut decoder = Decoder::with_ip(64, bytes, 0x18000_0000, DecoderOptions::NONE);
+    let mut mask = vec![true; bytes.len()];
+    let mut covered = 0usize;
+
+    while decoder.can_decode() {
+        let start = decoder.position();
+        let instr = decoder.decode();
+        let end = decoder.position();
+        if instr.is_invalid() || end <= start || end > bytes.len() {
+            break;
+        }
+
+        let offsets = decoder.get_constant_offsets(&instr);
+
+        // 1. Relative branch / call displacements (E8, E9, 0F 8x, EB, 7x).
+        let is_rel_branch = (0..instr.op_count()).any(|idx| {
+            matches!(
+                instr.op_kind(idx),
+                OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64
+            )
+        });
+        if is_rel_branch && offsets.has_immediate() {
+            let off = start + offsets.immediate_offset();
+            let sz = offsets.immediate_size();
+            for j in 0..sz {
+                if off + j < end {
+                    mask[off + j] = false;
+                }
+            }
+        }
+
+        // 2. RIP-relative memory displacements (ALL opcodes: MOV/LEA/TEST/CMP/CALL/JMP/MOVSS/MOVSD/MOVZX/etc.).
+        if offsets.has_displacement() {
+            let is_rip = instr.is_ip_rel_memory_operand();
+            let disp_sz = offsets.displacement_size();
+            let is_stack_or_large_disp = mask_fragile_disp
+                && (disp_sz >= 4
+                    || matches!(
+                        instr.memory_base(),
+                        iced_x86::Register::RSP | iced_x86::Register::RBP
+                    ));
+            if is_rip || is_stack_or_large_disp {
+                let off = start + offsets.displacement_offset();
+                for j in 0..disp_sz {
+                    if off + j < end {
+                        mask[off + j] = false;
+                    }
+                }
+            }
+        }
+
+        // 3. Resilient tier: wildcard `sub rsp, imm8/imm32` stack frame sizes.
+        if mask_fragile_disp
+            && matches!(
+                instr.mnemonic(),
+                iced_x86::Mnemonic::Sub | iced_x86::Mnemonic::Add
+            )
+            && instr.op_count() >= 2
+            && instr.op0_kind() == OpKind::Register
+            && instr.op0_register() == iced_x86::Register::RSP
+            && offsets.has_immediate()
+        {
+            let off = start + offsets.immediate_offset();
+            let sz = offsets.immediate_size();
+            for j in 0..sz {
+                if off + j < end {
+                    mask[off + j] = false;
+                }
+            }
+        }
+
+        covered = end;
+    }
+
+    mask.truncate(covered);
+    (covered, mask)
+}
+
+/// Inspect an IDA pattern string and return `true` if any concrete (non-wildcard)
+/// byte falls inside a RIP-relative displacement or near-branch `rel32` target,
+/// OR if the pattern ends mid-instruction on a relocatable opcode.
+pub fn pattern_has_unmasked_reloc(pattern: &str) -> bool {
+    let Ok((bytes, mask)) = parse_ida(pattern) else {
+        return false;
+    };
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut decoder = Decoder::with_ip(64, &bytes, 0x18000_0000, DecoderOptions::NONE);
+    while decoder.can_decode() {
+        let start = decoder.position();
+        let instr = decoder.decode();
+        let end = decoder.position();
+        if instr.is_invalid() || end <= start {
+            // Trailing partial instruction: check if remaining bytes start with a relocatable opcode
+            let rem = &bytes[start..];
+            if rem.first().copied().is_some_and(|b| matches!(b, 0xE8 | 0xE9))
+                || (rem.len() >= 3
+                    && (rem[0] & 0xF0) == 0x40
+                    && matches!(rem[1], 0x8B | 0x89 | 0x8D | 0x39 | 0x3B | 0x85)
+                    && (rem[2] & 0xC7) == 0x05)
+            {
+                return true;
+            }
+            break;
+        }
+        let offsets = decoder.get_constant_offsets(&instr);
+        let is_rel_branch = (0..instr.op_count()).any(|idx| {
+            matches!(
+                instr.op_kind(idx),
+                OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64
+            )
+        });
+        if is_rel_branch && offsets.has_immediate() && offsets.immediate_size() >= 4 {
+            let off = start + offsets.immediate_offset();
+            let sz = offsets.immediate_size();
+            if (0..sz).any(|j| mask.get(off + j).copied().unwrap_or(false)) {
+                return true;
+            }
+        }
+        if instr.is_ip_rel_memory_operand() && offsets.has_displacement() {
+            let off = start + offsets.displacement_offset();
+            let sz = offsets.displacement_size();
+            if (0..sz).any(|j| mask.get(off + j).copied().unwrap_or(false)) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Build the shortest unique-in-`.text` IDA pattern at `rva` aligned on whole
+/// x86-64 instruction boundaries.
 ///
 /// Strategy:
-///   1. read N bytes from `rva` (try 16, 24, 32, 40, 48 in order)
-///   2. mark suspected rel32 displacements as wildcards
-///   3. count matches of the masked pattern within the module's `.text`
-///   4. accept the first length whose match count is exactly 1
-///   5. if none unique, return the longest-attempted pattern as a
-///      best-effort fallback (consumers can still tighten by hand)
+///   1. Decode whole instructions up to 64 bytes from `rva`.
+///   2. First pass (resilient): wildcard RIP-rel disp32, CALL/JMP/Jcc rel32,
+///      stack/large struct displacements, and `sub rsp, imm`. Accept the shortest
+///      prefix (>= 12 bytes on an instruction boundary) with `matches == 1`.
+///   3. Second pass (fallback): wildcard ONLY RIP-rel disp32 and branch/call
+///      targets, keeping stack/field displacements concrete.
+///   4. Never emit a truncated instruction or unmasked RIP/rel32 displacement.
 fn synthesize_pattern(mc: &ModuleCache, rva: u64) -> Option<String> {
     let lo = rva as usize;
     let text_lo = mc.text_rva as usize;
@@ -829,92 +1023,125 @@ fn synthesize_pattern(mc: &ModuleCache, rva: u64) -> Option<String> {
         return None;
     }
     let cap = text_hi.min(mc.image.len());
-
-    let try_lengths = [16usize, 20, 24, 28, 32, 40, 48];
-    let mut best: Option<(Vec<u8>, Vec<bool>)> = None;
-    for &len in &try_lengths {
-        let hi = (lo + len).min(cap);
-        if hi <= lo {
-            break;
-        }
-        let bytes = mc.image[lo..hi].to_vec();
-        if bytes.is_empty() {
-            break;
-        }
-        let mask = relocatable_mask(&bytes);
-        let count = count_matches_capped(mc.text(), &bytes, &mask, 2);
-        // We always match ourselves once; require uniqueness.
-        if count == 1 {
-            return Some(format_ida(&bytes, &mask));
-        }
-        best = Some((bytes, mask));
+    let max_len = 64usize.min(cap - lo);
+    if max_len == 0 {
+        return None;
     }
-    // Couldn't disambiguate within 48 bytes — return the longest attempt
-    // anyway; it's still useful in IDA.
-    best.map(|(b, m)| format_ida(&b, &m))
+    let window = &mc.image[lo..lo + max_len];
+
+    // Collect valid whole-instruction boundary lengths.
+    let boundaries = collect_instruction_boundaries(window);
+    if boundaries.is_empty() {
+        return None;
+    }
+
+    for mask_fragile in [true, false] {
+        let (covered, full_mask) = build_instruction_mask(window, mask_fragile);
+        for &len in &boundaries {
+            if len < 12 || len > covered {
+                continue;
+            }
+            let b = &window[..len];
+            let m = &full_mask[..len];
+            // Ensure at least 6 concrete bytes so the pattern isn't overly loose.
+            if m.iter().filter(|&&keep| keep).count() < 6 {
+                continue;
+            }
+            if count_matches_capped(mc.text(), b, m, 2) == 1 {
+                return Some(format_ida(b, m));
+            }
+        }
+    }
+
+    // Fallback: longest whole-instruction prefix with resilient masking.
+    let (covered, full_mask) = build_instruction_mask(window, false);
+    if covered == 0 {
+        return None;
+    }
+    Some(format_ida(&window[..covered], &full_mask[..covered]))
 }
 
-/// Mark bytes that are part of a rel32 displacement as wildcards.
-/// Conservative: only handles instructions whose layout is well known,
-/// leaves everything else as-is.  Over-matching is fine — a wildcard
-/// just means "don't care", which only loosens the pattern.
-fn relocatable_mask(bytes: &[u8]) -> Vec<bool> {
-    let mut mask = vec![true; bytes.len()];
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-
-        // E8 cd / E9 cd  — call / jmp near, rel32
-        if (b == 0xE8 || b == 0xE9) && i + 5 <= bytes.len() {
-            for j in 0..4 {
-                mask[i + 1 + j] = false;
-            }
-            i += 5;
-            continue;
+fn collect_instruction_boundaries(window: &[u8]) -> Vec<usize> {
+    let mut decoder = Decoder::with_ip(64, window, 0x18000_0000, DecoderOptions::NONE);
+    let mut out = Vec::new();
+    while decoder.can_decode() {
+        let start = decoder.position();
+        let instr = decoder.decode();
+        let end = decoder.position();
+        if instr.is_invalid() || end <= start || end > window.len() {
+            break;
         }
-
-        // 0F 8x cd  — jcc near, rel32
-        if b == 0x0F && i + 6 <= bytes.len() && (bytes[i + 1] & 0xF0) == 0x80 {
-            for j in 0..4 {
-                mask[i + 2 + j] = false;
-            }
-            i += 6;
-            continue;
-        }
-
-        // REX.W (48..4F) + 8B/89/8D/03/0B/13/1B/23/2B/33/3B/85 + ModR/M
-        // with mod=00 rm=101  (RIP-relative addressing)
-        if (b & 0xF8) == 0x48 && i + 7 <= bytes.len() {
-            let op2 = bytes[i + 1];
-            let modrm = bytes[i + 2];
-            let rip_rel_op = matches!(
-                op2,
-                0x03 | 0x0B | 0x13 | 0x1B | 0x23 | 0x2B | 0x33 | 0x3B | 0x85 | 0x89 | 0x8B | 0x8D
-            );
-            if rip_rel_op && (modrm & 0xC7) == 0x05 {
-                for j in 0..4 {
-                    mask[i + 3 + j] = false;
-                }
-                i += 7;
-                continue;
-            }
-        }
-
-        // Plain MOV/LEA RIP-rel without REX prefix (32-bit dest).
-        if (b == 0x8B || b == 0x89 || b == 0x8D) && i + 6 <= bytes.len() {
-            let modrm = bytes[i + 1];
-            if (modrm & 0xC7) == 0x05 {
-                for j in 0..4 {
-                    mask[i + 2 + j] = false;
-                }
-                i += 6;
-                continue;
-            }
-        }
-
-        i += 1;
+        out.push(end);
     }
-    mask
+    out
+}
+
+/// Convert a pattern name into a clean `SCREAMING_SNAKE_CASE` C++ constant identifier.
+pub fn pattern_const_ident(name: &str) -> String {
+    let sanitized = name.replace("::", "_");
+    let mut out = sanitized.to_shouty_snake_case();
+    if out.is_empty() {
+        return "_UNNAMED".to_string();
+    }
+    if out.as_bytes()[0].is_ascii_digit() {
+        out.insert(0, '_');
+    }
+    out
+}
+
+/// Convert a module filename (e.g. `"client.dll"`, `"schemasystem.dll"`) into
+/// its canonical `PascalCase` namespace name for `Patterns::<Module>::*`.
+pub fn module_pascal_ident(module: &str) -> String {
+    let stem = module
+        .trim()
+        .strip_suffix(".dll")
+        .or_else(|| module.trim().strip_suffix(".DLL"))
+        .unwrap_or(module.trim());
+    match stem.to_ascii_lowercase().as_str() {
+        "client" => "Client".into(),
+        "server" => "Server".into(),
+        "engine2" => "Engine2".into(),
+        "schemasystem" => "SchemaSystem".into(),
+        "inputsystem" => "InputSystem".into(),
+        "tier0" => "Tier0".into(),
+        "animationsystem" => "AnimationSystem".into(),
+        "materialsystem2" => "MaterialSystem2".into(),
+        "scenesystem" => "SceneSystem".into(),
+        "rendersystemdx11" => "RenderSystemDx11".into(),
+        "resourcesystem" => "ResourceSystem".into(),
+        "networksystem" => "NetworkSystem".into(),
+        "soundsystem" => "SoundSystem".into(),
+        "vphysics2" => "VPhysics2".into(),
+        "worldrenderer" => "WorldRenderer".into(),
+        "panorama" => "Panorama".into(),
+        "particles" => "Particles".into(),
+        "pulse_system" => "PulseSystem".into(),
+        "host" => "Host".into(),
+        "localize" => "Localize".into(),
+        "matchmaking" => "Matchmaking".into(),
+        "steamaudio" => "SteamAudio".into(),
+        "gameoverlayrenderer64" => "GameOverlayRenderer64".into(),
+        "vstdlib" => "VStdLib".into(),
+        "filesystem_stdio" => "FileSystemStdio".into(),
+        other => {
+            let mut s = String::new();
+            for part in other.split(|c: char| !c.is_ascii_alphanumeric()) {
+                if part.is_empty() {
+                    continue;
+                }
+                let mut chars = part.chars();
+                if let Some(first) = chars.next() {
+                    s.push(first.to_ascii_uppercase());
+                    s.extend(chars);
+                }
+            }
+            if s.is_empty() {
+                "Unknown".into()
+            } else {
+                s
+            }
+        }
+    }
 }
 
 /// Count matches of `(bytes, mask)` in `hay`, but stop early after
@@ -963,4 +1190,73 @@ fn format_ida(bytes: &[u8], mask: &[bool]) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn masks_all_rip_rel_opcodes_and_never_truncates_instructions() {
+        // Real sequence from ActionAbandonOngoingMatch:
+        // 40 57 | 48 83 EC 50 | 33 FF | F6 05 01 50 5F 01 01 | 0F 84 12 34 56 78
+        let code: Vec<u8> = vec![
+            0x40, 0x57,
+            0x48, 0x83, 0xEC, 0x50,
+            0x33, 0xFF,
+            0xF6, 0x05, 0x01, 0x50, 0x5F, 0x01, 0x01,
+            0x0F, 0x84, 0x12, 0x34, 0x56, 0x78,
+        ];
+        let (covered, mask) = build_instruction_mask(&code, true);
+        assert_eq!(covered, code.len());
+        let ida = format_ida(&code[..covered], &mask);
+        // F6 05 [? ? ? ?] 01 and 0F 84 [? ? ? ?] and 48 83 EC [?] must all be wildcarded!
+        assert_eq!(
+            ida,
+            "40 57 48 83 EC ? 33 FF F6 05 ? ? ? ? 01 0F 84 ? ? ? ?"
+        );
+        assert!(!pattern_has_unmasked_reloc(&ida));
+    }
+
+    #[test]
+    fn detects_unmasked_rip_rel_and_truncated_call() {
+        assert!(pattern_has_unmasked_reloc(
+            "40 57 48 83 EC 50 33 FF F6 05 01 50 5F 01 01"
+        ));
+        assert!(pattern_has_unmasked_reloc(
+            "48 89 5C 24 08 57 48 83 EC 20 E8 93 8D 8B"
+        ));
+        assert!(!pattern_has_unmasked_reloc(
+            "48 89 5C 24 ? 57 48 83 EC ? E8 ? ? ? ? 48 85 C0"
+        ));
+    }
+
+    #[test]
+    fn masks_ff15_call_and_sse_rip_rel_and_stack_disp() {
+        // 48 89 5C 24 08 | 48 81 EC 40 01 00 00 | F3 0F 10 05 AA BB CC DD | FF 15 11 22 33 44
+        let code: Vec<u8> = vec![
+            0x48, 0x89, 0x5C, 0x24, 0x08,
+            0x48, 0x81, 0xEC, 0x40, 0x01, 0x00, 0x00,
+            0xF3, 0x0F, 0x10, 0x05, 0xAA, 0xBB, 0xCC, 0xDD,
+            0xFF, 0x15, 0x11, 0x22, 0x33, 0x44,
+        ];
+        let (covered, mask) = build_instruction_mask(&code, true);
+        assert_eq!(covered, code.len());
+        let ida = format_ida(&code[..covered], &mask);
+        assert_eq!(
+            ida,
+            "48 89 5C 24 ? 48 81 EC ? ? ? ? F3 0F 10 05 ? ? ? ? FF 15 ? ? ? ?"
+        );
+    }
+
+    #[test]
+    fn formats_pattern_const_and_module_names() {
+        assert_eq!(pattern_const_ident("TraceShape"), "TRACE_SHAPE");
+        assert_eq!(pattern_const_ident("pGameEntitySystem"), "P_GAME_ENTITY_SYSTEM");
+        assert_eq!(pattern_const_ident("CCSGOInput_ThirdPersonOffset"), "CCSGO_INPUT_THIRD_PERSON_OFFSET");
+        assert_eq!(module_pascal_ident("client.dll"), "Client");
+        assert_eq!(module_pascal_ident("schemasystem.dll"), "SchemaSystem");
+        assert_eq!(module_pascal_ident("engine2.dll"), "Engine2");
+        assert_eq!(module_pascal_ident("tier0.dll"), "Tier0");
+    }
 }

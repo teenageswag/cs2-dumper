@@ -19,6 +19,7 @@ anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
 heck = "0.5"
+iced-x86 = { version = "1.21", default-features = false, features = ["std", "decoder"] }
 log = "0.4"
 memflow = "0.2"
 pelite = "0.10"

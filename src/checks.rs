@@ -57,6 +57,8 @@ const SITES: &[&str] = &[
     "UntrustedFlagSetter",
     "CAM_ThinkReturn",
     "CCSPlayer_ThirdPersonReset",
+    "CCSGOInput_ThirdPersonOffset",
+    "C_CSWeaponBase_WeaponVDataOffset",
     "DisablePvsAccessor",
     "IGameSystem_InitAllSystems_pFirst",
     "IGameSystem_LoopDestroyAllSystems_s_GameSystems",
