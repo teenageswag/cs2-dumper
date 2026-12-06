@@ -13,8 +13,7 @@
 - **Два режима сборки**:
   - **Split (`.h` + `.cpp`, по умолчанию)** — быстрая инкрементальная пересборка в больших проектах;
   - **Header-only (`--header-only`)** — нулевая настройка системы сборки, ODR-безопасно для любого числа `.cpp`.
-- **Самодостаточность + встроенный C++23 логгер**: своя математика, PE-секционный сканнер памяти,
-  FNV-1a и логгер в `vendor/logger/` (при желании подменяется внешним через `#define SDK_EXTERNAL_LOGGER`).
+- **Самодостаточность + опциональный логгер**: своя математика (`Colors`, `QAngle`, `TimeStamp`, `BoundingBox`, `world_to_screen`, `calc_entity_box`, `calc_player_box`), PE-секционный сканнер памяти, FNV-1a и опциональный логгер в `vendor/logger/` (отключается при генерации флагами `--no-vendor-logger` / `--no-logging` или на этапе компиляции через `SDK_EXTERNAL_LOGGER` / `SDK_DISABLE_LOGGING`).
 
 ---
 
@@ -37,8 +36,7 @@
 ## 1. Требования и подключение к проекту
 
 - **Платформа**: Windows x64 (DLL / internal-модуль в пространстве `cs2.exe`).
-- **Стандарт C++**: **C++23** (`/std:c++23` в MSVC 2022+, `-std=c++23` в Clang 17+).
-  > C++23 требуется встроенному логгеру `vendor/logger/` (`std::expected`, `std::formattable`).
+- **Стандарт C++**: **C++23** (`/std:c++23` в MSVC 2022+, `-std=c++23` в Clang 17+) при включённом `vendor/logger/`, или **C++20** при генерации с `--no-vendor-logger --no-logging`.
 
 ### Сравнение режимов генерации
 
@@ -134,7 +132,8 @@ sdk/
     ├── functions.{h,cpp}           # Functions::setup() и общие обёртки движка
     ├── entity_system.{h,cpp}       # EntitySystem (local player/pawn, поиск по индексу и CHandle)
     ├── hitbox_system.{h,cpp}       # HitboxSystem (позиции и трансформации хитбоксов/костей)
-    └── trace_manager.{h,cpp}       # TraceManager (trace_line, is_visible, simulate_fire_bullet)
+    ├── trace_manager.{h,cpp}       # TraceManager (trace_line, is_visible, simulate_fire_bullet)
+    └── view_math.{h,cpp}           # Math::world_to_screen, calc_entity_box, calc_player_box, get_view_matrix
 ```
 
 ---
@@ -145,8 +144,9 @@ sdk/
 
 | Макрос | Поведение |
 |---|---|
-| `SDK_EXTERNAL_LOGGER` | Заставляет `core/log.h` подключать `<logger/logger.h>` из вашего проекта вместо встроенного `vendor/logger/logger.h`. Удобно, если логгер уже подключён в проекте. |
-| `SDK_NO_EXCEPTIONS` | Отключает `throw std::out_of_range` в `SchemaManager::require_offset` при отсутствии поля схемы. Вместо исключения ошибка пишется в лог, а геттер возвращает ссылку на безопасный `static thread_local` нулевой dummy-объект (исключая краш по `this + 0`). |
+| `SDK_DISABLE_LOGGING` | Полностью отключает все внутренние вызовы логов SDK (`SDK_LOG_*` → no-op) и не подключает `logger.h`. Аналог флага генератора `--no-logging`. |
+| `SDK_EXTERNAL_LOGGER` | Заставляет `core/log.h` подключать `<logger/logger.h>` из вашего проекта вместо встроенного `vendor/logger/logger.h`. Удобно вместе с `--no-vendor-logger`. |
+| `SDK_NO_EXCEPTIONS` | Отключает `throw std::out_of_range` / `std::invalid_argument` в `SchemaManager::require_offset` и `Color::from_hex`. Возвращает безопасный `static thread_local` dummy-объект. |
 
 ### Пример настройки встроенного логгера
 
@@ -282,7 +282,7 @@ void extra_interfaces() {
 
 | Класс | Встроенные методы |
 |---|---|
-| `CEntityInstance` / `CBaseEntity` | `as<T>()` (mutable + `const`), `get_schema_class_binding()`, `is_entity_player_controller()`, `is_entity_player()`, `is_entity_alive()`, `get_eye_position()`, `get_shoot_position(tick_fraction)` |
+| `CEntityInstance` / `CBaseEntity` | `as<T>()` (mutable + `const`), `get_schema_class_binding()`, `is_entity_player_controller()`, `is_entity_player()`, `is_entity_alive()`, `get_eye_position()`, `get_shoot_position(tick_fraction)`, `compute_hitbox_surrounding_box(mins, maxs)` |
 | `CCSWeapon` (`C_CSWeaponBase`) | `get_weapon_data()` (через паттерн `WeaponVDataOffset`), `can_fire()` |
 | `CPlayerItemServices` | `has_player_armor(hit_group, pawn = nullptr)` |
 | `CPlayerMovementServices` | `get_duck_amount()` |
@@ -452,19 +452,46 @@ void* resolve_global_from_rip() {
 }
 ```
 
-### Математика и World-to-Screen
+### Математика, World-to-Screen, BoundingBox, `Colors` и `TimeStamp`
 
 ```cpp
-#include <core/math.h>
+#include <sdk.h>
 
-void math_demo(const sdk::Vector3& src, const sdk::Vector3& dst, const sdk::ViewMatrix& vm) {
-    sdk::QAngle aim = sdk::Math::calc_angle(src, dst);
-    sdk::Math::normalize_angles(aim);
+void math_demo(sdk::CCSPlayerPawn* pawn, sdk::CBaseEntity* ent) {
+    using namespace sdk;
 
-    sdk::Vector2 screen{};
-    if (sdk::Math::world_to_screen(dst, screen, vm, 1920.0f, 1080.0f)) {
+    // 1. Углы, нормализация, кламп и сегменты окружности
+    QAngle aim = Math::calc_angle(Vector{0.f, 0.f, 0.f}, Vector{100.f, 20.f, 5.f});
+    Math::normalize_angle(aim);
+    Math::clamp_angle(aim);
+    int segs = Math::calc_segments(25.0f); // [16..128]
+
+    // 2. World-to-Screen (автоматически берёт pViewMatrix и размер экрана из ImGui / engine2 / WinAPI)
+    Vector2D screen{};
+    if (Math::world_to_screen(Vector{10.f, 20.f, 30.f}, &screen)) {
         // screen.x, screen.y
     }
+
+    // 3. BoundingBox для игрока (точная капсула по HITBOX_HEAD) и произвольной сущности
+    BoundingBox player_box{}, ent_box{};
+    if (pawn && Math::calc_player_box(pawn, player_box)) {
+        // player_box.x, y, w, h
+    }
+    if (ent && Math::calc_entity_box(ent, ent_box, /*compute=*/true)) {
+        // ent_box.x, y, w, h
+    }
+
+    // 4. Тики и TimeStamp
+    int ticks = time_to_ticks(0.25f);
+    float sec = round_to_ticks(ticks_to_time(ticks));
+    TimeStamp ts(sec);
+    float exact = ts.to_time();
+
+    // 5. Colors (ARGB, Hex, HSV, опционально ToImColor() если подключён ImGui)
+    Colors gold = Colors::FromHex("#FBAC18");
+    auto hsv = gold.ToHSV();
+    Colors shifted = Colors::FromHSV(hsv.hueDegrees + 30.f, hsv.saturation, hsv.value, 200);
+    (void)segs; (void)exact; (void)shifted;
 }
 ```
 

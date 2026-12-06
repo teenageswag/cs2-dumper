@@ -21,6 +21,7 @@
 #include "functions/entity_system.h"
 #include "functions/hitbox_system.h"
 #include "functions/trace_manager.h"
+#include "functions/view_math.h"
 #include "classes/entities.h"
 #include "classes/players.h"
 

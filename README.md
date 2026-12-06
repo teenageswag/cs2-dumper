@@ -170,6 +170,8 @@ edited inside the TUI are persisted automatically to `cs2-sdk.toml`.
 | `-o, --output <DIR>` | `sdk` | Output directory for the generated SDK |
 | `--header-only` | off | Emit inline header-only `.h` files instead of `.h` + `.cpp` pairs |
 | `--per-class-headers` | off | Emit one `.h` file per schema class instead of compact per-module headers |
+| `--no-vendor-logger` | off | Do not copy bundled `vendor/logger/` files into `sdk/` (use your own `<logger/logger.h>` or disable logging) |
+| `--no-logging` | off | Strip all internal SDK log calls to no-ops (zero logger dependency; allows compiling as C++20) |
 | `--diagnose-schemas` | off | Dump `type_scopes`, `!GlobalTypes`, and base-class diagnostics to `.state/schema_diagnostics.json` |
 | `--overrides <PATH>` | `overrides.toml` | Manual accessor name overrides (`"Class::m_field" = "new_name"`) |
 | `--names-lock <PATH>` | `names.lock.toml` | Persistent lockfile keeping assigned accessor names stable across updates |

@@ -75,6 +75,8 @@ Opens automatically when you start a dump:
 | Output Mode | `header_only` | `--header-only` | `false` | `false` = Split (`.h + .cpp`), `true` = Header-only (`.h`) |
 | Class Layout | `per_class_headers` | `--per-class-headers` | `false` | `false` = Compact per-module, `true` = One `.h` per class |
 | Output Directory | `output` | `-o, --output` | `"sdk"` | Target folder for generated SDK |
+| Bundle Vendor Logger | `include_logger` | `--no-vendor-logger` | `true` | Copy bundled `vendor/logger/` into `sdk/` (`false` omits the directory) |
+| SDK Internal Logging | `enable_logging` | `--no-logging` | `true` | Enable internal `SDK_LOG_*` calls (`false` strips all SDK logs to no-ops) |
 | Target Process | `process_name` | `-p, --process-name` | `"cs2.exe"` | Executable name to attach to |
 | Offsets & Schemas | `skip_offsets` | `--skip-offsets` | `false` | Skip interfaces/offsets/schemas/vtables pass when `true` |
 | Pattern Scan | `skip_patterns` | `--skip-patterns` | `false` | Skip pattern scan pass when `true` |

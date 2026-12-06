@@ -175,8 +175,8 @@ pub fn render_sdk(model: &SdkModel, opts: EmitOptions) -> EmittedFiles {
     // 1. README.md
     files.insert("README.md".to_string(), STATIC_README_MD.to_string());
 
-    // 2. Core + bundled vendor logger
-    emit_core(&mut files, opts.header_only);
+    // 2. Core + optional bundled vendor logger
+    emit_core(&mut files, opts);
 
     // 3. Patterns header (`patterns/patterns.h`)
     files.insert(
@@ -309,6 +309,7 @@ fn emit_root_sdk(files: &mut EmittedFiles, model: &SdkModel, opts: EmitOptions) 
     h.push_str("#include \"functions/entity_system.h\"\n");
     h.push_str("#include \"functions/hitbox_system.h\"\n");
     h.push_str("#include \"functions/trace_manager.h\"\n");
+    h.push_str("#include \"functions/view_math.h\"\n");
     if has_client {
         h.push_str("#include \"classes/entities.h\"\n");
         h.push_str("#include \"classes/players.h\"\n");
@@ -379,14 +380,14 @@ fn emit_root_sdk(files: &mut EmittedFiles, model: &SdkModel, opts: EmitOptions) 
 
 SDK_ROOT_LINKAGE bool SDK::setup() {{
     if (!Interfaces::setup() || !Functions::setup() || !SchemaManager::setup()) {{
-        ::log::error("SDK setup failed");
+        SDK_LOG_ERROR("SDK setup failed");
         return false;
     }}
     if (!Interfaces::convar || !Interfaces::convar->setup()) {{
-        ::log::error("Console variable cache setup failed");
+        SDK_LOG_ERROR("Console variable cache setup failed");
         return false;
     }}
-    ::log::success("SDK setup completed");
+    SDK_LOG_SUCCESS("SDK setup completed");
     return true;
 }}
 
@@ -408,6 +409,7 @@ SDK_ROOT_LINKAGE void SDK::update_local_state() noexcept {{
             }
             if has_pawn {
                 h.push_str("#include \"functions/hitbox_system_impl.h\"\n");
+                h.push_str("#include \"functions/view_math_impl.h\"\n");
             }
             if has_pawn && has_wpn {
                 h.push_str("#include \"functions/trace_manager_impl.h\"\n");

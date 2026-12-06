@@ -357,7 +357,8 @@ inline bool populate_scope_declared_classes(
         auto* cls = decl->p_class;
         if (!cls->sz_name || cls->u_num_fields == 0) continue;
         if (!cls->p_fields) {
-            ::log::warn_ctx("Schema class fields unavailable", ::log::ctx{{"module", mod_name}, {"class", cls->sz_name}});
+            (void)mod_name;
+            SDK_LOG_WARN_CTX("Schema class fields unavailable", {{"module", mod_name}, {"class", cls->sz_name}});
             continue;
         }
         ++classes_found;
@@ -470,7 +471,7 @@ SCHEMA_MGR_LINKAGE bool SchemaManager::setup(std::initializer_list<const char*> 
 SCHEMA_MGR_LINKAGE bool SchemaManager::init_range(const char* const* modules, std::size_t count) {
     auto* schema_system = Memory::get_interface<ISchemaSystem>("schemasystem.dll", "SchemaSystem_001");
     if (!schema_system) {
-        ::log::error("Schema interface is unavailable");
+        SDK_LOG_ERROR("Schema interface is unavailable");
         return false;
     }
 
@@ -500,11 +501,13 @@ SCHEMA_MGR_LINKAGE bool SchemaManager::init_range(const char* const* modules, st
     }
 
     if (root.empty()) {
-        ::log::error("Schema cache is empty");
+        SDK_LOG_ERROR("Schema cache is empty");
         return false;
     }
 
-    ::log::success_ctx("Schema fields cached", ::log::ctx{{"classes", total_classes}, {"fields", total_fields}});
+    (void)total_classes;
+    (void)total_fields;
+    SDK_LOG_SUCCESS_CTX("Schema fields cached", {{"classes", total_classes}, {"fields", total_fields}});
     return true;
 }
 
@@ -609,9 +612,11 @@ SCHEMA_MGR_LINKAGE void SchemaManager::log_missing_once(
 
     std::lock_guard lock(missing_mutex);
     if (reported.emplace(key).second) {
-        ::log::error_ctx(
+        (void)class_name;
+        (void)field_name;
+        SDK_LOG_ERROR_CTX(
             "Schema field not found",
-            ::log::ctx{{"class", class_name ? class_name : ""}, {"field", field_name ? field_name : ""}}
+            {{"class", class_name ? class_name : ""}, {"field", field_name ? field_name : ""}}
         );
     }
 }

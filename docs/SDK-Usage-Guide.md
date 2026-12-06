@@ -236,13 +236,50 @@ void* extract_dx11_swap_chain(sdk::CSwapChainDx11* wrapper) {
 
 ---
 
-## 7. Build Macros (`SDK_EXTERNAL_LOGGER`, `SDK_NO_EXCEPTIONS`)
+## 7. Math Utilities, Bounding Boxes, `Colors` & `TimeStamp`
 
 ```cpp
+#include <sdk.h>
+
+void math_and_boxes(sdk::CCSPlayerPawn* pawn, sdk::CBaseEntity* ent) {
+    using namespace sdk;
+
+    // Angles, clamping, circle segments, matrix transform
+    QAngle aim = Math::calc_angle(Vector{0.f, 0.f, 0.f}, Vector{100.f, 0.f, 0.f});
+    Math::normalize_angle(aim);
+    Math::clamp_angle(aim);
+    int segs = Math::calc_segments(20.0f);
+
+    // World-to-screen (auto-resolves pViewMatrix + screen size via ImGui / engine2 / WinAPI)
+    Vector2D screen{};
+    (void)Math::world_to_screen(Vector{0.f, 0.f, 0.f}, &screen);
+
+    // Capsule player box (uses HITBOX_HEAD + duck fallback) and 8-corner entity box
+    BoundingBox pbox{}, ebox{};
+    if (pawn) (void)Math::calc_player_box(pawn, pbox);
+    if (ent)  (void)Math::calc_entity_box(ent, ebox, /*compute=*/true);
+
+    // Tick helpers & TimeStamp
+    TimeStamp ts(round_to_ticks(ticks_to_time(time_to_ticks(1.0f))));
+    (void)ts.to_time();
+
+    // Rich Colors class (ARGB, Hex, HSV; ToImColor() enabled automatically if ImGui is included)
+    Colors gold = Colors::FromHex("#FBAC18").WithAlpha(220);
+    (void)gold.ToARGB();
+    (void)segs;
+}
+```
+
+## 8. Build Macros (`SDK_DISABLE_LOGGING`, `SDK_EXTERNAL_LOGGER`, `SDK_NO_EXCEPTIONS`)
+
+```cpp
+// Strip all internal SDK log calls (no logger dependency; works in pure C++20 too):
+#define SDK_DISABLE_LOGGING
+
 // Use your own <logger/logger.h> instead of bundled sdk/vendor/logger/logger.h:
 #define SDK_EXTERNAL_LOGGER
 
-// Disable std::out_of_range exceptions on missing schema fields (returns a safe thread_local dummy):
+// Disable std::out_of_range / std::invalid_argument exceptions:
 #define SDK_NO_EXCEPTIONS
 
 #include <sdk.h>

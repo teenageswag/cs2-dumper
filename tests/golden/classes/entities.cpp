@@ -48,4 +48,9 @@ bool C_BaseEntity::is_entity_alive() {
     return get_eye_position();
 }
 
+bool C_BaseEntity::compute_hitbox_surrounding_box(::sdk::Vector3* mins, ::sdk::Vector3* maxs) {
+    (void)mins; (void)maxs;
+    return false;
+}
+
 } // namespace sdk::client

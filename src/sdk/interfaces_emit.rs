@@ -447,10 +447,10 @@ fn emit_core_interfaces_registry(
     } else {
         impl_s.push_str("    if (!schema_system || !engine_client || !input_system || !convar) {\n");
     }
-    impl_s.push_str("        ::log::error(\"Required game interfaces are unavailable\");\n");
+    impl_s.push_str("        SDK_LOG_ERROR(\"Required game interfaces are unavailable\");\n");
     impl_s.push_str("        return false;\n");
     impl_s.push_str("    }\n");
-    impl_s.push_str("    ::log::success(\"Game interfaces are ready\");\n");
+    impl_s.push_str("    SDK_LOG_SUCCESS(\"Game interfaces are ready\");\n");
     impl_s.push_str("    return true;\n");
     impl_s.push_str("}\n\n");
 

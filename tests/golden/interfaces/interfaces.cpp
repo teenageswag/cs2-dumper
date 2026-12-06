@@ -14,10 +14,10 @@ bool Interfaces::setup() {
     if (!csgo_input) csgo_input = reinterpret_cast<CCSGOInput*>(Memory::find_rel32("client.dll", ::sdk::Patterns::Client::P_CSGO_INPUT_INSTANCE.data(), 3, 0));
     if (!pvs_manager) pvs_manager = Memory::find_rel32("engine2.dll", "48 8D 0D ? ? ? ? 33 D2 FF 50", 3, 0);
     if (!schema_system || !engine_client || !input_system || !convar || !csgo_input) {
-        ::log::error("Required game interfaces are unavailable");
+        SDK_LOG_ERROR("Required game interfaces are unavailable");
         return false;
     }
-    ::log::success("Game interfaces are ready");
+    SDK_LOG_SUCCESS("Game interfaces are ready");
     return true;
 }
 

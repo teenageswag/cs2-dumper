@@ -35,7 +35,7 @@ pub fn render(f: &mut Frame, area: Rect, app: &AppState) {
     // --- Right column: Active Profile + Last Dump Summary -------------------
     let right_rows = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(12), Constraint::Min(8)])
+        .constraints([Constraint::Length(13), Constraint::Min(8)])
         .split(cols[1]);
 
     render_profile(f, right_rows[0], app, s);
@@ -175,6 +175,15 @@ fn render_profile(f: &mut Frame, area: Rect, app: &AppState, s: &super::i18n::St
     let lines = vec![
         kv_line("Output mode", mode_str.to_string(), Style::default().fg(theme::CYAN).add_modifier(Modifier::BOLD)),
         kv_line("Class layout", cls_str.to_string(), theme::text()),
+        kv_line(
+            "Logger / Logs",
+            format!(
+                "vendor/logger: {} · SDK logs: {}",
+                if cfg.include_logger { "on" } else { "off" },
+                if cfg.enable_logging { "on" } else { "off" }
+            ),
+            theme::soft(),
+        ),
         kv_line("Output directory", cfg.output.display().to_string(), Style::default().fg(theme::GOLD)),
         kv_line("Target process", cfg.process_name.clone(), theme::text()),
         kv_line("Pipeline", stages_str, theme::soft()),

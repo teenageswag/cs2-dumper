@@ -30,6 +30,7 @@ pub fn builtin_class_helper_decls(module_ns: &str, class_raw: &str) -> &'static 
             "bool is_entity_alive();",
             "::sdk::Vector3 get_eye_position();",
             "::sdk::Vector3 get_shoot_position(float tick_fraction = 0.0f);",
+            "bool compute_hitbox_surrounding_box(::sdk::Vector3* mins, ::sdk::Vector3* maxs);",
         ],
         "C_CSWeaponBase" => &[
             "CCSWeaponBaseVData* get_weapon_data();",
@@ -78,6 +79,7 @@ pub fn builtin_reserved_method_names(module_ns: &str, class_raw: &str) -> &'stat
             "is_entity_alive",
             "get_eye_position",
             "get_shoot_position",
+            "compute_hitbox_surrounding_box",
         ],
         "C_CSWeaponBase" => &["get_weapon_data", "can_fire"],
         "CCSPlayer_ItemServices" => &["has_player_armor"],
@@ -237,6 +239,14 @@ fn render_entities_impl(client_classes: &BTreeSet<&str>, pat_map: &PatternRefMap
         "Client",
         &["C_CSWeaponBase_WeaponVDataOffset", "WeaponVDataOffset"],
     );
+    let compute_bbox_pat = pattern_data_expr(
+        pat_map,
+        "Client",
+        &[
+            "C_BaseEntity_ComputeHitboxSurroundingBox",
+            "ComputeHitboxSurroundingBox",
+        ],
+    );
 
     if client_classes.contains("CEntityInstance") {
         s.push_str(
@@ -261,6 +271,18 @@ CLS_LINKAGE bool CEntityInstance::is_entity_player() {
     }
 
     if client_classes.contains("C_BaseEntity") {
+        let compute_bbox_body = match compute_bbox_pat.as_deref() {
+            Some(expr) => format!(
+                r#"    if (!mins || !maxs) return false;
+    using ComputeHitboxBBoxFn = bool(__fastcall*)(C_BaseEntity*, ::sdk::Vector3*, ::sdk::Vector3*);
+    static const auto fn = reinterpret_cast<ComputeHitboxBBoxFn>(
+        ::sdk::Memory::find_pattern("client.dll", {expr})
+    );
+    return fn ? fn(this, mins, maxs) : false;"#
+            ),
+            None => "    (void)mins; (void)maxs;\n    return false;".to_string(),
+        };
+
         let shoot_body = match shoot_pos_pat.as_deref() {
             Some(expr) => format!(
                 r#"    auto* local_ctrl = ::sdk::EntitySystem::get_local_player();
@@ -322,6 +344,10 @@ CLS_LINKAGE ::sdk::Vector3 C_BaseEntity::get_eye_position() {{
 
 CLS_LINKAGE ::sdk::Vector3 C_BaseEntity::get_shoot_position(float tick_fraction) {{
 {shoot_body}
+}}
+
+CLS_LINKAGE bool C_BaseEntity::compute_hitbox_surrounding_box(::sdk::Vector3* mins, ::sdk::Vector3* maxs) {{
+{compute_bbox_body}
 }}
 
 "#

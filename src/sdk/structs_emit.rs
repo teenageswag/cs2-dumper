@@ -442,6 +442,11 @@ public:
         return index >= 0 && index < count() ? data + index : nullptr;
     }
 
+    // PascalCase compatibility aliases
+    auto atPtr(int index) const { return at_ptr(index); }
+    int Count() const noexcept { return count(); }
+    T* At(int index) const noexcept { return try_at(index); }
+
     int size;
     char padding[4];
     T* data;

@@ -12,7 +12,7 @@ bool Functions::setup() {
         Memory::find_rel32("client.dll", ::sdk::Patterns::Client::P_GAME_ENTITY_SYSTEM.data(), 3, 0)
     );
     if (!slot || !*slot) {
-        ::log::error("Entity system is unavailable");
+        SDK_LOG_ERROR("Entity system is unavailable");
         return false;
     }
     EntitySystem::entity_system = *slot;

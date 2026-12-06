@@ -12,7 +12,7 @@ use super::type_parser::TypeExpr;
 use crate::patterns::PatternHit;
 
 /// Emission mode options for the C++ SDK generator.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EmitOptions {
     /// When `true` (`--header-only`), emit inline definitions inside `.h` files only.
     /// When `false` (default), emit `.h` + `.cpp` translation units.
@@ -20,6 +20,23 @@ pub struct EmitOptions {
     /// When `true` (`--per-class-headers`), emit one header per schema class instead
     /// of compact per-module headers under `classes/modules/`.
     pub per_class_headers: bool,
+    /// When `true` (default), copy bundled `vendor/logger/` files into `<out>/vendor/logger/`.
+    /// When `false` (`--no-vendor-logger`), omit `vendor/logger/` (use your own `<logger/logger.h>` or disable logging).
+    pub include_logger: bool,
+    /// When `true` (default), emit active SDK logging calls via `core/log.h`.
+    /// When `false` (`--no-logging`), strip all internal SDK logging calls to no-ops.
+    pub enable_logging: bool,
+}
+
+impl Default for EmitOptions {
+    fn default() -> Self {
+        Self {
+            header_only: false,
+            per_class_headers: false,
+            include_logger: true,
+            enable_logging: true,
+        }
+    }
 }
 
 /// Root in-memory representation of the generated C++ SDK.

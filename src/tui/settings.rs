@@ -17,7 +17,7 @@ use super::i18n::tr;
 use super::state::{AppState, InputModal};
 use super::theme;
 
-pub const SETTING_COUNT: usize = 15;
+pub const SETTING_COUNT: usize = 17;
 
 struct SettingMeta {
     group_en: &'static str,
@@ -62,9 +62,27 @@ const SETTINGS: [SettingMeta; SETTING_COUNT] = [
         group_ru: "Вывод SDK",
         name_en: "Output Directory",
         name_ru: "Выходная папка",
-        desc_en: "Target folder where sdk.h, subsystems, classes, vendor/logger, and .state/ are generated.",
-        desc_ru: "Каталог, в который будут сгенерированы sdk.h, подсистемы, классы, vendor/logger и .state/.",
+        desc_en: "Target folder where sdk.h, subsystems, classes, and .state/ are generated.",
+        desc_ru: "Каталог, в который будут сгенерированы sdk.h, подсистемы, классы и .state/.",
         is_text: true,
+    },
+    SettingMeta {
+        group_en: "SDK Output",
+        group_ru: "Вывод SDK",
+        name_en: "Bundle Vendor Logger",
+        name_ru: "Встроить vendor/logger",
+        desc_en: "Copy bundled vendor/logger/ C++23 files into sdk/. Turn Off if your project already provides <logger/logger.h> or logging is disabled.",
+        desc_ru: "Копировать встроенные файлы vendor/logger/ в sdk/. Выключи, если в проекте уже есть свой <logger/logger.h> или логи отключены.",
+        is_text: false,
+    },
+    SettingMeta {
+        group_en: "SDK Output",
+        group_ru: "Вывод SDK",
+        name_en: "SDK Internal Logging",
+        name_ru: "Логи внутри SDK",
+        desc_en: "Enable or disable internal SDK log calls (setup, schema/interface errors). When Disabled, SDK has zero logger calls or dependencies.",
+        desc_ru: "Включить или выключить внутренние логи SDK (setup, ошибки схемы/интерфейсов). При выключении SDK не делает вызовов логгера и не зависит от него.",
+        is_text: false,
     },
     SettingMeta {
         group_en: "Pipeline",
@@ -200,44 +218,58 @@ fn value_display(cfg: &AppConfig, idx: usize) -> (String, Style) {
             }
         }
         3 => (cfg.output.display().to_string(), theme::text()),
-        4 => (cfg.process_name.clone(), theme::text()),
+        4 => {
+            if cfg.include_logger {
+                ("Included".to_string(), theme::ok_style())
+            } else {
+                ("Excluded".to_string(), theme::muted())
+            }
+        }
         5 => {
+            if cfg.enable_logging {
+                ("Enabled".to_string(), theme::ok_style())
+            } else {
+                ("Disabled".to_string(), theme::muted())
+            }
+        }
+        6 => (cfg.process_name.clone(), theme::text()),
+        7 => {
             if cfg.skip_offsets {
                 ("Skipped".to_string(), theme::warn_style())
             } else {
                 ("Enabled".to_string(), theme::ok_style())
             }
         }
-        6 => {
+        8 => {
             if cfg.skip_patterns {
                 ("Skipped".to_string(), theme::warn_style())
             } else {
                 ("Enabled".to_string(), theme::ok_style())
             }
         }
-        7 => match &cfg.previous {
+        9 => match &cfg.previous {
             Some(p) => (p.display().to_string(), theme::text()),
             None => ("<output>/.state (auto)".to_string(), theme::muted()),
         },
-        8 => (cfg.overrides.display().to_string(), theme::text()),
-        9 => (cfg.methods.display().to_string(), theme::text()),
-        10 => (cfg.names_lock.display().to_string(), theme::text()),
-        11 => {
+        10 => (cfg.overrides.display().to_string(), theme::text()),
+        11 => (cfg.methods.display().to_string(), theme::text()),
+        12 => (cfg.names_lock.display().to_string(), theme::text()),
+        13 => {
             if cfg.sound {
                 ("On".to_string(), theme::ok_style())
             } else {
                 ("Off".to_string(), theme::muted())
             }
         }
-        12 => (
+        14 => (
             cfg.verbosity.label().to_string(),
             Style::default().fg(theme::CYAN),
         ),
-        13 => match cfg.connector.as_deref().filter(|s| !s.is_empty()) {
+        15 => match cfg.connector.as_deref().filter(|s| !s.is_empty()) {
             Some(c) => (c.to_string(), theme::text()),
             None => ("Native Windows".to_string(), theme::muted()),
         },
-        14 => match cfg.connector_args.as_deref().filter(|s| !s.is_empty()) {
+        16 => match cfg.connector_args.as_deref().filter(|s| !s.is_empty()) {
             Some(a) => (a.to_string(), theme::text()),
             None => ("(none)".to_string(), theme::muted()),
         },
@@ -248,17 +280,17 @@ fn value_display(cfg: &AppConfig, idx: usize) -> (String, Style) {
 fn current_text_value(cfg: &AppConfig, idx: usize) -> String {
     match idx {
         3 => cfg.output.display().to_string(),
-        4 => cfg.process_name.clone(),
-        7 => cfg
+        6 => cfg.process_name.clone(),
+        9 => cfg
             .previous
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
-        8 => cfg.overrides.display().to_string(),
-        9 => cfg.methods.display().to_string(),
-        10 => cfg.names_lock.display().to_string(),
-        13 => cfg.connector.clone().unwrap_or_default(),
-        14 => cfg.connector_args.clone().unwrap_or_default(),
+        10 => cfg.overrides.display().to_string(),
+        11 => cfg.methods.display().to_string(),
+        12 => cfg.names_lock.display().to_string(),
+        15 => cfg.connector.clone().unwrap_or_default(),
+        16 => cfg.connector_args.clone().unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -272,42 +304,42 @@ pub fn apply_text_value(app: &mut AppState, idx: usize, val: String) {
                 app.refresh_reports();
             }
         }
-        4 => {
+        6 => {
             if !trimmed.is_empty() {
                 app.cfg.process_name = trimmed;
                 app.proc_status = process_probe::probe_process(&app.cfg.process_name);
             }
         }
-        7 => {
+        9 => {
             app.cfg.previous = if trimmed.is_empty() {
                 None
             } else {
                 Some(PathBuf::from(trimmed))
             };
         }
-        8 => {
+        10 => {
             if !trimmed.is_empty() {
                 app.cfg.overrides = PathBuf::from(trimmed);
             }
         }
-        9 => {
+        11 => {
             if !trimmed.is_empty() {
                 app.cfg.methods = PathBuf::from(trimmed);
             }
         }
-        10 => {
+        12 => {
             if !trimmed.is_empty() {
                 app.cfg.names_lock = PathBuf::from(trimmed);
             }
         }
-        13 => {
+        15 => {
             app.cfg.connector = if trimmed.is_empty() {
                 None
             } else {
                 Some(trimmed)
             };
         }
-        14 => {
+        16 => {
             app.cfg.connector_args = if trimmed.is_empty() {
                 None
             } else {
@@ -325,13 +357,15 @@ fn toggle_or_cycle(app: &mut AppState, idx: usize, reverse: bool) {
         0 => app.cfg.language = app.cfg.language.toggle(),
         1 => app.cfg.header_only = !app.cfg.header_only,
         2 => app.cfg.per_class_headers = !app.cfg.per_class_headers,
-        5 => app.cfg.skip_offsets = !app.cfg.skip_offsets,
-        6 => app.cfg.skip_patterns = !app.cfg.skip_patterns,
-        11 => {
+        4 => app.cfg.include_logger = !app.cfg.include_logger,
+        5 => app.cfg.enable_logging = !app.cfg.enable_logging,
+        7 => app.cfg.skip_offsets = !app.cfg.skip_offsets,
+        8 => app.cfg.skip_patterns = !app.cfg.skip_patterns,
+        13 => {
             app.cfg.sound = !app.cfg.sound;
             ui::set_sound_enabled(app.cfg.sound);
         }
-        12 => {
+        14 => {
             app.cfg.verbosity = if reverse {
                 app.cfg.verbosity.prev()
             } else {

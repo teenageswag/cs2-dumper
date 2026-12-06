@@ -72,6 +72,7 @@ public:
     bool is_entity_alive();
     ::sdk::Vector3 get_eye_position();
     ::sdk::Vector3 get_shoot_position(float tick_fraction = 0.0f);
+    bool compute_hitbox_surrounding_box(::sdk::Vector3* mins, ::sdk::Vector3* maxs);
 
     // Methods
     void update_subclass() {

@@ -190,18 +190,18 @@ void* Memory::get_interface_raw(const char* module_name, const char* interface_n
     if (!module_name || !interface_name) return nullptr;
     HMODULE mod = GetModuleHandleA(module_name);
     if (!mod) {
-        ::log::error_ctx("Interface module not loaded", ::log::ctx{{"module", module_name}, {"interface", interface_name}});
+        SDK_LOG_ERROR_CTX("Interface module not loaded", {{"module", module_name}, {"interface", interface_name}});
         return nullptr;
     }
     using CreateInterfaceFn = void* (__fastcall*)(const char*, int*);
     auto create_interface = reinterpret_cast<CreateInterfaceFn>(GetProcAddress(mod, "CreateInterface"));
     if (!create_interface) {
-        ::log::error_ctx("Interface factory not found", ::log::ctx{{"module", module_name}, {"interface", interface_name}});
+        SDK_LOG_ERROR_CTX("Interface factory not found", {{"module", module_name}, {"interface", interface_name}});
         return nullptr;
     }
     void* iface = create_interface(interface_name, nullptr);
     if (!iface) {
-        ::log::error_ctx("Requested interface not found", ::log::ctx{{"module", module_name}, {"interface", interface_name}});
+        SDK_LOG_ERROR_CTX("Requested interface not found", {{"module", module_name}, {"interface", interface_name}});
         return nullptr;
     }
     return iface;

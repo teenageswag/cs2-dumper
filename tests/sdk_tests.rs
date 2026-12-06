@@ -566,8 +566,8 @@ fn per_class_headers_mode_emits_individual_headers() {
         Some(14201),
     );
     let opts = EmitOptions {
-        header_only: false,
         per_class_headers: true,
+        ..EmitOptions::default()
     };
     let files = render_sdk(&model, opts);
 
@@ -611,17 +611,19 @@ fn split_and_header_only_modes_emit_expected_file_sets() {
     assert!(split_files.contains_key("functions/entity_system.cpp"));
     assert!(split_files.contains_key("functions/hitbox_system.cpp"));
     assert!(split_files.contains_key("functions/trace_manager.cpp"));
+    assert!(split_files.contains_key("functions/view_math.cpp"));
     assert!(split_files.contains_key("vendor/logger/logger.h"));
 
     let ho_files = render_sdk(
         &model,
         EmitOptions {
             header_only: true,
-            per_class_headers: false,
+            ..EmitOptions::default()
         },
     );
     assert!(ho_files.contains_key("sdk.h"));
     assert!(!ho_files.contains_key("sdk.cpp"));
+    assert!(ho_files.contains_key("functions/view_math_impl.h"));
     // No .cpp files anywhere in header-only mode (including bundled vendor logger!).
     let cpp_files: Vec<&String> = ho_files
         .keys()
@@ -633,6 +635,37 @@ fn split_and_header_only_modes_emit_expected_file_sets() {
         cpp_files
     );
     assert!(ho_files.contains_key("vendor/logger/logger.h"));
+
+    // Optional vendor/logger exclusion + disabled SDK internal logging
+    let no_log_files = render_sdk(
+        &model,
+        EmitOptions {
+            include_logger: false,
+            enable_logging: false,
+            ..EmitOptions::default()
+        },
+    );
+    assert!(
+        !no_log_files.keys().any(|k| k.starts_with("vendor/logger/")),
+        "include_logger=false must omit all vendor/logger/ files"
+    );
+    let log_h = no_log_files.get("core/log.h").expect("core/log.h must exist");
+    assert!(log_h.contains("#define SDK_LOG_ERROR(...) ((void)0)"));
+    assert!(!log_h.contains("vendor/logger/logger.h"));
+
+    // Excluded vendor/logger with external logging still enabled
+    let ext_log_files = render_sdk(
+        &model,
+        EmitOptions {
+            include_logger: false,
+            enable_logging: true,
+            ..EmitOptions::default()
+        },
+    );
+    assert!(!ext_log_files.keys().any(|k| k.starts_with("vendor/logger/")));
+    let ext_log_h = ext_log_files.get("core/log.h").expect("core/log.h must exist");
+    assert!(ext_log_h.contains("#include <logger/logger.h>"));
+    assert!(!ext_log_h.contains("../vendor/logger/logger.h"));
 }
 
 #[test]
@@ -964,16 +997,16 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
     assert!(files1["classes/entities.h"].contains("using CCSWeapon = ::sdk::client::C_CSWeaponBase;"));
     assert_eq!(files1.get("README.md").map(String::as_str), Some(STATIC_README_MD));
 
-    // Optionally dump to temp dirs when CS2_SYNTAX_CHECK_DIR is set so clang++ can compile both modes.
+    // Optionally dump to temp dirs when CS2_SYNTAX_CHECK_DIR is set so clang++ can compile all modes.
     if let Ok(out_dir) = std::env::var("CS2_SYNTAX_CHECK_DIR") {
         let base = Path::new(&out_dir);
         let split_dir = base.join("split");
         let ho_dir = base.join("header_only");
-        if split_dir.exists() {
-            let _ = fs::remove_dir_all(&split_dir);
-        }
-        if ho_dir.exists() {
-            let _ = fs::remove_dir_all(&ho_dir);
+        let nolog_dir = base.join("no_log");
+        for d in [&split_dir, &ho_dir, &nolog_dir] {
+            if d.exists() {
+                let _ = fs::remove_dir_all(d);
+            }
         }
         write_sdk(&split_dir, &model1, EmitOptions::default())
             .expect("write real dump SDK (split) for syntax check");
@@ -982,10 +1015,20 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
             &model1,
             EmitOptions {
                 header_only: true,
-                per_class_headers: false,
+                ..EmitOptions::default()
             },
         )
         .expect("write real dump SDK (header-only) for syntax check");
+        write_sdk(
+            &nolog_dir,
+            &model1,
+            EmitOptions {
+                include_logger: false,
+                enable_logging: false,
+                ..EmitOptions::default()
+            },
+        )
+        .expect("write real dump SDK (no-logger + no-logging) for syntax check");
     }
 }
 

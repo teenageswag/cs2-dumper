@@ -100,6 +100,8 @@ pub struct AppConfig {
     pub output: PathBuf,
     pub header_only: bool,
     pub per_class_headers: bool,
+    pub include_logger: bool,
+    pub enable_logging: bool,
     pub process_name: String,
     pub skip_offsets: bool,
     pub skip_patterns: bool,
@@ -120,6 +122,8 @@ impl Default for AppConfig {
             output: PathBuf::from("sdk"),
             header_only: false,
             per_class_headers: false,
+            include_logger: true,
+            enable_logging: true,
             process_name: "cs2.exe".to_string(),
             skip_offsets: false,
             skip_patterns: false,
@@ -172,6 +176,8 @@ impl AppConfig {
         crate::sdk::EmitOptions {
             header_only: self.header_only,
             per_class_headers: self.per_class_headers,
+            include_logger: self.include_logger,
+            enable_logging: self.enable_logging,
         }
     }
 }

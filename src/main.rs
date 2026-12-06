@@ -41,6 +41,14 @@ struct Args {
     #[arg(long)]
     per_class_headers: bool,
 
+    /// Do not copy bundled `vendor/logger/` files into the generated SDK.
+    #[arg(long)]
+    no_vendor_logger: bool,
+
+    /// Disable internal logging calls inside the generated SDK.
+    #[arg(long)]
+    no_logging: bool,
+
     /// Struct layout mode (currently a documented stub).
     #[arg(long)]
     layout: bool,
@@ -106,6 +114,12 @@ impl Args {
         }
         if self.per_class_headers {
             cfg.per_class_headers = true;
+        }
+        if self.no_vendor_logger {
+            cfg.include_logger = false;
+        }
+        if self.no_logging {
+            cfg.enable_logging = false;
         }
         if let Some(v) = &self.overrides {
             cfg.overrides = v.clone();

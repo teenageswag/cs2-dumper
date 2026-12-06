@@ -64,7 +64,8 @@ sdk/
 │   ├── functions.{h,cpp}           # Functions::setup() and shared engine function wrappers
 │   ├── entity_system.{h,cpp}       # EntitySystem (local player/pawn, index & handle resolvers)
 │   ├── hitbox_system.{h,cpp}       # HitboxSystem (bone/hitbox transforms & world positions)
-│   └── trace_manager.{h,cpp}       # TraceManager (trace_line, is_visible, simulate_fire_bullet)
+│   ├── trace_manager.{h,cpp}       # TraceManager (trace_line, is_visible, simulate_fire_bullet)
+│   └── view_math.{h,cpp}           # Math::world_to_screen, calc_entity_box, calc_player_box, get_view_matrix
 └── .state/                         # Internal state (never needed by C++ consumers)
     ├── patterns.json               # Prologue snapshots for signature self-healing (--previous)
     ├── status.json                 # Self-check results (viewed in TUI [4] Report)
@@ -75,7 +76,7 @@ sdk/
 
 ## 3. Exact `.cpp` Translation Units in Split Mode
 
-When compiling in default Split mode, the SDK produces **16 `.cpp` files**:
+When compiling in default Split mode, the SDK produces **17 `.cpp` files**:
 
 1. `sdk.cpp`
 2. `core/memory.cpp`
@@ -93,6 +94,7 @@ When compiling in default Split mode, the SDK produces **16 `.cpp` files**:
 14. `functions/entity_system.cpp`
 15. `functions/hitbox_system.cpp`
 16. `functions/trace_manager.cpp`
+17. `functions/view_math.cpp`
 
 > `vendor/logger/*.cpp` are empty compatibility stubs and should be excluded from your build. In `--header-only` mode, none of these `.cpp` files (nor the logger stubs) are emitted.
 

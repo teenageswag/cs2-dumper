@@ -5,14 +5,14 @@ namespace sdk {
 
 bool SDK::setup() {
     if (!Interfaces::setup() || !Functions::setup() || !SchemaManager::setup()) {
-        ::log::error("SDK setup failed");
+        SDK_LOG_ERROR("SDK setup failed");
         return false;
     }
     if (!Interfaces::convar || !Interfaces::convar->setup()) {
-        ::log::error("Console variable cache setup failed");
+        SDK_LOG_ERROR("Console variable cache setup failed");
         return false;
     }
-    ::log::success("SDK setup completed");
+    SDK_LOG_SUCCESS("SDK setup completed");
     return true;
 }
 
