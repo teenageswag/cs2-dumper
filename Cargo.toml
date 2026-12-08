@@ -1,6 +1,6 @@
 [package]
 name = "cs2-sdk"
-version = "4.1.0"
+version = "5.0.0"
 edition = "2024"
 description = "CS2 SDK generator — ergonomic C++23 SDK with Native Shell desktop GUI and CLI."
 
@@ -53,3 +53,4 @@ opt-level = 3
 lto = true
 strip = true
 codegen-units = 1
+panic = "abort"

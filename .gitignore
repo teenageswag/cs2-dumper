@@ -10,3 +10,6 @@ build/
 
 # in-progress logs
 dumps/**/logs/
+
+# release archive artifact
+/release.zip
