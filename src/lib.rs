@@ -1,13 +1,14 @@
 pub mod analysis;
 pub mod checks;
+pub mod cli;
+pub mod cli_output;
 pub mod config;
 pub mod console;
 pub mod events;
+pub mod gui;
 pub mod memory;
 pub mod patterns;
 pub mod pipeline;
 pub mod process_probe;
 pub mod sdk;
 pub mod source2;
-pub mod tui;
-pub mod ui;

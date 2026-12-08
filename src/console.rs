@@ -1,14 +1,4 @@
 //! Windows console attachment, UAC elevation, and standalone-window ESC wait.
-//!
-//! Two launch modes:
-//! 1. **Launched from an existing console** (`GetConsoleProcessList > 1`):
-//!    All output stays in the parent console (never opens a new visible window).
-//!    If not yet elevated, re-launches elevated with `SW_HIDE` and
-//!    `--attach-console <pid>`, then waits for the child to finish and exits
-//!    with its exit code.
-//! 2. **Launched directly via `.exe` (Explorer / shortcut)** (`GetConsoleProcessList <= 1`):
-//!    Opens its own console window (elevating via UAC if needed with `--wait-esc`)
-//!    and keeps the window open on exit until the user presses `ESC`.
 
 #[cfg(windows)]
 mod win {
@@ -22,6 +12,13 @@ mod win {
     type Hkey = *mut core::ffi::c_void;
 
     const STD_INPUT_HANDLE: i32 = -10;
+    const STD_OUTPUT_HANDLE: i32 = -11;
+    const STD_ERROR_HANDLE: i32 = -12;
+    const ATTACH_PARENT_PROCESS: u32 = 0xFFFF_FFFF;
+    const FILE_TYPE_DISK: u32 = 0x0001;
+    const FILE_TYPE_PIPE: u32 = 0x0003;
+    const INVALID_HANDLE_VALUE: Handle = -1isize as Handle;
+
     const KEY_EVENT: u16 = 0x0001;
     const VK_ESCAPE: u16 = 0x1B;
     const TOKEN_QUERY: u32 = 0x0008;
@@ -87,6 +84,8 @@ mod win {
         fn AttachConsole(dw_process_id: u32) -> i32;
         fn AllocConsole() -> i32;
         fn GetStdHandle(n_std_handle: i32) -> Handle;
+        fn SetStdHandle(n_std_handle: i32, h_handle: Handle) -> i32;
+        fn GetFileType(h_file: Handle) -> u32;
         fn FlushConsoleInputBuffer(h_console_input: Handle) -> i32;
         fn ReadConsoleInputW(
             h_console_input: Handle,
@@ -135,8 +134,42 @@ mod win {
         }
     }
 
-    /// Returns `true` when this process is the sole owner of its console
-    /// (i.e. double-clicked from Explorer rather than invoked from an existing shell).
+    fn is_redirected_handle(h: Handle) -> bool {
+        if h.is_null() || h == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let ty = unsafe { GetFileType(h) };
+        ty == FILE_TYPE_DISK || ty == FILE_TYPE_PIPE
+    }
+
+    /// Attach a `windows_subsystem = "windows"` process to its parent console
+    /// for CLI execution while keeping any redirected pipe/file standard handles.
+    pub fn attach_parent_console_default() -> bool {
+        unsafe {
+            let orig_in = GetStdHandle(STD_INPUT_HANDLE);
+            let orig_out = GetStdHandle(STD_OUTPUT_HANDLE);
+            let orig_err = GetStdHandle(STD_ERROR_HANDLE);
+
+            let keep_in = is_redirected_handle(orig_in);
+            let keep_out = is_redirected_handle(orig_out);
+            let keep_err = is_redirected_handle(orig_err);
+
+            let attached = AttachConsole(ATTACH_PARENT_PROCESS) != 0;
+
+            if keep_in {
+                SetStdHandle(STD_INPUT_HANDLE, orig_in);
+            }
+            if keep_out {
+                SetStdHandle(STD_OUTPUT_HANDLE, orig_out);
+            }
+            if keep_err {
+                SetStdHandle(STD_ERROR_HANDLE, orig_err);
+            }
+
+            attached
+        }
+    }
+
     pub fn is_standalone_console() -> bool {
         let mut pids = [0u32; 4];
         let count = unsafe { GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) };
@@ -165,27 +198,38 @@ mod win {
         }
     }
 
-    /// Attach to an existing parent console identified by `parent_pid`.
-    /// Returns `true` if successfully attached.
     pub fn attach_parent_console(parent_pid: u32) -> bool {
         unsafe {
+            let orig_in = GetStdHandle(STD_INPUT_HANDLE);
+            let orig_out = GetStdHandle(STD_OUTPUT_HANDLE);
+            let orig_err = GetStdHandle(STD_ERROR_HANDLE);
+
+            let keep_in = is_redirected_handle(orig_in);
+            let keep_out = is_redirected_handle(orig_out);
+            let keep_err = is_redirected_handle(orig_err);
+
             FreeConsole();
-            if AttachConsole(parent_pid) != 0 {
-                return true;
+            let ok = if AttachConsole(parent_pid) != 0 {
+                true
+            } else {
+                AllocConsole();
+                false
+            };
+
+            if keep_in {
+                SetStdHandle(STD_INPUT_HANDLE, orig_in);
             }
-            AllocConsole();
-            false
+            if keep_out {
+                SetStdHandle(STD_OUTPUT_HANDLE, orig_out);
+            }
+            if keep_err {
+                SetStdHandle(STD_ERROR_HANDLE, orig_err);
+            }
+
+            ok
         }
     }
 
-    /// Re-launch the current executable elevated via UAC.
-    ///
-    /// - When `in_parent_console` is `true`, launches hidden with
-    ///   `--attach-console <current_pid>`, waits for completion, and returns
-    ///   the child's exit code.
-    /// - When `in_parent_console` is `false` (standalone `.exe` launch),
-    ///   launches a normal elevated window with `--wait-esc` and returns `0`
-    ///   immediately so the unelevated launcher closes cleanly.
     pub fn relaunch_elevated(in_parent_console: bool) -> anyhow::Result<i32> {
         let exe = std::env::current_exe()?;
         let cwd = std::env::current_dir()?;
@@ -217,7 +261,11 @@ mod win {
             lp_file: exe_w.as_ptr(),
             lp_parameters: params_w.as_ptr(),
             lp_directory: cwd_w.as_ptr(),
-            n_show: if in_parent_console { SW_HIDE } else { SW_SHOWNORMAL },
+            n_show: if in_parent_console {
+                SW_HIDE
+            } else {
+                SW_SHOWNORMAL
+            },
             h_inst_app: ptr::null_mut(),
             lp_id_list: ptr::null_mut(),
             lp_class: ptr::null(),
@@ -245,7 +293,6 @@ mod win {
         Ok(0)
     }
 
-    /// Block until the user presses the `ESC` key in the console window.
     pub fn wait_for_escape() {
         eprintln!();
         eprintln!("  Press ESC to close...");
@@ -272,6 +319,9 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
+    pub fn attach_parent_console_default() -> bool {
+        true
+    }
     pub fn is_standalone_console() -> bool {
         false
     }
@@ -288,5 +338,6 @@ mod win {
 }
 
 pub use win::{
-    attach_parent_console, is_elevated, is_standalone_console, relaunch_elevated, wait_for_escape,
+    attach_parent_console, attach_parent_console_default, is_elevated, is_standalone_console,
+    relaunch_elevated, wait_for_escape,
 };
