@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use clap::{ArgAction, Parser};
 
 use cs2_sdk::config::{AppConfig, LogVerbosity};
+use cs2_sdk::events::CancelToken;
 use cs2_sdk::{console, pipeline, sdk, tui, ui};
 
 #[derive(Debug, Parser)]
@@ -211,7 +212,8 @@ fn main() {
             }
         }
     } else if args.diagnose_schemas {
-        match pipeline::run_diagnose_schemas(&cfg, true) {
+        let cancel = CancelToken::new();
+        match pipeline::run_diagnose_schemas(&cfg, true, &cancel, &mut ui::render_event) {
             Ok(_) => 0,
             Err(e) => {
                 eprintln!("Error: {e:?}");
@@ -219,7 +221,8 @@ fn main() {
             }
         }
     } else {
-        match pipeline::run_dump(&cfg, true) {
+        let cancel = CancelToken::new();
+        match pipeline::run_dump(&cfg, true, &cancel, &mut ui::render_event) {
             Ok(outcome) => outcome.exit_code,
             Err(e) => {
                 eprintln!("Error: {e:?}");

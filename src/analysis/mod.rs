@@ -9,6 +9,7 @@
 
 use std::any::type_name;
 
+use crate::events::CancelToken;
 use anyhow::Result;
 use log::{error, info};
 use memflow::prelude::v1::*;
@@ -45,10 +46,15 @@ pub struct AnalysisResult {
 /// Each stage is independent — a failure in one (e.g. a missing module) is
 /// logged and replaced with that stage's [`Default`] value so subsequent
 /// stages can still complete.
-pub fn analyze_all<P: Process + MemoryView>(process: &mut P) -> Result<AnalysisResult> {
+pub fn analyze_all<P: Process + MemoryView>(
+    process: &mut P,
+    cancel: &CancelToken,
+) -> Result<AnalysisResult> {
+    cancel.check()?;
     let buttons = analyze(process, buttons);
     info!("found {} buttons", buttons.len());
 
+    cancel.check()?;
     let interfaces = analyze(process, interfaces);
     info!(
         "found {} interfaces across {} modules",
@@ -56,6 +62,7 @@ pub fn analyze_all<P: Process + MemoryView>(process: &mut P) -> Result<AnalysisR
         interfaces.len(),
     );
 
+    cancel.check()?;
     let offsets = analyze(process, offsets);
     info!(
         "found {} offsets across {} modules",
@@ -63,6 +70,7 @@ pub fn analyze_all<P: Process + MemoryView>(process: &mut P) -> Result<AnalysisR
         offsets.len(),
     );
 
+    cancel.check()?;
     let schemas = analyze(process, schemas);
     let (class_count, enum_count) = schemas
         .values()
@@ -81,6 +89,7 @@ pub fn analyze_all<P: Process + MemoryView>(process: &mut P) -> Result<AnalysisR
 
     // VTable walk depends on the resolved interface table; run it
     // inline rather than through `analyze` so we can pass `&interfaces`.
+    cancel.check()?;
     let vtables = match vtables::vtables(process, &interfaces) {
         Ok(v) => {
             let total: usize = v.values().map(|m| m.len()).sum();

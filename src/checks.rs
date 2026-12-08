@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use crate::analysis::OffsetMap;
 use crate::analysis::ProtobufMap;
+use crate::events::DumpEvent;
 use crate::patterns::{display_name, PatternHit, PatternReport};
 
 struct ProtoField {
@@ -261,6 +262,7 @@ pub fn run<P: Process + MemoryView>(
     report: Option<&PatternReport>,
     offsets: Option<&OffsetMap>,
     protobufs: &ProtobufMap,
+    emit: &mut dyn FnMut(DumpEvent),
 ) -> Result<bool> {
     let mut checks: Vec<Check> = Vec::new();
     let mut sections: std::collections::BTreeMap<String, Sections> = Default::default();
@@ -513,11 +515,11 @@ pub fn run<P: Process + MemoryView>(
     for c in &checks {
         let line = format!("{}: {}", c.name, c.detail);
         match c.status {
-            "pass" => crate::ui::ok(&line),
-            "warn" => crate::ui::warn(&line),
+            "pass" => emit(DumpEvent::Ok(line)),
+            "warn" => emit(DumpEvent::Warn(line)),
             _ => {
                 ok = false;
-                crate::ui::err(&line);
+                emit(DumpEvent::Err(line));
             }
         }
     }

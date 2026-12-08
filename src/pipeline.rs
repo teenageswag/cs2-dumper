@@ -15,7 +15,8 @@ use serde_json::json;
 use simplelog::*;
 
 use crate::config::AppConfig;
-use crate::{analysis, checks, patterns, sdk, ui};
+use crate::events::{CancelToken, DumpEvent, SoundCue};
+use crate::{analysis, checks, patterns, sdk};
 
 /// Summary returned after a dump run completes.
 #[derive(Clone, Debug)]
@@ -36,7 +37,13 @@ pub struct DumpOutcome {
 
 /// Run the schema diagnostics pass (`--diagnose-schemas`) and save
 /// `<output>/.state/schema_diagnostics.json`.
-pub fn run_diagnose_schemas(cfg: &AppConfig, to_terminal: bool) -> Result<analysis::SchemaDiagnostics> {
+pub fn run_diagnose_schemas(
+    cfg: &AppConfig,
+    to_terminal: bool,
+    cancel: &CancelToken,
+    emit: &mut dyn FnMut(DumpEvent),
+) -> Result<analysis::SchemaDiagnostics> {
+    cancel.check()?;
     let out_dir = &cfg.output;
     let state_dir = out_dir.join(".state");
     fs::create_dir_all(&state_dir)
@@ -44,48 +51,68 @@ pub fn run_diagnose_schemas(cfg: &AppConfig, to_terminal: bool) -> Result<analys
 
     init_logging(out_dir, cfg.verbosity.to_level_filter(), to_terminal)?;
 
-    ui::section("Attach");
+    emit(DumpEvent::Section("Attach".into()));
     let mut os = build_os(cfg)?;
+    cancel.check()?;
     let mut process = os
         .process_by_name(&cfg.process_name)
         .with_context(|| format!("process '{}' not found", cfg.process_name))?;
     let pid = process.info().pid;
-    ui::ok(&format!("attached to {} (pid {})", cfg.process_name, pid));
+    emit(DumpEvent::Ok(format!(
+        "attached to {} (pid {})",
+        cfg.process_name, pid
+    )));
 
-    ui::section("Schema Diagnostics");
+    cancel.check()?;
+    emit(DumpEvent::Section("Schema Diagnostics".into()));
     let diag = analysis::diagnose_schemas(&mut process)?;
-    ui::kv("Registrations", &diag.registration_count.to_string());
-    ui::kv("Type scopes", &diag.type_scopes.len().to_string());
+    cancel.check()?;
+    emit(DumpEvent::Kv {
+        key: "Registrations".into(),
+        value: diag.registration_count.to_string(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Type scopes".into(),
+        value: diag.type_scopes.len().to_string(),
+    });
     for ts in &diag.type_scopes {
-        ui::ok(&format!(
+        emit(DumpEvent::Ok(format!(
             "[{}] {} @ {} (classes={}, enums={}, global_scope={})",
             ts.index, ts.name, ts.addr, ts.class_count, ts.enum_count, ts.global_scope_addr
-        ));
+        )));
     }
-    ui::kv("Global scopes", &diag.global_scopes.len().to_string());
+    emit(DumpEvent::Kv {
+        key: "Global scopes".into(),
+        value: diag.global_scopes.len().to_string(),
+    });
     for gs in &diag.global_scopes {
-        ui::ok(&format!(
+        emit(DumpEvent::Ok(format!(
             "global '{}' @ {} (classes={}, enums={})",
             gs.name, gs.addr, gs.class_count, gs.enum_count
-        ));
+        )));
     }
-    ui::kv(
-        "Cross-module/multi bases",
-        &diag.cross_module_or_multi_bases.len().to_string(),
-    );
+    emit(DumpEvent::Kv {
+        key: "Cross-module/multi bases".into(),
+        value: diag.cross_module_or_multi_bases.len().to_string(),
+    });
     let diag_path = state_dir.join("schema_diagnostics.json");
     fs::write(&diag_path, serde_json::to_string_pretty(&diag)?)?;
-    ui::ok(&format!("wrote {}", diag_path.display()));
+    emit(DumpEvent::Ok(format!("wrote {}", diag_path.display())));
     Ok(diag)
 }
 
 /// Execute the full CS2 SDK dump pipeline using `cfg`.
-pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
-    ui::set_sound_enabled(cfg.sound);
+pub fn run_dump(
+    cfg: &AppConfig,
+    to_terminal: bool,
+    cancel: &CancelToken,
+    emit: &mut dyn FnMut(DumpEvent),
+) -> Result<DumpOutcome> {
+    cancel.check()?;
     if to_terminal {
-        ui::banner();
+        emit(DumpEvent::Banner);
     }
-    ui::sound(ui::Cue::Start);
+    emit(DumpEvent::Cue(SoundCue::Start));
 
     let now = Local::now();
     let out_dir = cfg.output.clone();
@@ -99,36 +126,58 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
 
     let emit_opts = cfg.emit_options();
 
-    ui::section("Session");
-    ui::kv("Timestamp", &now.format("%Y-%m-%d %H:%M:%S").to_string());
-    ui::kv(
-        "Mode",
-        if cfg.header_only {
+    emit(DumpEvent::Section("Session".into()));
+    emit(DumpEvent::Kv {
+        key: "Timestamp".into(),
+        value: now.format("%Y-%m-%d %H:%M:%S").to_string(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Mode".into(),
+        value: if cfg.header_only {
             "header-only (.h)"
         } else {
             "split (.h + .cpp)"
-        },
-    );
-    ui::kv(
-        "Classes",
-        if cfg.per_class_headers {
+        }
+        .into(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Classes".into(),
+        value: if cfg.per_class_headers {
             "per-class headers"
         } else {
             "compact per-module headers"
-        },
-    );
-    ui::kv("Output", &out_dir.display().to_string());
-    ui::kv("Process", &cfg.process_name);
-    ui::kv("Offsets", if cfg.skip_offsets { "skipped" } else { "enabled" });
-    ui::kv("Patterns", if cfg.skip_patterns { "skipped" } else { "enabled" });
+        }
+        .into(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Output".into(),
+        value: out_dir.display().to_string(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Process".into(),
+        value: cfg.process_name.clone(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Offsets".into(),
+        value: if cfg.skip_offsets { "skipped" } else { "enabled" }.into(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Patterns".into(),
+        value: if cfg.skip_patterns { "skipped" } else { "enabled" }.into(),
+    });
 
-    ui::section("Attach");
+    cancel.check()?;
+    emit(DumpEvent::Section("Attach".into()));
     let mut os = build_os(cfg)?;
+    cancel.check()?;
     let mut process = os
         .process_by_name(&cfg.process_name)
         .with_context(|| format!("process '{}' not found", cfg.process_name))?;
     let pid = process.info().pid;
-    ui::ok(&format!("attached to {} (pid {})", cfg.process_name, pid));
+    emit(DumpEvent::Ok(format!(
+        "attached to {} (pid {})",
+        cfg.process_name, pid
+    )));
 
     // --- stage 1: offsets, interfaces, schemas, vtables --------------------
     let mut offsets_ok = true;
@@ -136,27 +185,30 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
     let mut analysis_result: Option<analysis::AnalysisResult> = None;
 
     if !cfg.skip_offsets {
-        ui::section("Offsets, interfaces, schemas, vtables");
-        ui::sound(ui::Cue::Step);
-        match analysis::analyze_all(&mut process) {
+        cancel.check()?;
+        emit(DumpEvent::Section(
+            "Offsets, interfaces, schemas, vtables".into(),
+        ));
+        emit(DumpEvent::Cue(SoundCue::Step));
+        match analysis::analyze_all(&mut process, cancel) {
             Ok(result) => {
-                ui::ok(&format!(
+                emit(DumpEvent::Ok(format!(
                     "interfaces: {} across {} modules",
                     result.interfaces.values().map(|v| v.len()).sum::<usize>(),
                     result.interfaces.len()
-                ));
-                ui::ok(&format!(
+                )));
+                emit(DumpEvent::Ok(format!(
                     "offsets: {} across {} modules",
                     result.offsets.values().map(|v| v.len()).sum::<usize>(),
                     result.offsets.len()
-                ));
+                )));
                 let (cc, ec) = result.schemas.values().fold((0, 0), |(c, e), (cv, ev)| {
                     (c + cv.len(), e + ev.len())
                 });
-                ui::ok(&format!(
+                emit(DumpEvent::Ok(format!(
                     "schemas: {} classes, {} enums across {} modules",
                     cc, ec, result.schemas.len()
-                ));
+                )));
 
                 build_number = result.offsets.iter().find_map(|(mname, offs)| {
                     let m = process.module_by_name(mname).ok()?;
@@ -178,17 +230,18 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
                     .filter(|i| i.rtti_class.is_some())
                     .count();
                 if total_vts > 0 {
-                    ui::ok(&format!(
+                    emit(DumpEvent::Ok(format!(
                         "vtables: {} interfaces, {} method slots, {} RTTI class names",
                         total_vts, total_methods, total_rtti
-                    ));
+                    )));
                 }
 
                 analysis_result = Some(result);
             }
+            Err(e) if crate::events::is_cancelled_error(&e) => return Err(e),
             Err(e) => {
                 offsets_ok = false;
-                ui::err(&format!("offsets pass failed: {}", e));
+                emit(DumpEvent::Err(format!("offsets pass failed: {}", e)));
             }
         }
     }
@@ -198,28 +251,40 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
     let mut sig_report: Option<patterns::PatternReport> = None;
 
     if !cfg.skip_patterns {
-        ui::section("Patterns (PE/section aware + iced-x86 synthesizer)");
-        ui::sound(ui::Cue::Step);
+        cancel.check()?;
+        emit(DumpEvent::Section(
+            "Patterns (PE/section aware + iced-x86 synthesizer)".into(),
+        ));
+        emit(DumpEvent::Cue(SoundCue::Step));
 
         let prev_base = cfg.previous.clone().unwrap_or_else(|| state_dir.clone());
         let prev_file = resolve_previous_patterns_path(&prev_base);
         let previous = patterns::load_previous(&prev_file);
         match &previous {
-            Some(p) => ui::kv(
-                "Previous dump",
-                &format!("{} ({} entries with prologues)", prev_file.display(), p.len()),
-            ),
-            None => ui::kv("Previous dump", "none (self-healing off)"),
+            Some(p) => emit(DumpEvent::Kv {
+                key: "Previous dump".into(),
+                value: format!("{} ({} entries with prologues)", prev_file.display(), p.len()),
+            }),
+            None => emit(DumpEvent::Kv {
+                key: "Previous dump".into(),
+                value: "none (self-healing off)".into(),
+            }),
         }
 
-        match patterns::scan_all(&mut process, patterns::database::CS2_PATTERNS, previous.as_ref()) {
+        match patterns::scan_all(
+            &mut process,
+            patterns::database::CS2_PATTERNS,
+            previous.as_ref(),
+            cancel,
+            emit,
+        ) {
             Ok(report) => {
-                ui::ok(&format!(
+                emit(DumpEvent::Ok(format!(
                     "{}/{} patterns resolved across {} module(s)",
                     report.found,
                     report.total,
                     report.modules.len()
-                ));
+                )));
 
                 let healed: Vec<&str> = report
                     .hits
@@ -228,11 +293,11 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
                     .map(|h| h.name.as_str())
                     .collect();
                 if !healed.is_empty() {
-                    ui::warn(&format!(
+                    emit(DumpEvent::Warn(format!(
                         "{} pattern(s) re-anchored from previous prologues: {} — run `py tools/verify/heal.py --apply` to update database.rs",
                         healed.len(),
                         healed.join(", ")
-                    ));
+                    )));
                 }
 
                 let patterns_json_str = format_found_patterns(&report);
@@ -240,14 +305,16 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
 
                 sig_report = Some(report);
             }
+            Err(e) if crate::events::is_cancelled_error(&e) => return Err(e),
             Err(e) => {
                 sigs_ok = false;
-                ui::err(&format!("patterns pass failed: {}", e));
+                emit(DumpEvent::Err(format!("patterns pass failed: {}", e)));
             }
         }
     }
 
     // --- stage 3: vtable name recovery + interface class collection --------
+    cancel.check()?;
     let mut iface_classes: Vec<analysis::IfaceClass> = Vec::new();
     if let Some(result) = analysis_result.as_mut() {
         if let Some(sig) = sig_report.as_ref() {
@@ -288,9 +355,11 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
     }
 
     // --- stage 4: protobuf layout verification table (after patterns) ------
+    cancel.check()?;
     let protobufs = analysis::protobufs(&mut process).unwrap_or_default();
 
     // --- stage 5: direct C++23 SDK generation ------------------------------
+    cancel.check()?;
     let mut sdk_ok = true;
     let mut sdk_summary = json!(null);
     let mut build_report_json = json!(null);
@@ -300,19 +369,31 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
     let mut methods_count = 0usize;
     let mut interfaces_count = 0usize;
 
-    ui::section("C++23 SDK generation");
-    ui::sound(ui::Cue::Step);
+    emit(DumpEvent::Section("C++23 SDK generation".into()));
+    emit(DumpEvent::Cue(SoundCue::Step));
 
     let overrides = sdk::NameOverrides::load_file(&cfg.overrides).unwrap_or_else(|e| {
-        ui::warn(&format!("failed to load {}: {}", cfg.overrides.display(), e));
+        emit(DumpEvent::Warn(format!(
+            "failed to load {}: {}",
+            cfg.overrides.display(),
+            e
+        )));
         sdk::NameOverrides::empty()
     });
     let mut names_lock = sdk::NamesLock::load_file(&cfg.names_lock).unwrap_or_else(|e| {
-        ui::warn(&format!("failed to load {}: {}", cfg.names_lock.display(), e));
+        emit(DumpEvent::Warn(format!(
+            "failed to load {}: {}",
+            cfg.names_lock.display(),
+            e
+        )));
         sdk::NamesLock::empty()
     });
     let methods_cfg = sdk::MethodsConfig::load_file(&cfg.methods).unwrap_or_else(|e| {
-        ui::warn(&format!("failed to load {}: {}", cfg.methods.display(), e));
+        emit(DumpEvent::Warn(format!(
+            "failed to load {}: {}",
+            cfg.methods.display(),
+            e
+        )));
         sdk::MethodsConfig::empty()
     });
 
@@ -331,6 +412,7 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
         build_number,
     );
 
+    cancel.check()?;
     clean_generated_sdk_dir(&out_dir);
 
     match sdk::write_sdk(&out_dir, &model, emit_opts) {
@@ -345,7 +427,7 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
                 .map(|c| c.methods.len())
                 .sum();
             interfaces_count = model.interfaces.len();
-            ui::ok(&format!(
+            emit(DumpEvent::Ok(format!(
                 "SDK emitted: {} files ({} modules, {} classes, {} enums, {} methods, {} interfaces)",
                 file_count,
                 model.modules.len(),
@@ -353,21 +435,25 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
                 enums_count,
                 methods_count,
                 interfaces_count
-            ));
+            )));
             if !model.report.out_of_bounds_fields.is_empty() {
-                ui::warn(&format!(
+                emit(DumpEvent::Warn(format!(
                     "{} field(s) have offset >= k_size (see manifest.json build_report)",
                     model.report.out_of_bounds_fields.len()
-                ));
+                )));
             }
             if !model.report.skipped_methods.is_empty() {
-                ui::warn(&format!(
+                emit(DumpEvent::Warn(format!(
                     "{} method(s) skipped (see manifest.json build_report)",
                     model.report.skipped_methods.len()
-                ));
+                )));
             }
             if let Err(e) = names_lock.save_file(&cfg.names_lock) {
-                ui::warn(&format!("failed to save {}: {}", cfg.names_lock.display(), e));
+                emit(DumpEvent::Warn(format!(
+                    "failed to save {}: {}",
+                    cfg.names_lock.display(),
+                    e
+                )));
             }
             sdk_summary = json!({
                 "files": file_count,
@@ -385,12 +471,13 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
         }
         Err(e) => {
             sdk_ok = false;
-            ui::err(&format!("SDK emitter failed: {}", e));
+            emit(DumpEvent::Err(format!("SDK emitter failed: {}", e)));
         }
     }
 
     // --- self-checks + .state/status.json ----------------------------------
-    ui::section("Self-checks");
+    cancel.check()?;
+    emit(DumpEvent::Section("Self-checks".into()));
     let checks_ok = match checks::run(
         &mut process,
         &out_dir,
@@ -399,10 +486,11 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
         sig_report.as_ref(),
         analysis_result.as_ref().map(|r| &r.offsets),
         &protobufs,
+        emit,
     ) {
         Ok(ok) => ok,
         Err(e) => {
-            ui::warn(&format!("self-checks could not run: {}", e));
+            emit(DumpEvent::Warn(format!("self-checks could not run: {}", e)));
             true
         }
     };
@@ -442,52 +530,71 @@ pub fn run_dump(cfg: &AppConfig, to_terminal: bool) -> Result<DumpOutcome> {
     )?;
 
     // --- summary -----------------------------------------------------------
-    ui::section("Summary");
-    ui::kv("Output dir", &out_dir.display().to_string());
+    emit(DumpEvent::Section("Summary".into()));
+    emit(DumpEvent::Kv {
+        key: "Output dir".into(),
+        value: out_dir.display().to_string(),
+    });
     if !cfg.skip_offsets {
-        ui::kv("Offsets", if offsets_ok { "ok" } else { "FAIL" });
+        emit(DumpEvent::Kv {
+            key: "Offsets".into(),
+            value: if offsets_ok { "ok" } else { "FAIL" }.into(),
+        });
     }
     if !cfg.skip_patterns {
         match &sig_report {
-            Some(r) => ui::kv("Patterns", &format!("{} / {}", r.found, r.total)),
-            None => ui::kv("Patterns", "FAIL"),
+            Some(r) => emit(DumpEvent::Kv {
+                key: "Patterns".into(),
+                value: format!("{} / {}", r.found, r.total),
+            }),
+            None => emit(DumpEvent::Kv {
+                key: "Patterns".into(),
+                value: "FAIL".into(),
+            }),
         }
     }
-    ui::kv("SDK", if sdk_ok { "ok" } else { "FAIL" });
+    emit(DumpEvent::Kv {
+        key: "SDK".into(),
+        value: if sdk_ok { "ok" } else { "FAIL" }.into(),
+    });
     if let Some(bn) = build_number {
-        ui::kv("Build number", &bn.to_string());
+        emit(DumpEvent::Kv {
+            key: "Build number".into(),
+            value: bn.to_string(),
+        });
     }
     if !cfg.skip_patterns {
-        ui::kv(
-            "Self-checks",
-            if checks_ok {
+        emit(DumpEvent::Kv {
+            key: "Self-checks".into(),
+            value: if checks_ok {
                 "ok"
             } else {
                 "FAIL (see .state/status.json)"
-            },
-        );
+            }
+            .into(),
+        });
     }
 
-    ui::divider();
+    emit(DumpEvent::Divider);
     let all_ok = offsets_ok && sigs_ok && sdk_ok && checks_ok;
     let build = build_number
         .map(|b| format!("build {b}"))
         .unwrap_or_else(|| "unknown build".into());
     if all_ok {
-        ui::sound(ui::Cue::Success);
-        ui::done(
-            true,
-            &format!("Dump complete for {build} — written to {}", out_dir.display()),
-        );
+        emit(DumpEvent::Cue(SoundCue::Success));
+        emit(DumpEvent::Done {
+            ok: true,
+            msg: format!("Dump complete for {build} — written to {}", out_dir.display()),
+        });
     } else {
-        ui::sound(ui::Cue::Failure);
-        ui::done(
-            false,
-            &format!(
+        emit(DumpEvent::Cue(SoundCue::Failure));
+        emit(DumpEvent::Done {
+            ok: false,
+            msg: format!(
                 "Dump for {build} failed a check — see cs2-sdk.log in {}",
                 out_dir.display()
             ),
-        );
+        });
     }
 
     Ok(DumpOutcome {
@@ -715,4 +822,69 @@ fn format_found_patterns(report: &patterns::PatternReport) -> String {
     s.push_str("  ]\n");
     s.push_str("}\n");
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_dump_respects_pre_cancelled_token() {
+        let cfg = AppConfig::default();
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let mut events = Vec::new();
+        let err = run_dump(&cfg, false, &cancel, &mut |ev| events.push(ev)).unwrap_err();
+        assert!(crate::events::is_cancelled_error(&err));
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn run_diagnose_schemas_respects_pre_cancelled_token() {
+        let cfg = AppConfig::default();
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let mut events = Vec::new();
+        let err = run_diagnose_schemas(&cfg, false, &cancel, &mut |ev| events.push(ev)).unwrap_err();
+        assert!(crate::events::is_cancelled_error(&err));
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn resolve_previous_patterns_path_checks_direct_and_state() {
+        let base = std::env::temp_dir().join(format!("cs2_sdk_prev_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let state = base.join(".state");
+        fs::create_dir_all(&state).unwrap();
+        let state_pat = state.join("patterns.json");
+        fs::write(&state_pat, "{}").unwrap();
+        assert_eq!(resolve_previous_patterns_path(&base), state_pat);
+
+        let direct_pat = base.join("patterns.json");
+        fs::write(&direct_pat, "{}").unwrap();
+        assert_eq!(resolve_previous_patterns_path(&base), direct_pat);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn clean_generated_sdk_dir_preserves_state_and_log() {
+        let base = std::env::temp_dir().join(format!("cs2_sdk_clean_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join(".state")).unwrap();
+        fs::create_dir_all(base.join("classes")).unwrap();
+        fs::write(base.join(".state").join("patterns.json"), "{}").unwrap();
+        fs::write(base.join("cs2-sdk.log"), "log").unwrap();
+        fs::write(base.join("sdk.h"), "// header").unwrap();
+        fs::write(base.join("classes").join("entities.h"), "// entities").unwrap();
+
+        clean_generated_sdk_dir(&base);
+
+        assert!(base.join(".state").join("patterns.json").exists());
+        assert!(base.join("cs2-sdk.log").exists());
+        assert!(!base.join("sdk.h").exists());
+        assert!(!base.join("classes").exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
 }

@@ -2,6 +2,7 @@ pub mod analysis;
 pub mod checks;
 pub mod config;
 pub mod console;
+pub mod events;
 pub mod memory;
 pub mod patterns;
 pub mod pipeline;

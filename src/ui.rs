@@ -331,6 +331,32 @@ pub fn not_found(name: &str, reason: &str) {
     );
 }
 
+use crate::events::{DumpEvent, SoundCue};
+
+/// Render a [`DumpEvent`] to stdout (or forward to the registered sink).
+pub fn render_event(ev: DumpEvent) {
+    match ev {
+        DumpEvent::Banner => banner(),
+        DumpEvent::Section(s) => section(&s),
+        DumpEvent::Kv { key, value } => kv(&key, &value),
+        DumpEvent::Ok(s) => ok(&s),
+        DumpEvent::Warn(s) => warn(&s),
+        DumpEvent::Err(s) => err(&s),
+        DumpEvent::Progress { done, total, label } => progress(done, total, &label),
+        DumpEvent::ProgressClear => progress_clear(),
+        DumpEvent::Found { name, addr, detail } => found(&name, addr, &detail),
+        DumpEvent::NotFound { name, reason } => not_found(&name, &reason),
+        DumpEvent::Divider => divider(),
+        DumpEvent::Done { ok, msg } => done(ok, &msg),
+        DumpEvent::Cue(c) => sound(match c {
+            SoundCue::Start => Cue::Start,
+            SoundCue::Step => Cue::Step,
+            SoundCue::Success => Cue::Success,
+            SoundCue::Failure => Cue::Failure,
+        }),
+    }
+}
+
 pub fn divider() {
     if emit_event(UiEvent::Divider) {
         return;

@@ -21,7 +21,7 @@ use iced_x86::{Decoder, DecoderOptions, OpKind};
 use memflow::prelude::v1::*;
 use pelite::pe64::{Pe, PeView};
 
-use crate::ui;
+use crate::events::{CancelToken, DumpEvent};
 
 pub mod database;
 pub mod writers;
@@ -269,12 +269,19 @@ fn heal(mc: &ModuleCache, sig: &Pattern, prev: &PrevMap) -> Option<PatternHit> {
     })
 }
 
-pub fn scan_all<P>(process: &mut P, sigs: &[Pattern], prev: Option<&PrevMap>) -> Result<PatternReport>
+pub fn scan_all<P>(
+    process: &mut P,
+    sigs: &[Pattern],
+    prev: Option<&PrevMap>,
+    cancel: &CancelToken,
+    emit: &mut dyn FnMut(DumpEvent),
+) -> Result<PatternReport>
 where
     P: Process + MemoryView,
 {
     let mut module_cache: BTreeMap<String, ModuleCache> = BTreeMap::new();
     for sig in sigs {
+        cancel.check()?;
         let key = sig.module.to_ascii_lowercase();
         if !module_cache.contains_key(&key) {
             match ModuleCache::load(process, sig.module) {
@@ -293,7 +300,15 @@ where
     let total = sigs.len();
     let mut ambiguous = 0u32;
     for (idx, sig) in sigs.iter().enumerate() {
-        ui::progress(idx + 1, total, sig.name);
+        if cancel.is_cancelled() {
+            emit(DumpEvent::ProgressClear);
+            cancel.check()?;
+        }
+        emit(DumpEvent::Progress {
+            done: idx + 1,
+            total,
+            label: sig.name.to_string(),
+        });
 
         let mc = module_cache.get(&sig.module.to_ascii_lowercase());
         let mut hit = match mc {
@@ -312,17 +327,29 @@ where
         if hit.found {
             if hit.matches > 1 { ambiguous += 1; }
             if hit.healed_from.is_some() {
-                ui::warn(&format!("{} re-anchored via previous prologue -> 0x{:X} ({}); update the database", hit.name, hit.rva.unwrap_or(0), hit.module));
+                emit(DumpEvent::Warn(format!(
+                    "{} re-anchored via previous prologue -> 0x{:X} ({}); update the database",
+                    hit.name,
+                    hit.rva.unwrap_or(0),
+                    hit.module
+                )));
             } else {
-                ui::found(&hit.name, hit.va.unwrap_or(0), &format!("[{}, {}]", hit.resolve, hit.module));
+                emit(DumpEvent::Found {
+                    name: hit.name.clone(),
+                    addr: hit.va.unwrap_or(0),
+                    detail: format!("[{}, {}]", hit.resolve, hit.module),
+                });
             }
             report.found += 1;
         } else {
-            ui::not_found(&hit.name, hit.error.as_deref().unwrap_or("no hit"));
+            emit(DumpEvent::NotFound {
+                name: hit.name.clone(),
+                reason: hit.error.as_deref().unwrap_or("no hit").to_string(),
+            });
         }
         report.hits.push(hit);
     }
-    ui::progress_clear();
+    emit(DumpEvent::ProgressClear);
 
     // Published names drop the class prefix (CCSGOInput_CreateMove -> CreateMove).
     // When two entries would publish under the same short name (both

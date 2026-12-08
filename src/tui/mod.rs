@@ -150,7 +150,9 @@ fn start_dump(app: &mut AppState) {
     });
 
     thread::spawn(move || {
-        let res = pipeline::run_dump(&cfg, false).map_err(|e| format!("{e:#}"));
+        let cancel = crate::events::CancelToken::new();
+        let res = pipeline::run_dump(&cfg, false, &cancel, &mut ui::render_event)
+            .map_err(|e| format!("{e:#}"));
         ui::set_sink(None);
         let _ = tx.send(WorkerMessage::DumpFinished(res));
     });
@@ -178,7 +180,9 @@ fn start_diagnostics(app: &mut AppState) {
     thread::spawn(move || while ui_rx.recv().is_ok() {});
 
     thread::spawn(move || {
-        let res = pipeline::run_diagnose_schemas(&cfg, false).map_err(|e| format!("{e:#}"));
+        let cancel = crate::events::CancelToken::new();
+        let res = pipeline::run_diagnose_schemas(&cfg, false, &cancel, &mut ui::render_event)
+            .map_err(|e| format!("{e:#}"));
         ui::set_sink(None);
         let _ = tx.send(WorkerMessage::DiagFinished(res));
     });
