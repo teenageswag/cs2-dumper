@@ -49,10 +49,10 @@ pub fn interfaces<P: Process + MemoryView>(process: &mut P) -> Result<InterfaceM
                     let list_ptr = address::resolve_rip(process, module.base + symbol).ok()?;
                     let list_head = process.read_addr64(list_ptr).data_part().ok()?;
 
-                    return read_interfaces(process, module, list_head)
+                    read_interfaces(process, module, list_head)
                         .ok()
                         .filter(|ifaces| !ifaces.is_empty())
-                        .map(|ifaces| Ok((module.name.to_string(), ifaces)));
+                        .map(|ifaces| Ok((module.name.to_string(), ifaces)))
                 }
                 _ => None,
             }
@@ -93,7 +93,13 @@ fn read_interfaces(
                 if needs_deref { " [deref]" } else { "" },
             );
 
-            result.insert(name, InterfaceEntry { rva: instance_rva, needs_deref });
+            result.insert(
+                name,
+                InterfaceEntry {
+                    rva: instance_rva,
+                    needs_deref,
+                },
+            );
         }
 
         reg_ptr = reg.next;

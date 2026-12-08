@@ -159,10 +159,10 @@ pub fn run() -> i32 {
     let args = Args::parse();
 
     let mut should_wait_esc = args.wait_esc;
-    if let Some(pid) = args.attach_console {
-        if !console::attach_parent_console(pid) {
-            should_wait_esc = true;
-        }
+    if let Some(pid) = args.attach_console
+        && !console::attach_parent_console(pid)
+    {
+        should_wait_esc = true;
     }
 
     if args.layout {

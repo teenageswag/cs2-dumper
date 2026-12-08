@@ -378,7 +378,14 @@ impl<'a> Parser<'a> {
                     if let Some(next) = self.parse_ident()
                         && matches!(
                             next,
-                            "char" | "short" | "int" | "long" | "__int8" | "__int16" | "__int32" | "__int64"
+                            "char"
+                                | "short"
+                                | "int"
+                                | "long"
+                                | "__int8"
+                                | "__int16"
+                                | "__int32"
+                                | "__int64"
                         )
                     {
                         words.push(next);
@@ -559,8 +566,14 @@ mod tests {
         assert_eq!(parse_type("float64"), TypeExpr::Primitive("double"));
         assert_eq!(parse_type("uint8"), TypeExpr::Primitive("std::uint8_t"));
         assert_eq!(parse_type("bool"), TypeExpr::Primitive("bool"));
-        assert_eq!(parse_type("unsigned int"), TypeExpr::Primitive("std::uint32_t"));
-        assert_eq!(parse_type("const char*"), TypeExpr::Pointer(Box::new(TypeExpr::Primitive("char"))));
+        assert_eq!(
+            parse_type("unsigned int"),
+            TypeExpr::Primitive("std::uint32_t")
+        );
+        assert_eq!(
+            parse_type("const char*"),
+            TypeExpr::Pointer(Box::new(TypeExpr::Primitive("char")))
+        );
     }
 
     #[test]
@@ -571,7 +584,9 @@ mod tests {
         );
         assert_eq!(
             parse_type("void**"),
-            TypeExpr::Pointer(Box::new(TypeExpr::Pointer(Box::new(TypeExpr::Primitive("void")))))
+            TypeExpr::Pointer(Box::new(TypeExpr::Pointer(Box::new(TypeExpr::Primitive(
+                "void"
+            )))))
         );
         assert_eq!(
             parse_type("int32[16]"),
@@ -641,10 +656,22 @@ mod tests {
 
     #[test]
     fn handles_bitfield_and_malformed_without_panicking() {
-        assert_eq!(parse_type("bitfield:4"), TypeExpr::Unresolved("bitfield:4".into()));
+        assert_eq!(
+            parse_type("bitfield:4"),
+            TypeExpr::Unresolved("bitfield:4".into())
+        );
         assert_eq!(parse_type(""), TypeExpr::Unresolved(String::new()));
-        assert_eq!(parse_type("CHandle<Broken"), TypeExpr::Unresolved("CHandle<Broken".into()));
-        assert_eq!(parse_type("int32[abc]"), TypeExpr::Unresolved("int32[abc]".into()));
-        assert_eq!(parse_type("foo bar baz"), TypeExpr::Unresolved("foo bar baz".into()));
+        assert_eq!(
+            parse_type("CHandle<Broken"),
+            TypeExpr::Unresolved("CHandle<Broken".into())
+        );
+        assert_eq!(
+            parse_type("int32[abc]"),
+            TypeExpr::Unresolved("int32[abc]".into())
+        );
+        assert_eq!(
+            parse_type("foo bar baz"),
+            TypeExpr::Unresolved("foo bar baz".into())
+        );
     }
 }

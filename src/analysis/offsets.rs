@@ -149,7 +149,8 @@ pattern_map! {
 pub fn offsets<P: Process + MemoryView>(process: &mut P) -> Result<OffsetMap> {
     let mut map = BTreeMap::new();
 
-    let modules: [(&str, fn(PeView) -> BTreeMap<String, u32>); 5] = [
+    type OffsetFn = fn(PeView) -> BTreeMap<String, u32>;
+    let modules: [(&str, OffsetFn); 5] = [
         ("client.dll", client::offsets),
         ("engine2.dll", engine2::offsets),
         ("inputsystem.dll", input_system::offsets),

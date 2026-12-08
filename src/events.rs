@@ -18,16 +18,33 @@ pub enum SoundCue {
 pub enum DumpEvent {
     Banner,
     Section(String),
-    Kv { key: String, value: String },
+    Kv {
+        key: String,
+        value: String,
+    },
     Ok(String),
     Warn(String),
     Err(String),
-    Progress { done: usize, total: usize, label: String },
+    Progress {
+        done: usize,
+        total: usize,
+        label: String,
+    },
     ProgressClear,
-    Found { name: String, addr: u64, detail: String },
-    NotFound { name: String, reason: String },
+    Found {
+        name: String,
+        addr: u64,
+        detail: String,
+    },
+    NotFound {
+        name: String,
+        reason: String,
+    },
     Divider,
-    Done { ok: bool, msg: String },
+    Done {
+        ok: bool,
+        msg: String,
+    },
     Cue(SoundCue),
 }
 

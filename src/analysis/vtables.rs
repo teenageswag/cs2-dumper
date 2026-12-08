@@ -1,4 +1,4 @@
-﻿//! Per-interface vtable dumper.
+//! Per-interface vtable dumper.
 //!
 //! For every entry in [`InterfaceMap`] we follow the instance pointer
 //! to the C++ vftable (the first qword of any polymorphic object) and
@@ -89,7 +89,7 @@ pub fn vtables<P: Process + MemoryView>(
     let modules: Vec<(String, u64, u64)> = process
         .module_list()?
         .into_iter()
-        .map(|m| (m.name.to_string(), m.base.to_umem() as u64, m.size as u64))
+        .map(|m| (m.name.to_string(), m.base.to_umem(), m.size))
         .collect();
 
     let mut out: VTableMap = BTreeMap::new();
@@ -106,13 +106,13 @@ pub fn vtables<P: Process + MemoryView>(
             // actual singleton; for lea-style the resolved RVA already IS
             // the singleton.
             let inst_va = if entry.needs_deref {
-                let slot_va = host.1 + entry.rva as u64;
+                let slot_va = host.1 + entry.rva;
                 match process.read::<u64>(Address::from(slot_va)).data_part() {
                     Ok(v) if v != 0 => v,
                     _ => continue,
                 }
             } else {
-                host.1 + entry.rva as u64
+                host.1 + entry.rva
             };
             match dump_one(process, inst_va, &modules) {
                 Ok(Some(info)) => {
@@ -200,7 +200,11 @@ fn dump_one<P: MemoryView>(
     for chunk in raw.chunks_exact(8) {
         let p = u64::from_le_bytes(chunk.try_into().unwrap());
         match classify(p, modules) {
-            Some((module, rva)) => methods.push(VTableMethod { module, rva, name: None }),
+            Some((module, rva)) => methods.push(VTableMethod {
+                module,
+                rva,
+                name: None,
+            }),
             None => break,
         }
     }

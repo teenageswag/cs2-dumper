@@ -94,7 +94,10 @@ impl TypeLookup {
         }
 
         let cpp = sanitize_cpp_ident(raw_name);
-        if self.classes.contains(&(current_mod.to_string(), cpp.clone())) {
+        if self
+            .classes
+            .contains(&(current_mod.to_string(), cpp.clone()))
+        {
             return NamedResolution::Class {
                 module_ns: current_mod.to_string(),
                 cpp_name: cpp,
@@ -107,13 +110,19 @@ impl TypeLookup {
             };
         }
 
-        if self.classes.contains(&("global_types".to_string(), cpp.clone())) {
+        if self
+            .classes
+            .contains(&("global_types".to_string(), cpp.clone()))
+        {
             return NamedResolution::Class {
                 module_ns: "global_types".to_string(),
                 cpp_name: cpp,
             };
         }
-        if self.enums.contains(&("global_types".to_string(), cpp.clone())) {
+        if self
+            .enums
+            .contains(&("global_types".to_string(), cpp.clone()))
+        {
             return NamedResolution::Enum {
                 module_ns: "global_types".to_string(),
                 cpp_name: cpp,
@@ -350,7 +359,8 @@ fn emit_root_sdk(files: &mut EmittedFiles, model: &SdkModel, opts: EmitOptions) 
 
     let mut update_body = String::new();
     if has_ctrl {
-        update_body.push_str("    local_player_controller = CCSPlayerController::get_local_player();\n");
+        update_body
+            .push_str("    local_player_controller = CCSPlayerController::get_local_player();\n");
     }
     if has_pawn {
         update_body.push_str("    local_player_pawn = CCSPlayerPawn::get_local_player();\n");
@@ -542,11 +552,8 @@ fn render_combined_module_h(
     let _ = writeln!(s, "namespace sdk::{} {{\n", module.ns_name);
 
     // Forward-declare every class in this module (+ any built-in helper target classes for client).
-    let mut all_local_fwds: BTreeSet<String> = module
-        .classes
-        .iter()
-        .map(|c| c.cpp_name.clone())
-        .collect();
+    let mut all_local_fwds: BTreeSet<String> =
+        module.classes.iter().map(|c| c.cpp_name.clone()).collect();
     if module.ns_name == "client" {
         for extra in [
             "CCSWeaponBaseVData",
@@ -573,13 +580,10 @@ fn render_combined_module_h(
 }
 
 /// Optional per-class header (`classes/modules/<mod>/<Class>.h`) when `--per-class-headers` is active.
-fn render_single_class_h(
-    cls: &Class,
-    lookup: &TypeLookup,
-    pat_map: &PatternRefMap,
-) -> String {
+fn render_single_class_h(cls: &Class, lookup: &TypeLookup, pat_map: &PatternRefMap) -> String {
     let mut deps = FieldDeps::default();
-    let mut rendered_fields: Vec<(&Field, RenderedFieldType)> = Vec::with_capacity(cls.fields.len());
+    let mut rendered_fields: Vec<(&Field, RenderedFieldType)> =
+        Vec::with_capacity(cls.fields.len());
 
     for f in &cls.fields {
         let rendered = render_field_type(&f.ty, &f.raw_type, &cls.module_ns, lookup, &mut deps);
@@ -607,7 +611,10 @@ fn render_single_class_h(
             _ => &[],
         };
         if !extra.is_empty() {
-            let entry = deps.forward_classes.entry("client".to_string()).or_default();
+            let entry = deps
+                .forward_classes
+                .entry("client".to_string())
+                .or_default();
             for &name in extra {
                 entry.insert(name.to_string());
             }
@@ -708,7 +715,11 @@ fn write_class_body(
 
     let _ = writeln!(s, "class {}{} {{", cls.cpp_name, base_clause);
     s.push_str("public:\n");
-    let _ = writeln!(s, "    static constexpr std::uint32_t k_size = 0x{:X};", cls.size);
+    let _ = writeln!(
+        s,
+        "    static constexpr std::uint32_t k_size = 0x{:X};",
+        cls.size
+    );
 
     if !rendered_fields.is_empty() {
         s.push('\n');
@@ -824,7 +835,11 @@ fn render_method(s: &mut String, m: &Method, pat_map: &PatternRefMap) {
         ""
     };
 
-    let _ = writeln!(s, "    {}{} {}({}){} {{", static_kw, m.ret, m.name, params, const_kw);
+    let _ = writeln!(
+        s,
+        "    {}{} {}({}){} {{",
+        static_kw, m.ret, m.name, params, const_kw
+    );
     match &m.kind {
         MethodKind::Virtual { index } => {
             if call_args.is_empty() {
@@ -857,7 +872,11 @@ fn render_method(s: &mut String, m: &Method, pat_map: &PatternRefMap) {
             rel32,
             extra_off,
         } => {
-            let _ = writeln!(s, "        using fn_t = {}(__fastcall*)({});", m.ret, fn_arg_types);
+            let _ = writeln!(
+                s,
+                "        using fn_t = {}(__fastcall*)({});",
+                m.ret, fn_arg_types
+            );
             let mod_esc = escape_cpp_str(module);
             let mod_pascal = module_pascal_ident(module);
             // Reference centralized Patterns::<Module>::<CONST>.data() whenever present!
@@ -925,7 +944,13 @@ fn render_field_type(
     let mut local_deps = FieldDeps::default();
     let mut had_unresolved_ptr = false;
 
-    match render_type_inner(ty, current_mod, lookup, &mut local_deps, &mut had_unresolved_ptr) {
+    match render_type_inner(
+        ty,
+        current_mod,
+        lookup,
+        &mut local_deps,
+        &mut had_unresolved_ptr,
+    ) {
         Some(cpp_type) => {
             for (m, set) in local_deps.forward_classes {
                 deps.forward_classes.entry(m).or_default().extend(set);
@@ -985,7 +1010,13 @@ fn render_type_inner(
         TypeExpr::Pointer(inner) => {
             let mut inner_deps = FieldDeps::default();
             let mut inner_unres = false;
-            match render_type_inner(inner, current_mod, lookup, &mut inner_deps, &mut inner_unres) {
+            match render_type_inner(
+                inner,
+                current_mod,
+                lookup,
+                &mut inner_deps,
+                &mut inner_unres,
+            ) {
                 Some(inner_cpp) => {
                     for (m, set) in inner_deps.forward_classes {
                         deps.forward_classes.entry(m).or_default().extend(set);

@@ -8,10 +8,7 @@ use std::time::Duration;
 
 use nsh_base::{button, input};
 use nsh_core::{
-    desktop::WindowAttributes,
-    element::desktop::window as app_window,
-    keymap::When,
-    prelude::*,
+    desktop::WindowAttributes, element::desktop::window as app_window, keymap::When, prelude::*,
 };
 
 use state::{GuiState, LogKind, LogLine, StatusKind, format_progress_line, verbosity_label};
@@ -229,8 +226,8 @@ fn params_panel(st: GuiState, stacked: bool) -> impl IntoElement {
         .child(
             view()
                 .w_full()
+                .h(px(30.0))
                 .px(px(8.0))
-                .py(px(4.0))
                 .bg(theme::BG_SURFACE)
                 .border_b_1()
                 .border_color(theme::BORDER)
@@ -245,199 +242,199 @@ fn params_panel(st: GuiState, stacked: bool) -> impl IntoElement {
                 .child(mono_text("AUTO-SAVE").text_color(theme::TEXT_MUTED)),
         )
         .child(
-            scroll()
-                .flex_1()
-                .min_h(px(0.0))
-                .child(
-                    view()
-                        .flex_col()
-                        .p(px(8.0))
-                        .gap(px(4.0))
-                        .child(section_header("-- TARGET & OUTPUT --"))
-                        .child(text_field_row(
-                            st,
-                            "-o --output",
-                            "input-output",
-                            "sdk",
-                            move || st.cfg.with(|c| c.output.display().to_string()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                if !trimmed.is_empty() {
-                                    st.update_cfg(|c| c.output = PathBuf::from(trimmed));
-                                }
-                            },
-                        ))
-                        .child(text_field_row(
-                            st,
-                            "-p --process-name",
-                            "input-process",
-                            "cs2.exe",
-                            move || st.cfg.with(|c| c.process_name.clone()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                if !trimmed.is_empty() {
-                                    st.update_cfg(|c| c.process_name = trimmed.to_string());
-                                    st.refresh_probe();
-                                }
-                            },
-                        ))
-                        .child(config_row(st))
-                        .child(section_header("-- SDK FLAGS --"))
-                        .child(toggle_row(
-                            st,
-                            "--header-only",
-                            "toggle-header-only",
-                            move || st.cfg.with(|c| c.header_only),
-                            move || st.update_cfg(|c| c.header_only = !c.header_only),
-                        ))
-                        .child(toggle_row(
-                            st,
-                            "--per-class-headers",
-                            "toggle-per-class",
-                            move || st.cfg.with(|c| c.per_class_headers),
-                            move || st.update_cfg(|c| c.per_class_headers = !c.per_class_headers),
-                        ))
-                        .child(toggle_row(
-                            st,
-                            "--no-vendor-logger",
-                            "toggle-no-vendor-logger",
-                            move || st.cfg.with(|c| !c.include_logger),
-                            move || st.update_cfg(|c| c.include_logger = !c.include_logger),
-                        ))
-                        .child(toggle_row(
-                            st,
-                            "--no-logging",
-                            "toggle-no-logging",
-                            move || st.cfg.with(|c| !c.enable_logging),
-                            move || st.update_cfg(|c| c.enable_logging = !c.enable_logging),
-                        ))
-                        .child(section_header("-- PIPELINE --"))
-                        .child(toggle_row(
-                            st,
-                            "--skip-offsets",
-                            "toggle-skip-offsets",
-                            move || st.cfg.with(|c| c.skip_offsets),
-                            move || st.update_cfg(|c| c.skip_offsets = !c.skip_offsets),
-                        ))
-                        .child(toggle_row(
-                            st,
-                            "--skip-patterns",
-                            "toggle-skip-patterns",
-                            move || st.cfg.with(|c| c.skip_patterns),
-                            move || st.update_cfg(|c| c.skip_patterns = !c.skip_patterns),
-                        ))
-                        .child(toggle_row(
-                            st,
-                            "--no-sound",
-                            "toggle-no-sound",
-                            move || st.cfg.with(|c| !c.sound),
-                            move || st.update_cfg(|c| c.sound = !c.sound),
-                        ))
-                        .child(verbosity_row(st))
-                        .child(section_header("-- CUSTOM FILES --"))
-                        .child(text_field_row(
-                            st,
-                            "--overrides",
-                            "input-overrides",
-                            "overrides.toml",
-                            move || st.cfg.with(|c| c.overrides.display().to_string()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                if !trimmed.is_empty() {
-                                    st.update_cfg(|c| c.overrides = PathBuf::from(trimmed));
-                                }
-                            },
-                        ))
-                        .child(text_field_row(
-                            st,
-                            "--names-lock",
-                            "input-names-lock",
-                            "names.lock.toml",
-                            move || st.cfg.with(|c| c.names_lock.display().to_string()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                if !trimmed.is_empty() {
-                                    st.update_cfg(|c| c.names_lock = PathBuf::from(trimmed));
-                                }
-                            },
-                        ))
-                        .child(text_field_row(
-                            st,
-                            "--methods",
-                            "input-methods",
-                            "methods.toml",
-                            move || st.cfg.with(|c| c.methods.display().to_string()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                if !trimmed.is_empty() {
-                                    st.update_cfg(|c| c.methods = PathBuf::from(trimmed));
-                                }
-                            },
-                        ))
-                        .child(text_field_row(
-                            st,
-                            "--previous",
-                            "input-previous",
-                            "<output>/.state",
-                            move || {
-                                st.cfg.with(|c| {
-                                    c.previous
-                                        .as_ref()
-                                        .map(|p| p.display().to_string())
-                                        .unwrap_or_default()
-                                })
-                            },
-                            move |v| {
-                                let trimmed = v.trim();
-                                st.update_cfg(|c| {
-                                    c.previous = if trimmed.is_empty() {
-                                        None
-                                    } else {
-                                        Some(PathBuf::from(trimmed))
-                                    };
-                                });
-                            },
-                        ))
-                        .child(section_header("-- MEMFLOW --"))
-                        .child(text_field_row(
-                            st,
-                            "-c --connector",
-                            "input-connector",
-                            "native",
-                            move || st.cfg.with(|c| c.connector.clone().unwrap_or_default()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                st.update_cfg(|c| {
-                                    c.connector = if trimmed.is_empty() {
-                                        None
-                                    } else {
-                                        Some(trimmed.to_string())
-                                    };
-                                });
-                            },
-                        ))
-                        .child(text_field_row(
-                            st,
-                            "-a --connector-args",
-                            "input-connector-args",
-                            "none",
-                            move || st.cfg.with(|c| c.connector_args.clone().unwrap_or_default()),
-                            move |v| {
-                                let trimmed = v.trim();
-                                st.update_cfg(|c| {
-                                    c.connector_args = if trimmed.is_empty() {
-                                        None
-                                    } else {
-                                        Some(trimmed.to_string())
-                                    };
-                                });
-                            },
-                        )),
-                ),
+            scroll().flex_1().min_h(px(0.0)).child(
+                view()
+                    .flex_col()
+                    .p(px(8.0))
+                    .gap(px(4.0))
+                    .child(section_header("-- TARGET & OUTPUT --"))
+                    .child(text_field_row(
+                        st,
+                        "-o --output",
+                        "input-output",
+                        "sdk",
+                        move || st.cfg.with(|c| c.output.display().to_string()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            if !trimmed.is_empty() {
+                                st.update_cfg(|c| c.output = PathBuf::from(trimmed));
+                            }
+                        },
+                    ))
+                    .child(text_field_row(
+                        st,
+                        "-p --process-name",
+                        "input-process",
+                        "cs2.exe",
+                        move || st.cfg.with(|c| c.process_name.clone()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            if !trimmed.is_empty() {
+                                st.update_cfg(|c| c.process_name = trimmed.to_string());
+                                st.refresh_probe();
+                            }
+                        },
+                    ))
+                    .child(config_row(st))
+                    .child(section_header("-- SDK FLAGS --"))
+                    .child(toggle_row(
+                        st,
+                        "--header-only",
+                        "toggle-header-only",
+                        move || st.cfg.with(|c| c.header_only),
+                        move || st.update_cfg(|c| c.header_only = !c.header_only),
+                    ))
+                    .child(toggle_row(
+                        st,
+                        "--per-class-headers",
+                        "toggle-per-class",
+                        move || st.cfg.with(|c| c.per_class_headers),
+                        move || st.update_cfg(|c| c.per_class_headers = !c.per_class_headers),
+                    ))
+                    .child(toggle_row(
+                        st,
+                        "--no-vendor-logger",
+                        "toggle-no-vendor-logger",
+                        move || st.cfg.with(|c| !c.include_logger),
+                        move || st.update_cfg(|c| c.include_logger = !c.include_logger),
+                    ))
+                    .child(toggle_row(
+                        st,
+                        "--no-logging",
+                        "toggle-no-logging",
+                        move || st.cfg.with(|c| !c.enable_logging),
+                        move || st.update_cfg(|c| c.enable_logging = !c.enable_logging),
+                    ))
+                    .child(section_header("-- PIPELINE --"))
+                    .child(toggle_row(
+                        st,
+                        "--skip-offsets",
+                        "toggle-skip-offsets",
+                        move || st.cfg.with(|c| c.skip_offsets),
+                        move || st.update_cfg(|c| c.skip_offsets = !c.skip_offsets),
+                    ))
+                    .child(toggle_row(
+                        st,
+                        "--skip-patterns",
+                        "toggle-skip-patterns",
+                        move || st.cfg.with(|c| c.skip_patterns),
+                        move || st.update_cfg(|c| c.skip_patterns = !c.skip_patterns),
+                    ))
+                    .child(toggle_row(
+                        st,
+                        "--no-sound",
+                        "toggle-no-sound",
+                        move || st.cfg.with(|c| !c.sound),
+                        move || st.update_cfg(|c| c.sound = !c.sound),
+                    ))
+                    .child(verbosity_row(st))
+                    .child(section_header("-- CUSTOM FILES --"))
+                    .child(text_field_row(
+                        st,
+                        "--overrides",
+                        "input-overrides",
+                        "overrides.toml",
+                        move || st.cfg.with(|c| c.overrides.display().to_string()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            if !trimmed.is_empty() {
+                                st.update_cfg(|c| c.overrides = PathBuf::from(trimmed));
+                            }
+                        },
+                    ))
+                    .child(text_field_row(
+                        st,
+                        "--names-lock",
+                        "input-names-lock",
+                        "names.lock.toml",
+                        move || st.cfg.with(|c| c.names_lock.display().to_string()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            if !trimmed.is_empty() {
+                                st.update_cfg(|c| c.names_lock = PathBuf::from(trimmed));
+                            }
+                        },
+                    ))
+                    .child(text_field_row(
+                        st,
+                        "--methods",
+                        "input-methods",
+                        "methods.toml",
+                        move || st.cfg.with(|c| c.methods.display().to_string()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            if !trimmed.is_empty() {
+                                st.update_cfg(|c| c.methods = PathBuf::from(trimmed));
+                            }
+                        },
+                    ))
+                    .child(text_field_row(
+                        st,
+                        "--previous",
+                        "input-previous",
+                        "<output>/.state",
+                        move || {
+                            st.cfg.with(|c| {
+                                c.previous
+                                    .as_ref()
+                                    .map(|p| p.display().to_string())
+                                    .unwrap_or_default()
+                            })
+                        },
+                        move |v| {
+                            let trimmed = v.trim();
+                            st.update_cfg(|c| {
+                                c.previous = if trimmed.is_empty() {
+                                    None
+                                } else {
+                                    Some(PathBuf::from(trimmed))
+                                };
+                            });
+                        },
+                    ))
+                    .child(section_header("-- MEMFLOW --"))
+                    .child(text_field_row(
+                        st,
+                        "-c --connector",
+                        "input-connector",
+                        "native",
+                        move || st.cfg.with(|c| c.connector.clone().unwrap_or_default()),
+                        move |v| {
+                            let trimmed = v.trim();
+                            st.update_cfg(|c| {
+                                c.connector = if trimmed.is_empty() {
+                                    None
+                                } else {
+                                    Some(trimmed.to_string())
+                                };
+                            });
+                        },
+                    ))
+                    .child(text_field_row(
+                        st,
+                        "-a --connector-args",
+                        "input-connector-args",
+                        "none",
+                        move || {
+                            st.cfg
+                                .with(|c| c.connector_args.clone().unwrap_or_default())
+                        },
+                        move |v| {
+                            let trimmed = v.trim();
+                            st.update_cfg(|c| {
+                                c.connector_args = if trimmed.is_empty() {
+                                    None
+                                } else {
+                                    Some(trimmed.to_string())
+                                };
+                            });
+                        },
+                    )),
+            ),
         );
 
     if stacked {
-        panel.w_full().h(px(260.0))
+        panel.w_full().flex_1().min_h(px(120.0))
     } else {
         panel.w(px(360.0)).min_w(px(280.0)).h_full()
     }
@@ -467,9 +464,9 @@ fn log_panel(st: GuiState) -> impl IntoElement {
         .child(
             view()
                 .w_full()
+                .h(px(30.0))
                 .px(px(8.0))
-                .py(px(4.0))
-                .bg(theme::BG_MAIN)
+                .bg(theme::BG_SURFACE)
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex_row()
@@ -487,22 +484,31 @@ fn log_panel(st: GuiState) -> impl IntoElement {
                                 .font_weight(FontWeight::BOLD),
                         )
                         .child(
-                            text(move || format!("{} lines", filtered.with(|v| v.len())))
-                                .font_family(theme::FONT_FAMILY)
-                                .text_size(px(theme::FONT_SIZE))
-                                .line_height(theme::line_height())
-                                .text_color(theme::TEXT_MUTED),
+                            text(move || {
+                                let n = filtered.with(|v| v.len());
+                                if n == 1 {
+                                    "1 line".to_string()
+                                } else {
+                                    format!("{n} lines")
+                                }
+                            })
+                            .font_family(theme::FONT_FAMILY)
+                            .text_size(px(theme::FONT_SIZE))
+                            .line_height(theme::line_height())
+                            .text_color(theme::TEXT_MUTED),
                         ),
                 )
                 .child(
                     button()
                         .test_id("btn-log-filter")
+                        .h(px(22.0))
                         .px(px(6.0))
-                        .py(px(1.0))
-                        .bg(theme::BG_SURFACE)
+                        .bg(theme::BG_MAIN)
                         .border_1()
                         .border_color(theme::BORDER)
                         .rounded_none()
+                        .items_center()
+                        .justify_center()
                         .hover(|s| s.border_color(theme::TEXT_SECONDARY))
                         .focus_visible(|s| s.border_color(theme::ACCENT))
                         .on_press(move || st.cycle_log_filter())
@@ -545,23 +551,13 @@ fn log_panel(st: GuiState) -> impl IntoElement {
                     }),
                 ),
         )
-        .child(
-            scroll()
-                .flex_1()
-                .min_h(px(0.0))
-                .bg(theme::BG_LOG)
-                .child(
-                    view()
-                        .flex_col()
-                        .w_full()
-                        .p(px(8.0))
-                        .child(each(
-                            filtered,
-                            |item: &LogLine| item.id,
-                            |item, _| log_row(item),
-                        )),
-                ),
-        )
+        .child(scroll().flex_1().min_h(px(0.0)).bg(theme::BG_LOG).child(
+            view().flex_col().w_full().p(px(8.0)).child(each(
+                filtered,
+                |item: &LogLine| item.id,
+                |item, _| log_row(item),
+            )),
+        ))
 }
 
 fn log_row(item: ReadSignal<LogLine>) -> impl IntoElement {
@@ -579,7 +575,9 @@ fn log_row(item: ReadSignal<LogLine>) -> impl IntoElement {
     };
 
     let line = match entry.detail {
-        Some(detail) if !detail.is_empty() => format!("{} {}  {}", entry.prefix, entry.text, detail),
+        Some(detail) if !detail.is_empty() => {
+            format!("{} {}  {}", entry.prefix, entry.text, detail)
+        }
         _ => format!("{} {}", entry.prefix, entry.text),
     };
 
@@ -593,11 +591,20 @@ fn log_row(item: ReadSignal<LogLine>) -> impl IntoElement {
                 .font_family(theme::FONT_FAMILY)
                 .text_size(px(theme::FONT_SIZE))
                 .line_height(theme::line_height())
-                .text_color(if matches!(entry.kind, LogKind::Section | LogKind::DoneOk | LogKind::DoneErr | LogKind::Warn | LogKind::Err) {
-                    prefix_color
-                } else {
-                    text_color
-                }),
+                .text_color(
+                    if matches!(
+                        entry.kind,
+                        LogKind::Section
+                            | LogKind::DoneOk
+                            | LogKind::DoneErr
+                            | LogKind::Warn
+                            | LogKind::Err
+                    ) {
+                        prefix_color
+                    } else {
+                        text_color
+                    },
+                ),
         )
 }
 
@@ -664,22 +671,26 @@ fn action_button(
     button()
         .test_id(tid)
         .disabled(disabled)
+        .h(px(24.0))
         .px(px(8.0))
-        .py(px(2.0))
-        .min_h(px(theme::ROW_HEIGHT))
         .bg(theme::BG_SURFACE)
         .border_1()
         .border_color(move || if disabled() { theme::BORDER } else { fg })
         .rounded_none()
+        .items_center()
+        .justify_center()
         .hover(move |s| {
-            s.bg(theme::BG_MAIN)
-                .border_color(move || if disabled() { theme::BORDER } else { theme::ACCENT })
+            s.bg(theme::BG_MAIN).border_color(move || {
+                if disabled() {
+                    theme::BORDER
+                } else {
+                    theme::ACCENT
+                }
+            })
         })
         .focus_visible(|s| s.border_color(theme::ACCENT).bg(theme::BG_SURFACE))
         .on_press(on_click)
-        .child(
-            mono_text(label).text_color(move || if disabled() { theme::BORDER } else { fg }),
-        )
+        .child(mono_text(label).text_color(move || if disabled() { theme::BORDER } else { fg }))
 }
 
 fn toggle_row(
@@ -774,7 +785,7 @@ fn config_row(st: GuiState) -> impl IntoElement {
                     input()
                         .test_id("input-config")
                         .flex_1()
-                        .min_h(px(theme::ROW_HEIGHT))
+                        .h(px(24.0))
                         .px(px(6.0))
                         .py(px(2.0))
                         .bg(theme::BG_SURFACE)
@@ -789,7 +800,10 @@ fn config_row(st: GuiState) -> impl IntoElement {
                         .placeholder_color(theme::BORDER)
                         .caret_color(theme::ACCENT)
                         .selection_color(theme::BORDER)
-                        .focus(|s| s.border_color(theme::ACCENT).text_color(theme::TEXT_PRIMARY))
+                        .focus(|s| {
+                            s.border_color(theme::ACCENT)
+                                .text_color(theme::TEXT_PRIMARY)
+                        })
                         .readonly(move || st.running.get())
                         .value(move || st.cfg_path.get())
                         .on_change(move |v: &str| st.cfg_path.set(v.to_string()))
@@ -822,7 +836,7 @@ fn text_field_row(
             input()
                 .test_id(tid)
                 .w_full()
-                .min_h(px(theme::ROW_HEIGHT))
+                .h(px(24.0))
                 .px(px(6.0))
                 .py(px(2.0))
                 .bg(theme::BG_SURFACE)
@@ -837,7 +851,10 @@ fn text_field_row(
                 .placeholder_color(theme::BORDER)
                 .caret_color(theme::ACCENT)
                 .selection_color(theme::BORDER)
-                .focus(|s| s.border_color(theme::ACCENT).text_color(theme::TEXT_PRIMARY))
+                .focus(|s| {
+                    s.border_color(theme::ACCENT)
+                        .text_color(theme::TEXT_PRIMARY)
+                })
                 .readonly(move || st.running.get())
                 .value(get_val)
                 .on_change(on_set),

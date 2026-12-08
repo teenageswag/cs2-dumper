@@ -49,7 +49,12 @@ pub struct ProtoField {
 }
 
 /// Modules known to carry generated protobuf message tables.
-const MODULES: &[&str] = &["client.dll", "engine2.dll", "networksystem.dll", "server.dll"];
+const MODULES: &[&str] = &[
+    "client.dll",
+    "engine2.dll",
+    "networksystem.dll",
+    "server.dll",
+];
 
 const HEADER_ENTRIES: i64 = 6; // has_bits, metadata, ext, oneof, weak, inlined
 
@@ -60,7 +65,7 @@ pub fn protobufs<P: Process + MemoryView>(process: &mut P) -> Result<ProtobufMap
             Ok(m) => m,
             Err(_) => continue,
         };
-        let base: u64 = module.base.to_umem() as u64;
+        let base: u64 = module.base.to_umem();
         let buf = match process.read_raw(module.base, module.size as _).data_part() {
             Ok(b) => b,
             Err(_) => continue,
@@ -76,13 +81,15 @@ pub fn protobufs<P: Process + MemoryView>(process: &mut P) -> Result<ProtobufMap
 }
 
 fn rd_u32(buf: &[u8], rva: usize) -> Option<u32> {
-    buf.get(rva..rva + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+    buf.get(rva..rva + 4)
+        .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
 }
 fn rd_i32(buf: &[u8], rva: usize) -> Option<i32> {
     rd_u32(buf, rva).map(|v| v as i32)
 }
 fn rd_u64(buf: &[u8], rva: usize) -> Option<u64> {
-    buf.get(rva..rva + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+    buf.get(rva..rva + 8)
+        .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
 }
 /// Convert an in-image VA pointer to a buffer RVA, if it lands inside the module.
 fn va_to_rva(va: u64, base: u64, len: usize) -> Option<usize> {
@@ -98,18 +105,20 @@ fn scan_module(buf: &[u8], base: u64) -> Vec<ProtoMessage> {
     let mut blob_vas: BTreeMap<u64, ()> = BTreeMap::new();
     let mut i = 0usize;
     while i + 2 < buf.len() {
-        if buf[i] == 0x0A {
-            if let Some((name_len, hdr)) = read_varint(buf, i + 1) {
-                let name_start = i + 1 + hdr;
-                let name_end = name_start + name_len as usize;
-                if name_len > 3
-                    && name_len < 128
-                    && name_end <= buf.len()
-                    && buf[name_start..name_end].ends_with(b".proto")
-                    && buf[name_start..name_end].iter().all(|&c| c.is_ascii_graphic())
-                {
-                    blob_vas.insert(base + i as u64, ());
-                }
+        if buf[i] == 0x0A
+            && let Some((name_len, hdr)) = read_varint(buf, i + 1)
+        {
+            let name_start = i + 1 + hdr;
+            let name_end = name_start + name_len as usize;
+            if name_len > 3
+                && name_len < 128
+                && name_end <= buf.len()
+                && buf[name_start..name_end].ends_with(b".proto")
+                && buf[name_start..name_end]
+                    .iter()
+                    .all(|&c| c.is_ascii_graphic())
+            {
+                blob_vas.insert(base + i as u64, ());
             }
         }
         i += 1;
@@ -126,13 +135,14 @@ fn scan_module(buf: &[u8], base: u64) -> Vec<ProtoMessage> {
     let mut p = 0usize;
     while p + 8 <= buf.len() {
         let val = u64::from_le_bytes(buf[p..p + 8].try_into().unwrap());
-        if p >= 8 && blob_vas.contains_key(&val) && !done.contains(&val) {
-            if let Some(file) = parse_descriptor_table(buf, base, p - 8) {
-                if !file.is_empty() {
-                    done.insert(val);
-                    messages.extend(file);
-                }
-            }
+        if p >= 8
+            && blob_vas.contains_key(&val)
+            && !done.contains(&val)
+            && let Some(file) = parse_descriptor_table(buf, base, p - 8)
+            && !file.is_empty()
+        {
+            done.insert(val);
+            messages.extend(file);
         }
         p += 8;
     }
@@ -332,7 +342,10 @@ fn parse_descriptor_proto(buf: &[u8], prefix: &str, out: &mut Vec<PMessage>) {
     } else {
         format!("{prefix}_{name}")
     };
-    out.push(PMessage { name: full.clone(), fields });
+    out.push(PMessage {
+        name: full.clone(),
+        fields,
+    });
     for n in nested {
         parse_descriptor_proto(n, &full, out);
     }

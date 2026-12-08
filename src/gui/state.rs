@@ -103,6 +103,12 @@ pub struct GuiState {
     cancel_token: Stored<Option<CancelToken>>,
 }
 
+impl Default for GuiState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GuiState {
     pub fn new() -> Self {
         let default_path = AppConfig::default_path();
@@ -159,7 +165,12 @@ impl GuiState {
         let path = PathBuf::from(trimmed);
         let cfg = self.cfg.get_untracked();
         if let Err(e) = cfg.save(&path) {
-            self.push_log(LogKind::Warn, "WRN", format!("config save failed: {e}"), None);
+            self.push_log(
+                LogKind::Warn,
+                "WRN",
+                format!("config save failed: {e}"),
+                None,
+            );
         }
     }
 
@@ -182,7 +193,12 @@ impl GuiState {
                     self.status_kind.set(StatusKind::Ok);
                     self.status_text.set(format!("LOADED {}", path.display()));
                 });
-                self.push_log(LogKind::Ok, "OK", format!("loaded config {}", path.display()), None);
+                self.push_log(
+                    LogKind::Ok,
+                    "OK",
+                    format!("loaded config {}", path.display()),
+                    None,
+                );
                 self.refresh_probe_for(proc_name);
             }
             Err(e) => {
@@ -190,7 +206,12 @@ impl GuiState {
                     self.status_kind.set(StatusKind::Err);
                     self.status_text.set(format!("CONFIG ERROR: {e}"));
                 });
-                self.push_log(LogKind::Err, "ERR", format!("config load failed: {e}"), None);
+                self.push_log(
+                    LogKind::Err,
+                    "ERR",
+                    format!("config load failed: {e}"),
+                    None,
+                );
             }
         }
     }
@@ -217,15 +238,21 @@ impl GuiState {
     fn refresh_probe_for(&self, proc_name: String) {
         let proc_sig = self.proc_status;
         spawn(async move {
-            if let Ok(status) = blocking(move || process_probe::probe_process(&proc_name)).await {
-                if proc_sig.get_untracked() != status {
-                    proc_sig.set(status);
-                }
+            if let Ok(status) = blocking(move || process_probe::probe_process(&proc_name)).await
+                && proc_sig.get_untracked() != status
+            {
+                proc_sig.set(status);
             }
         });
     }
 
-    pub fn push_log(&self, kind: LogKind, prefix: &'static str, text: String, detail: Option<String>) {
+    pub fn push_log(
+        &self,
+        kind: LogKind,
+        prefix: &'static str,
+        text: String,
+        detail: Option<String>,
+    ) {
         let id = self.next_log_id.with(|n| {
             let cur = *n;
             *n += 1;
@@ -298,7 +325,11 @@ impl GuiState {
             }
             DumpEvent::Done { ok, msg } => {
                 self.push_log(
-                    if ok { LogKind::DoneOk } else { LogKind::DoneErr },
+                    if ok {
+                        LogKind::DoneOk
+                    } else {
+                        LogKind::DoneErr
+                    },
                     if ok { "OK" } else { "ERR" },
                     msg,
                     None,
@@ -420,7 +451,12 @@ impl GuiState {
                         state.status_kind.set(StatusKind::Warn);
                         state.status_text.set("CANCELLED".to_string());
                     });
-                    state.push_log(LogKind::Warn, "WRN", "operation cancelled by user".to_string(), None);
+                    state.push_log(
+                        LogKind::Warn,
+                        "WRN",
+                        "operation cancelled by user".to_string(),
+                        None,
+                    );
                 }
                 Ok(Err(err)) => {
                     let detail = format!("{err:#}");
@@ -466,7 +502,12 @@ impl GuiState {
                 self.status_kind.set(StatusKind::Warn);
                 self.status_text.set("CANCELLING...".to_string());
             });
-            self.push_log(LogKind::Warn, "WRN", "cancellation requested".to_string(), None);
+            self.push_log(
+                LogKind::Warn,
+                "WRN",
+                "cancellation requested".to_string(),
+                None,
+            );
         }
     }
 }
@@ -496,11 +537,7 @@ pub fn format_progress_line(
     if total > 0 {
         let ratio = (done as f32 / total as f32).clamp(0.0, 1.0);
         let filled = ((ratio * BAR_WIDTH as f32).round() as usize).min(BAR_WIDTH);
-        let bar = format!(
-            "[{}{}]",
-            "#".repeat(filled),
-            "-".repeat(BAR_WIDTH - filled)
-        );
+        let bar = format!("[{}{}]", "#".repeat(filled), "-".repeat(BAR_WIDTH - filled));
         if label.is_empty() {
             format!("{bar} {:5.1}% {done}/{total}", ratio * 100.0)
         } else {

@@ -188,7 +188,8 @@ pub fn diagnose_schemas<P: Process + MemoryView>(process: &mut P) -> Result<Sche
         });
 
         let gs_ptr = type_scope.global_scope;
-        if !gs_ptr.is_null() && seen_globals.insert(gs_ptr.address().to_umem())
+        if !gs_ptr.is_null()
+            && seen_globals.insert(gs_ptr.address().to_umem())
             && let Ok(gs) = process.read_ptr(gs_ptr).data_part()
         {
             let gs_name = read_scope_name(&gs);
@@ -469,11 +470,17 @@ fn read_class_binding_fields(
             continue;
         }
 
-        let name = match mem.read_utf8_lossy(field.name.address(), MAX_IDENT_LEN).data_part() {
+        let name = match mem
+            .read_utf8_lossy(field.name.address(), MAX_IDENT_LEN)
+            .data_part()
+        {
             Ok(n) if !n.is_empty() => n,
             Ok(_) => continue,
             Err(e) => {
-                warn!("skipping field #{} with unreadable name in {}: {}", i, class_name, e);
+                warn!(
+                    "skipping field #{} with unreadable name in {}: {}",
+                    i, class_name, e
+                );
                 continue;
             }
         };
@@ -481,7 +488,10 @@ fn read_class_binding_fields(
         let r#type = match mem.read_ptr(field.r#type).data_part() {
             Ok(t) => t,
             Err(e) => {
-                warn!("skipping field {}::{} with unreadable SchemaType: {}", class_name, name, e);
+                warn!(
+                    "skipping field {}::{} with unreadable SchemaType: {}",
+                    class_name, name, e
+                );
                 continue;
             }
         };
@@ -494,7 +504,10 @@ fn read_class_binding_fields(
         {
             Ok(t) => t.trim().to_string(),
             Err(e) => {
-                warn!("skipping field {}::{} with unreadable type name: {}", class_name, name, e);
+                warn!(
+                    "skipping field {}::{} with unreadable type name: {}",
+                    class_name, name, e
+                );
                 continue;
             }
         };
@@ -647,16 +660,25 @@ fn read_enum_binding_members(
         let r#enum = match mem.read_ptr(binding.enumerators.at(i as _)).data_part() {
             Ok(e) => e,
             Err(e) => {
-                warn!("skipping unreadable enumerator #{} in {}: {}", i, enum_name, e);
+                warn!(
+                    "skipping unreadable enumerator #{} in {}: {}",
+                    i, enum_name, e
+                );
                 continue;
             }
         };
 
-        let name = match mem.read_utf8_lossy(r#enum.name.address(), MAX_IDENT_LEN).data_part() {
+        let name = match mem
+            .read_utf8_lossy(r#enum.name.address(), MAX_IDENT_LEN)
+            .data_part()
+        {
             Ok(n) if !n.is_empty() => n,
             Ok(_) => continue,
             Err(e) => {
-                warn!("skipping enumerator #{} with unreadable name in {}: {}", i, enum_name, e);
+                warn!(
+                    "skipping enumerator #{} with unreadable name in {}: {}",
+                    i, enum_name, e
+                );
                 continue;
             }
         };

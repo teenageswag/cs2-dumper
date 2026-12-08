@@ -157,11 +157,7 @@ CSGO_INPUT_LINKAGE QAngle* CCSGOInput::get_view_angles(int split_screen_slot) no
     }
 }
 
-fn emit_user_cmd(
-    files: &mut BTreeMap<String, String>,
-    pat_map: &PatternRefMap,
-    header_only: bool,
-) {
+fn emit_user_cmd(files: &mut BTreeMap<String, String>, pat_map: &PatternRefMap, header_only: bool) {
     let add_alloc_pat = pattern_data_expr(
         pat_map,
         "Client",

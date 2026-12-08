@@ -201,8 +201,11 @@ fn emit_input_system(
     pat_map: &PatternRefMap,
     header_only: bool,
 ) {
-    let rel_mouse_pat =
-        pattern_data_expr(pat_map, "InputSystem", &["RelativeMouseMode", "SetRelativeMouseMode"]);
+    let rel_mouse_pat = pattern_data_expr(
+        pat_map,
+        "InputSystem",
+        &["RelativeMouseMode", "SetRelativeMouseMode"],
+    );
 
     // Dynamically resolved vtable slot if present on CInputSystem from VTableMap.
     let rel_mouse_slot = interfaces
@@ -445,7 +448,8 @@ fn emit_core_interfaces_registry(
             "    if (!schema_system || !engine_client || !input_system || !convar || !csgo_input) {\n",
         );
     } else {
-        impl_s.push_str("    if (!schema_system || !engine_client || !input_system || !convar) {\n");
+        impl_s
+            .push_str("    if (!schema_system || !engine_client || !input_system || !convar) {\n");
     }
     impl_s.push_str("        SDK_LOG_ERROR(\"Required game interfaces are unavailable\");\n");
     impl_s.push_str("        return false;\n");
@@ -456,7 +460,9 @@ fn emit_core_interfaces_registry(
 
     impl_s.push_str("IFACES_LINKAGE bool Interfaces::is_ready() noexcept {\n");
     if check_csgo {
-        impl_s.push_str("    return schema_system && engine_client && input_system && convar && csgo_input;\n");
+        impl_s.push_str(
+            "    return schema_system && engine_client && input_system && convar && csgo_input;\n",
+        );
     } else {
         impl_s.push_str("    return schema_system && engine_client && input_system && convar;\n");
     }
@@ -506,7 +512,10 @@ fn render_all_interfaces_h(interfaces: &[SdkInterface]) -> String {
 
     let mut by_mod: BTreeMap<&str, Vec<&SdkInterface>> = BTreeMap::new();
     for iface in interfaces {
-        by_mod.entry(iface.module_ns.as_str()).or_default().push(iface);
+        by_mod
+            .entry(iface.module_ns.as_str())
+            .or_default()
+            .push(iface);
     }
 
     for (mod_ns, list) in by_mod {

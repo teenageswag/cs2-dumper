@@ -24,8 +24,8 @@ use super::type_parser::{is_cpp_keyword, sanitize_cpp_ident};
 
 /// Hungarian prefixes ordered longest-first so multi-char prefixes match before single-char ones.
 const HUNGARIAN_PREFIXES: &[&str] = &[
-    "isz", "vec", "ang", "arr", "pch", "psz", "fl", "sz", "nt", "un", "ui", "ul", "ub", "us",
-    "ch", "rt", "ms", "i", "n", "b", "h", "p", "u", "e", "s", "v", "q", "f",
+    "isz", "vec", "ang", "arr", "pch", "psz", "fl", "sz", "nt", "un", "ui", "ul", "ub", "us", "ch",
+    "rt", "ms", "i", "n", "b", "h", "p", "u", "e", "s", "v", "q", "f",
 ];
 
 /// Manual accessor overrides loaded from `overrides.toml`.
@@ -58,7 +58,13 @@ impl NameOverrides {
         Self::load_toml_str(&content)
     }
 
-    pub fn lookup(&self, module_raw: &str, module_ns: &str, class_raw: &str, field_raw: &str) -> Option<&str> {
+    pub fn lookup(
+        &self,
+        module_raw: &str,
+        module_ns: &str,
+        class_raw: &str,
+        field_raw: &str,
+    ) -> Option<&str> {
         for key in [
             format!("{}::{}::{}", module_raw, class_raw, field_raw),
             format!("{}::{}::{}", module_ns, class_raw, field_raw),
@@ -103,7 +109,13 @@ impl NamesLock {
         Self::load_toml_str(&content)
     }
 
-    pub fn lookup(&self, module_raw: &str, module_ns: &str, class_raw: &str, field_raw: &str) -> Option<&str> {
+    pub fn lookup(
+        &self,
+        module_raw: &str,
+        module_ns: &str,
+        class_raw: &str,
+        field_raw: &str,
+    ) -> Option<&str> {
         let raw_key = format!("{}::{}::{}", module_raw, class_raw, field_raw);
         if let Some(v) = self.entries.get(&raw_key) {
             return Some(v.as_str());
@@ -369,7 +381,10 @@ mod tests {
 
     #[test]
     fn strips_hungarian_prefixes_and_formats_snake_case() {
-        assert_eq!(derive_accessor_name("m_flFlashDuration"), "get_flash_duration");
+        assert_eq!(
+            derive_accessor_name("m_flFlashDuration"),
+            "get_flash_duration"
+        );
         assert_eq!(derive_accessor_name("m_ArmorValue"), "get_armor_value");
         assert_eq!(derive_accessor_name("m_bIsScoped"), "is_scoped");
         assert_eq!(derive_accessor_name("m_bHasHelmet"), "has_helmet");
@@ -381,26 +396,56 @@ mod tests {
         assert_eq!(derive_accessor_name("m_iHealth"), "get_health");
         assert_eq!(derive_accessor_name("m_nTickBase"), "get_tick_base");
         assert_eq!(derive_accessor_name("m_hActiveWeapon"), "get_active_weapon");
-        assert_eq!(derive_accessor_name("m_pGameSceneNode"), "get_game_scene_node");
+        assert_eq!(
+            derive_accessor_name("m_pGameSceneNode"),
+            "get_game_scene_node"
+        );
         assert_eq!(derive_accessor_name("m_uFlags"), "get_flags");
         assert_eq!(derive_accessor_name("m_eState"), "get_state");
         assert_eq!(derive_accessor_name("m_sLabel"), "get_label");
         assert_eq!(derive_accessor_name("m_iMVPs"), "get_mvps");
-        assert_eq!(derive_accessor_name("m_iMusicKitMVPs"), "get_music_kit_mvps");
+        assert_eq!(
+            derive_accessor_name("m_iMusicKitMVPs"),
+            "get_music_kit_mvps"
+        );
         assert_eq!(derive_accessor_name("m_unWeaponHash"), "get_weapon_hash");
-        assert_eq!(derive_accessor_name("m_uiAbandonRecordedReason"), "get_abandon_recorded_reason");
-        assert_eq!(derive_accessor_name("m_vRagdollDamageForce"), "get_ragdoll_damage_force");
-        assert_eq!(derive_accessor_name("m_qDeathEyeAngles"), "get_death_eye_angles");
-        assert_eq!(derive_accessor_name("m_fMolotovDamageTime"), "get_molotov_damage_time");
-        assert_eq!(derive_accessor_name("m_arrOldEyeAngles"), "get_old_eye_angles");
-        assert_eq!(derive_accessor_name("m_bCanControlObservedBot"), "can_control_observed_bot");
-        assert_eq!(derive_accessor_name("m_bShouldAutobuyDMWeapons"), "should_autobuy_dm_weapons");
+        assert_eq!(
+            derive_accessor_name("m_uiAbandonRecordedReason"),
+            "get_abandon_recorded_reason"
+        );
+        assert_eq!(
+            derive_accessor_name("m_vRagdollDamageForce"),
+            "get_ragdoll_damage_force"
+        );
+        assert_eq!(
+            derive_accessor_name("m_qDeathEyeAngles"),
+            "get_death_eye_angles"
+        );
+        assert_eq!(
+            derive_accessor_name("m_fMolotovDamageTime"),
+            "get_molotov_damage_time"
+        );
+        assert_eq!(
+            derive_accessor_name("m_arrOldEyeAngles"),
+            "get_old_eye_angles"
+        );
+        assert_eq!(
+            derive_accessor_name("m_bCanControlObservedBot"),
+            "can_control_observed_bot"
+        );
+        assert_eq!(
+            derive_accessor_name("m_bShouldAutobuyDMWeapons"),
+            "should_autobuy_dm_weapons"
+        );
     }
 
     #[test]
     fn preserves_non_prefix_lowercase_words() {
         assert_eq!(derive_accessor_name("m_steamID"), "get_steam_id");
-        assert_eq!(derive_accessor_name("m_entitySpottedState"), "get_entity_spotted_state");
+        assert_eq!(
+            derive_accessor_name("m_entitySpottedState"),
+            "get_entity_spotted_state"
+        );
         assert_eq!(derive_accessor_name("m_isScoped"), "is_scoped");
         assert_eq!(derive_accessor_name("m_hasDefuser"), "has_defuser");
     }

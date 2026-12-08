@@ -29,16 +29,15 @@ fn gui_renders_all_panels_and_toggles_update_state() {
     assert!(app.screen().shows("IDLE"));
 
     // Point config path to a temp file so toggling auto-save does not touch workspace files.
-    let tmp_cfg: PathBuf = std::env::temp_dir().join(format!(
-        "cs2_sdk_gui_test_{}.toml",
-        std::process::id()
-    ));
+    let tmp_cfg: PathBuf =
+        std::env::temp_dir().join(format!("cs2_sdk_gui_test_{}.toml", std::process::id()));
     let _ = fs::remove_file(&tmp_cfg);
     app.type_text("id:input-config", &tmp_cfg.display().to_string())
         .expect("set temp config path");
 
     // Toggle --header-only
-    app.press("id:toggle-header-only").expect("press header-only");
+    app.press("id:toggle-header-only")
+        .expect("press header-only");
     app.wait_for("[x]").expect("header-only toggled on");
 
     // Cycle verbosity WARN -> INFO
@@ -47,9 +46,11 @@ fn gui_renders_all_panels_and_toggles_update_state() {
     app.wait_for("[INFO]").expect("verbosity cycled to INFO");
 
     // Cycle log filter IMPORTANT -> ALL
-    app.wait_for("[FILTER: IMPORTANT]").expect("initial log filter");
+    app.wait_for("[FILTER: IMPORTANT]")
+        .expect("initial log filter");
     app.press("id:btn-log-filter").expect("cycle log filter");
-    app.wait_for("[FILTER: ALL]").expect("log filter cycled to ALL");
+    app.wait_for("[FILTER: ALL]")
+        .expect("log filter cycled to ALL");
 
     // Clear log
     app.press("id:btn-clear").expect("clear log");

@@ -165,9 +165,7 @@ pub fn resolve_methods(
             if configured_sigs.contains(&hit.raw_name) || configured_sigs.contains(&hit.name) {
                 continue;
             }
-            if let (Some(class), Some(method), Some(ret)) =
-                (&hit.class, &hit.method, &hit.ret)
-            {
+            if let (Some(class), Some(method), Some(ret)) = (&hit.class, &hit.method, &hit.ret) {
                 specs.push(MethodSpec {
                     signature: if hit.raw_name.is_empty() {
                         hit.name.clone()
@@ -400,8 +398,8 @@ fn resolve_vfunc_index(
     for ifaces in vtables.values() {
         for (iface_name, info) in ifaces {
             if let Some(filter) = iface_filter {
-                let matches_iface = iface_name == filter
-                    || info.rtti_class.as_deref() == Some(filter);
+                let matches_iface =
+                    iface_name == filter || info.rtti_class.as_deref() == Some(filter);
                 if !matches_iface {
                     continue;
                 }
@@ -411,9 +409,7 @@ fn resolve_vfunc_index(
                     slot.rva == rva && slot.module.eq_ignore_ascii_case(&hit.module)
                 });
                 let name_match = slot.name.as_deref().is_some_and(|n| {
-                    n == hit.name
-                        || n == hit.raw_name
-                        || hit.aliases.iter().any(|a| a == n)
+                    n == hit.name || n == hit.raw_name || hit.aliases.iter().any(|a| a == n)
                 });
                 if rva_match || name_match {
                     return Some(idx);
@@ -464,11 +460,17 @@ mod tests {
     fn parses_method_args() {
         assert_eq!(
             parse_method_arg("int damage"),
-            Some(MethodArg { ty: "int".into(), name: "damage".into() })
+            Some(MethodArg {
+                ty: "int".into(),
+                name: "damage".into()
+            })
         );
         assert_eq!(
             parse_method_arg("const char* label"),
-            Some(MethodArg { ty: "const char*".into(), name: "label".into() })
+            Some(MethodArg {
+                ty: "const char*".into(),
+                name: "label".into()
+            })
         );
         assert_eq!(parse_method_arg("int"), None);
         assert_eq!(parse_method_arg(""), None);
@@ -481,7 +483,12 @@ mod tests {
             found: 1,
             unique_functions: 1,
             modules: vec!["client.dll".into()],
-            hits: vec![make_hit("C_CSPlayerPawn_IsAlive", "client.dll", true, Some(0x1000))],
+            hits: vec![make_hit(
+                "C_CSPlayerPawn_IsAlive",
+                "client.dll",
+                true,
+                Some(0x1000),
+            )],
         };
         let (methods, skipped) = resolve_methods(Some(&report), None, &MethodsConfig::empty());
         assert!(methods.is_empty());
@@ -510,8 +517,16 @@ mod tests {
                 vtable_module: "client.dll".into(),
                 rtti_class: Some("C_CSPlayerPawn".into()),
                 methods: vec![
-                    VTableMethod { module: "client.dll".into(), rva: 0x1000, name: None },
-                    VTableMethod { module: "client.dll".into(), rva: 0x2200, name: Some("C_CSPlayerPawn_IsAlive".into()) },
+                    VTableMethod {
+                        module: "client.dll".into(),
+                        rva: 0x1000,
+                        name: None,
+                    },
+                    VTableMethod {
+                        module: "client.dll".into(),
+                        rva: 0x2200,
+                        name: Some("C_CSPlayerPawn_IsAlive".into()),
+                    },
                 ],
             },
         );
@@ -540,7 +555,9 @@ mod tests {
         .unwrap();
 
         let (methods, skipped) = resolve_methods(Some(&report), Some(&vtables), &cfg);
-        let pawn_methods = methods.get(&("client".into(), "C_CSPlayerPawn".into())).unwrap();
+        let pawn_methods = methods
+            .get(&("client".into(), "C_CSPlayerPawn".into()))
+            .unwrap();
         assert_eq!(pawn_methods.len(), 1);
         assert_eq!(pawn_methods[0].name, "is_alive");
         assert_eq!(pawn_methods[0].kind, MethodKind::Virtual { index: 1 });

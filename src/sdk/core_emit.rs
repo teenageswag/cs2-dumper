@@ -1281,7 +1281,7 @@ fn render_memory_header_only() -> String {
 pub fn render_memory_cpp() -> String {
     let mut s = String::with_capacity(MEMORY_CPP_IMPL.len() + MEMORY_IMPL_BODY.len() + 64);
     s.push_str(MEMORY_CPP_IMPL);
-    s.push_str("\n");
+    s.push('\n');
     s.push_str(&MEMORY_IMPL_BODY.replace("MEMORY_LINKAGE ", ""));
     s.push_str("\n#undef MEMORY_LINKAGE\n");
     s

@@ -1,4 +1,4 @@
-﻿//! CS2 Pattern database (ported + deduplicated from
+//! CS2 Pattern database (ported + deduplicated from
 //! `Pattern-dumper/cs2sign/CS2EnhancedSignatures.h`).
 //!
 //! Every entry is module-scoped to its DLL (.text first, .rdata fallback)
@@ -9,7 +9,7 @@
 //! function by the unique string it references (Ghidra workflow), which
 //! is the most resilient kind across CS2 patches.
 
-use super::{ResolveKind, Pattern};
+use super::{Pattern, ResolveKind};
 
 const NONE: ResolveKind = ResolveKind::None;
 const REL32_1: ResolveKind = ResolveKind::Rel32 { rel_off: 1 };
@@ -29,15 +29,54 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_18008B530(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "pAnimationSystemUtils",             module: "animationsystem.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 83 EC 28 48 8B CA 48 8D 15", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "ShouldUpdateSequences",     module: "animationsystem.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 20 49 8B 40 48", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18014F0A0(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "pAnimationSystemUtils",
+        module: "animationsystem.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 83 EC 28 48 8B CA 48 8D 15",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ShouldUpdateSequences",
+        module: "animationsystem.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 20 49 8B 40 48",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18014F0A0(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // client.dll
     // ============================================================================
-    Pattern { name: "AddNametagEntity",                     module: "client.dll", needle: "40 55 53 56 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B DA", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1808010A0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "AddStattrakEntity",                    module: "client.dll", needle: "48 89 5C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ? 48 81 EC 40 01 00 00 48 8B DA", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1807C51A0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_UpdateSubclass",          module: "client.dll", needle: "4C 8B DC 53 48 81 EC ? ? ? ? 48 8B 41 10", resolve: NONE, extra_off: 0, prototype: "void __fastcall C_BaseEntity_UpdateSubclass(_QWORD *a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "AddNametagEntity",
+        module: "client.dll",
+        needle: "40 55 53 56 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1808010A0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "AddStattrakEntity",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ? 48 81 EC 40 01 00 00 48 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1807C51A0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_UpdateSubclass",
+        module: "client.dll",
+        needle: "4C 8B DC 53 48 81 EC ? ? ? ? 48 8B 41 10",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall C_BaseEntity_UpdateSubclass(_QWORD *a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "AnimGraphRebuild",
         module: "client.dll",
@@ -56,8 +95,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180820AA0(__int64 a1, char a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "C_BaseModelEntity_UpdateOnRemove",                         module: "client.dll", needle: "40 53 48 83 EC 20 48 8B D9 48 81 C1 ? ? ? ? E8 ? ? ? ? 48 8B CB E8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18096AB50(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "AutowallTraceData",                    module: "client.dll", needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 49 89 7B 20 41 54 41 56 41 57 48 81 EC ? ? ? ? 49 C7 43 A0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A18B80(__int64 *a1, int *a2, __int64 a3, __int64 a4, _BYTE *a5, int a6)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "C_BaseModelEntity_UpdateOnRemove",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 48 81 C1 ? ? ? ? E8 ? ? ? ? 48 8B CB E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18096AB50(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "AutowallTraceData",
+        module: "client.dll",
+        needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 49 89 7B 20 41 54 41 56 41 57 48 81 EC ? ? ? ? 49 C7 43 A0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A18B80(__int64 *a1, int *a2, __int64 a3, __int64 a4, _BYTE *a5, int a6)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "BulkRegenIterator",
         module: "client.dll",
@@ -94,7 +149,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180A71820(_QWORD *a1, const char *a2, __int64 a3, int a4, int a5, unsigned int a6, __int64 a7)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "C_BaseEntity_StartParticleSystem",      module: "client.dll", needle: "48 89 5C 24 08 55 48 8B EC 48 83 EC 40 E8 ? ? ? ? 48 8D 05 ? ? ? ? 33 DB 48 8D 15", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180E5C3E0()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "C_BaseEntity_StartParticleSystem",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 55 48 8B EC 48 83 EC 40 E8 ? ? ? ? 48 8D 05 ? ? ? ? 33 DB 48 8D 15",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180E5C3E0()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "C_CSWeaponBase_GetEconWpnData",
         module: "client.dll",
@@ -113,7 +176,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180E3F360(__int64 *a1, __int64 a2, __int64 a3, int a4, char a5, char a6, __int64 a7, char a8)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CacheParticleEffect",                  module: "client.dll", needle: "4C 8B DC 53 48 81 EC ? ? ? ? F2 0F 10 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1807CADF0(__int64 a1, __int64 a2, __int64 a3, int a4, __int64 a5, __int64 a6, __int64 a7, int a8)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CacheParticleEffect",
+        module: "client.dll",
+        needle: "4C 8B DC 53 48 81 EC ? ? ? ? F2 0F 10 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1807CADF0(__int64 a1, __int64 a2, __int64 a3, int a4, __int64 a5, __int64 a6, __int64 a7, int a8)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CalcSpread",
         module: "client.dll",
@@ -123,7 +194,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180D22710(unsigned __int16 a1, int a2, int a3, unsigned int a4, float a5, float a6, float a7, __int64 a8, float *a9)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CalculateWorldSpaceBones",             module: "client.dll", needle: "48 89 4C 24 ? 55 53 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 ? 48 8B 81", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180A0B070(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CalculateWorldSpaceBones",
+        module: "client.dll",
+        needle: "48 89 4C 24 ? 55 53 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 ? 48 8B 81",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180A0B070(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CalcViewmodel",
         module: "client.dll",
@@ -142,9 +221,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180C6BF20(__int64 a1, __int64 a2, _DWORD *a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CAM_ThinkReturn",                      module: "client.dll", needle: "BA ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? F6 47 38 01 0F 84 ? ? ? ? F7 47 04 ? ? ? ? 75 ? 33 C9 EB ? 48 8B 4F 08 8B 47 10 4C 8D 47 10 48 85 F6 0F 84 ? ? ? ? 2B 47 24 4C 8D 47 10 48 63 D0 48 03 D1 48 0F 44 D6 F6 47 38 01 74 ? 0F B6 42 03 88 44 24 50 0F B6 42 02 88 44 24 51 0F B6 42 01 88 44 24 52 0F B6 02 88 44 24 53 8B 44 24 50 89 06 B0 01 41 83 00 04 48 83 C4 38 5F 5E C3 48 85 D2 74 ? 48 3B F2 74 ? 8B 02 89 06 83 47 10 04 4C 8D 47 10 B0 01 48 83 C4 38 5F 5E C3 F7 47 04 ? ? ? ? 75 ? 33 C9 EB ? 48 8B 4F 08 8B 47 10 4C 8D 47 10 2B 47 24 48 98 8B 0C 08 89 0E 41 83 00 04 B0 01 48 83 C4 38 5F 5E C3 33 C9 89 0E 32 C0 48 83 C4 38 5F 5E C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_18031A460(__int64 a1, _DWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CAttributeStringFill",                 module: "client.dll", needle: "E8 ? ? ? ? 41 83 CF 08", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180EAEC20(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CAttributeStringInit",                 module: "client.dll", needle: "E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 89 7D ? 48 89 45 ? 49 8D 4F", resolve: REL32_1, extra_off: 0, prototype: "_QWORD *__fastcall sub_1805F86B0(_QWORD *a1, __int64 a2, char a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CAM_ThinkReturn",
+        module: "client.dll",
+        needle: "BA ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? F6 47 38 01 0F 84 ? ? ? ? F7 47 04 ? ? ? ? 75 ? 33 C9 EB ? 48 8B 4F 08 8B 47 10 4C 8D 47 10 48 85 F6 0F 84 ? ? ? ? 2B 47 24 4C 8D 47 10 48 63 D0 48 03 D1 48 0F 44 D6 F6 47 38 01 74 ? 0F B6 42 03 88 44 24 50 0F B6 42 02 88 44 24 51 0F B6 42 01 88 44 24 52 0F B6 02 88 44 24 53 8B 44 24 50 89 06 B0 01 41 83 00 04 48 83 C4 38 5F 5E C3 48 85 D2 74 ? 48 3B F2 74 ? 8B 02 89 06 83 47 10 04 4C 8D 47 10 B0 01 48 83 C4 38 5F 5E C3 F7 47 04 ? ? ? ? 75 ? 33 C9 EB ? 48 8B 4F 08 8B 47 10 4C 8D 47 10 2B 47 24 48 98 8B 0C 08 89 0E 41 83 00 04 B0 01 48 83 C4 38 5F 5E C3 33 C9 89 0E 32 C0 48 83 C4 38 5F 5E C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_18031A460(__int64 a1, _DWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CAttributeStringFill",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 41 83 CF 08",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180EAEC20(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CAttributeStringInit",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 89 7D ? 48 89 45 ? 49 8D 4F",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "_QWORD *__fastcall sub_1805F86B0(_QWORD *a1, __int64 a2, char a3)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CBaseEntity_ChangeModel",
         module: "client.dll",
@@ -172,9 +275,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_18091F7B0(__int64 a1, int a2, int a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CBufferStringInit",                    module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 41 ? 48 8D 79", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1817E29D0(__int64 a1, const char *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGO_HudChat_OnSayText2",     module: "client.dll",  needle: "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 70 F3 FF FF 48 81 EC 90 0D 00 00 81 A5 DC 0C 00 00 FF FF 0F FF 33 F6 8B 5A 6C 48 8B", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1810C3D50(int a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOHudVote_OnVoteResult",    module: "client.dll",  needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC ? ? ? ? 65 48 8B 04 25", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180ECF0F0(__int64 a1, int a2, const char *a3, int a4, __int64 a5)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CBufferStringInit",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 41 ? 48 8D 79",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1817E29D0(__int64 a1, const char *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGO_HudChat_OnSayText2",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 70 F3 FF FF 48 81 EC 90 0D 00 00 81 A5 DC 0C 00 00 FF FF 0F FF 33 F6 8B 5A 6C 48 8B",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1810C3D50(int a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOHudVote_OnVoteResult",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC ? ? ? ? 65 48 8B 04 25",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180ECF0F0(__int64 a1, int a2, const char *a3, int a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCSInventoryManager_EquipItemInLoadout",
         module: "client.dll",
@@ -193,8 +320,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "char __fastcall sub_1808C3500(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CCSPlayer_ProcessForceSubtickMoves",   module: "client.dll", needle: "40 55 53 48 8D AC 24 78 FF FF FF 48 81 EC 88 01 00 00 8B 15 ? ? ? ? 48 8B D9 65 48 8B 04 25 58 00 00 00 B9 68 00 00 00 48 8B 04 D0 8B 04 01 39 05 ? ? ? ? 0F 8F 36 0E 00 00", resolve: NONE, extra_off: 0, prototype: "void *__fastcall sub_180A6B390(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSPlayer_QueueForceSubtickMove",      module: "client.dll", needle: "48 83 EC 28 8B 0D ? ? ? ? 65 48 8B 04 25 58 00 00 00 BA 68 00 00 00 48 8B 04 C8 8B 04 02 39 05 ? ? ? ? 0F 8F 82", resolve: NONE, extra_off: 0, prototype: "__int64 *sub_180A5FED0()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CCSPlayer_ProcessForceSubtickMoves",
+        module: "client.dll",
+        needle: "40 55 53 48 8D AC 24 78 FF FF FF 48 81 EC 88 01 00 00 8B 15 ? ? ? ? 48 8B D9 65 48 8B 04 25 58 00 00 00 B9 68 00 00 00 48 8B 04 D0 8B 04 01 39 05 ? ? ? ? 0F 8F 36 0E 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall sub_180A6B390(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSPlayer_QueueForceSubtickMove",
+        module: "client.dll",
+        needle: "48 83 EC 28 8B 0D ? ? ? ? 65 48 8B 04 25 58 00 00 00 BA 68 00 00 00 48 8B 04 C8 8B 04 02 39 05 ? ? ? ? 0F 8F 82",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 *sub_180A5FED0()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCSPlayer_RunCommand_Context",
         module: "client.dll",
@@ -226,9 +369,25 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 *__fastcall sub_1807C3D70(__int64 a1, unsigned int a2, unsigned int a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CCSWeaponBase_GetInaccuracy", module: "client.dll", needle: "48 89 5C 24 ? 55 56 57 48 81 EC ? ? ? ? 44", resolve: NONE, extra_off: 0, prototype: "double __fastcall sub_18080D1E0(float *a1, float *a2, float *a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CCSWeaponBase_GetInaccuracy",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 55 56 57 48 81 EC ? ? ? ? 44",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "double __fastcall sub_18080D1E0(float *a1, float *a2, float *a3)",
+        ..Pattern::DEFAULT
+    },
     // No-spread helper used by the cs2-internal no-spread feature (sibling of GetInaccuracy/CalcSpread).
-    Pattern { name: "NoSpread1",                   module: "client.dll", needle: "48 89 5C 24 08 57 48 81 EC F0 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D22EE0(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "NoSpread1",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 81 EC F0 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D22EE0(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CEconItemCreateInstance",
         module: "client.dll",
@@ -256,7 +415,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1810A8A60(__int64 *a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CEntitySystem_QueuePostDataUpdates",   module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 80 B9 ? ? ? ? 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1815B61D0(__int64 a1, int a2, __int64 *a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CEntitySystem_QueuePostDataUpdates",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 80 B9 ? ? ? ? 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1815B61D0(__int64 a1, int a2, __int64 *a3)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CGameSceneNode_BuildBoneMergeWork",
         module: "client.dll",
@@ -311,7 +478,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "ClearHUDWeaponIcon",                   module: "client.dll", needle: "E8 ? ? ? ? 8B F8 C6 84 24 ? ? ? ? ?", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180DEDDD0(__int64 a1, int a2, __int64 a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "ClearHUDWeaponIcon",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 8B F8 C6 84 24 ? ? ? ? ?",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180DEDDD0(__int64 a1, int a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "Client_DispatchSpawn",
         module: "client.dll",
@@ -330,7 +505,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180C5C660(__int64 a1, KeyValues *a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CLoopModeGame_OnPostDataUpdate",       module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 18 55 57 41 56 48 8B EC 48 83 EC 50 45 8B F1 48 8B FA 48 8B F1 45 85", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A3ECD0(__int64 a1, __int64 a2, int a3, int a4)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CLoopModeGame_OnPostDataUpdate",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 18 55 57 41 56 48 8B EC 48 83 EC 50 45 8B F1 48 8B FA 48 8B F1 45 85",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A3ECD0(__int64 a1, __int64 a2, int a3, int a4)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "ComputeRandomSeed",
         module: "client.dll",
@@ -358,14 +541,78 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 sub_180B07940()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "ConvarGet",                            module: "client.dll", needle: "FF 24 ? CC 4C 8B 49 08 49 8B 49 30 4D 8D 41 58 48 0F BA E1 0F 72 08 85 D2 7F 4A", resolve: NONE, extra_off: 4, prototype: "__int64 __fastcall sub_181862260(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CPanel_Constructor", module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B F1 48 8B FA B9 ? ? ? ? E8 ? ? ? ? 48 8B D8 48 85 C0 74 ? 4C 8B C6 48 8B D7 48 8B C8 E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 C7 43 48", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180EDA790(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CPlantedC4_StartDefuse",                module: "client.dll", needle: "48 89 4C 24 08 55 56 41 54 41 55 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 4C 8D A9 ? ? ? ? 45 33 F6 45 8B 4D 00", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180C44270(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CPrediction_Update",           module: "client.dll", needle: "48 8B C4 89 50 10 48 89 48 08 55 53 56 57 41 56 48 8D A8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BF1E30(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateBaseTypeCache",                  module: "client.dll", needle: "40 57 48 83 EC ? 4C 8B 49 ? 44 8B D2 4C 63 41 ? 48 8B F9 4F 8D 1C C1 49 8B C3", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_181555D90(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateEconItem",                       module: "client.dll", needle: "48 83 EC 28 B9 48 00 00 00 E8 ? ? ? ? 48 85", resolve: NONE, extra_off: 0, prototype: "__int64 sub_1810D3880()", ..Pattern::DEFAULT},
-    Pattern { name: "CreateEntityByClassName",              module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 80 7A 14 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809D42B0(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateInterface",                      module: "client.dll", needle: "4C 8B 0D ? ? ? ? 4C 8B D2 4C 8B D9 4D 85 C9 74 ? 49 8B 41 08", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall CreateInterface(__int64 a1, _DWORD *a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "ConvarGet",
+        module: "client.dll",
+        needle: "FF 24 ? CC 4C 8B 49 08 49 8B 49 30 4D 8D 41 58 48 0F BA E1 0F 72 08 85 D2 7F 4A",
+        resolve: NONE,
+        extra_off: 4,
+        prototype: "__int64 __fastcall sub_181862260(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPanel_Constructor",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B F1 48 8B FA B9 ? ? ? ? E8 ? ? ? ? 48 8B D8 48 85 C0 74 ? 4C 8B C6 48 8B D7 48 8B C8 E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 C7 43 48",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180EDA790(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPlantedC4_StartDefuse",
+        module: "client.dll",
+        needle: "48 89 4C 24 08 55 56 41 54 41 55 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 4C 8D A9 ? ? ? ? 45 33 F6 45 8B 4D 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180C44270(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPrediction_Update",
+        module: "client.dll",
+        needle: "48 8B C4 89 50 10 48 89 48 08 55 53 56 57 41 56 48 8D A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BF1E30(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateBaseTypeCache",
+        module: "client.dll",
+        needle: "40 57 48 83 EC ? 4C 8B 49 ? 44 8B D2 4C 63 41 ? 48 8B F9 4F 8D 1C C1 49 8B C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181555D90(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateEconItem",
+        module: "client.dll",
+        needle: "48 83 EC 28 B9 48 00 00 00 E8 ? ? ? ? 48 85",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_1810D3880()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateEntityByClassName",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 80 7A 14 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809D42B0(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateInterface",
+        module: "client.dll",
+        needle: "4C 8B 0D ? ? ? ? 4C 8B D2 4C 8B D9 4D 85 C9 74 ? 49 8B 41 08",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall CreateInterface(__int64 a1, _DWORD *a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CreateMove",
         module: "client.dll",
@@ -375,10 +622,42 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180B64A00(_QWORD *a1, int a2, char a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CreateNewSubtickMoveStep",             module: "client.dll", needle: "E8 ? ? ? ? 48 8B D0 48 8B CE E8 ? ? ? ? 48 8B C8", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1804B1D80(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "Particles_SetControlPointPosition",                 module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? F3 0F 10 1D ? ? ? ? 41 8B F8 8B DA 4C 8D 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180987020(int a1, int a2, int a3, __int64 a4, int a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateSubtickMoveStep",                module: "client.dll", needle: "E8 ? ? ? ? 48 8B D0 49 8D 4E ? E8 ? ? ? ? 4C 8B C8 4C 8D 43 ? 49 8B D1 48 8B CE E8 ? ? ? ? 48 8B D8 48 85 C0 0F 84 ? ? ? ? 48 3B 06 0F 83 ? ? ? ? 0F B7 00 66 C7 45 ? ? ? 66 3B 45 ? 74 ? E9 ? ? ? ? 40 80 FF ? 0F 85 ? ? ? ? 41 83 4E", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1804F6C40(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateTrace",             module: "client.dll",  needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 41 56 41 57 48 83 EC ? ? ? ? ? 4D 8D 71", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180883100(int *a1, __int64 a2, int a3, __int64 a4, int a5, char a6)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CreateNewSubtickMoveStep",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B D0 48 8B CE E8 ? ? ? ? 48 8B C8",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1804B1D80(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Particles_SetControlPointPosition",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? F3 0F 10 1D ? ? ? ? 41 8B F8 8B DA 4C 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180987020(int a1, int a2, int a3, __int64 a4, int a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateSubtickMoveStep",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B D0 49 8D 4E ? E8 ? ? ? ? 4C 8B C8 4C 8D 43 ? 49 8B D1 48 8B CE E8 ? ? ? ? 48 8B D8 48 85 C0 0F 84 ? ? ? ? 48 3B 06 0F 83 ? ? ? ? 0F B7 00 66 C7 45 ? ? ? 66 3B 45 ? 74 ? E9 ? ? ? ? 40 80 FF ? 0F 85 ? ? ? ? 41 83 4E",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1804F6C40(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateTrace",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 41 56 41 57 48 83 EC ? ? ? ? ? 4D 8D 71",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180883100(int *a1, __int64 a2, int a3, __int64 a4, int a5, char a6)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CS2ItemEditor_BuildTemplateMaterialFromFile",
         module: "client.dll",
@@ -388,7 +667,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "CKeyValues_Data *__fastcall sub_1814C5690(const char *a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CSBaseGunFireData",                    module: "client.dll", needle: "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 A8 48 81 EC ? ? ? ? 4C 8B 69", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1814E8140(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CSBaseGunFireData",
+        module: "client.dll",
+        needle: "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 A8 48 81 EC ? ? ? ? 4C 8B 69",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1814E8140(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CSkeletonInstance_GetTransformsForHitboxList",
         module: "client.dll",
@@ -452,8 +739,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180B25380()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CUserCmd_ParseSubtickDuration",        module: "client.dll", needle: "40 55 48 8D AC 24 70 FD FF FF 48 81 EC 90 03 00 00 F2 0F 10 05 ? ? ? ? 48 8D 05", resolve: NONE, extra_off: 0, prototype: "int sub_1800AF800()", ..Pattern::DEFAULT},
-    Pattern { name: "CUserCmd_ParseSubtickFraction",        module: "client.dll", needle: "40 55 48 8D AC 24 40 FE FF FF 48 81 EC C0 02 00 00 F2 0F 10 05 ? ? ? ? 48 8D 05", resolve: NONE, extra_off: 0, prototype: "int sub_1800AFB40()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CUserCmd_ParseSubtickDuration",
+        module: "client.dll",
+        needle: "40 55 48 8D AC 24 70 FD FF FF 48 81 EC 90 03 00 00 F2 0F 10 05 ? ? ? ? 48 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "int sub_1800AF800()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CUserCmd_ParseSubtickFraction",
+        module: "client.dll",
+        needle: "40 55 48 8D AC 24 40 FE FF FF 48 81 EC C0 02 00 00 F2 0F 10 05 ? ? ? ? 48 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "int sub_1800AFB40()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CUtlVector_CompositeMaterialInput_AddToTail",
         module: "client.dll",
@@ -478,8 +781,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_18085EE50(__int64 a1, _QWORD *a2, __int64 a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "DestroyParticle",                      module: "client.dll", needle: "83 FA ? 0F 84 ? ? ? ? 41 54", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1809463E0(__int64 a1, __int64 a2, unsigned __int8 a3, char a4)", ..Pattern::DEFAULT},
-    Pattern { name: "DispatchEffect",                       module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 40 48 8B F9 48 8B DA 48 8D 4C 24 20", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_181227F70(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "DestroyParticle",
+        module: "client.dll",
+        needle: "83 FA ? 0F 84 ? ? ? ? 41 54",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1809463E0(__int64 a1, __int64 a2, unsigned __int8 a3, char a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DispatchEffect",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 40 48 8B F9 48 8B DA 48 8D 4C 24 20",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181227F70(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "DispatchSpawn_caller",
         module: "client.dll",
@@ -489,8 +808,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1814D5B10(_QWORD *a1, __int64 a2, __int64 a3, __int64 a4)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "DispatchUpdateOnRemove",               module: "client.dll", needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8B EC 48 83 EC 60 48 8D B9 80 00 00 00 45 33 FF 4D 8B F0", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1815E39B0(_QWORD *a1, bool *a2, __int64 *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "ShouldDrawCrosshair",                        module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 85", resolve: NONE, extra_off: 0, prototype: "bool __fastcall sub_1807B0BF0(_QWORD *a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "DispatchUpdateOnRemove",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8B EC 48 83 EC 60 48 8D B9 80 00 00 00 45 33 FF 4D 8B F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1815E39B0(_QWORD *a1, bool *a2, __int64 *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ShouldDrawCrosshair",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 85",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall sub_1807B0BF0(_QWORD *a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "DrawLegs",
         module: "client.dll",
@@ -500,9 +835,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_1811D5200(__int64 *a1, __int64 *a2, __int64 a3, __int64 a4, __int64 a5)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "IsRenderingEnabledForSlot",                         module: "client.dll", needle: "40 53 48 83 EC ? 48 8B D9 83 FA ? 75 ? 48 8B 0D ? ? ? ? 48 8D 54 24 ? 48 8B 01 FF 90 ? ? ? ? 8B 10", resolve: NONE, extra_off: 0, prototype: "unsigned __int8 __fastcall sub_180A66CF0(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "DrawScopeOverlay",                     module: "client.dll", needle: "48 8B C4 53 57 48 83 EC ? 48 8B FA", resolve: NONE, extra_off: 0, prototype: "float *__fastcall sub_1808E1590(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "DrawSmokeArray",                     module: "client.dll", needle: "48 89 54 24 10 55 57 41 54 48 8D AC 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D1EC30(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5, unsigned int *a6)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "IsRenderingEnabledForSlot",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 48 8B D9 83 FA ? 75 ? 48 8B 0D ? ? ? ? 48 8D 54 24 ? 48 8B 01 FF 90 ? ? ? ? 8B 10",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int8 __fastcall sub_180A66CF0(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DrawScopeOverlay",
+        module: "client.dll",
+        needle: "48 8B C4 53 57 48 83 EC ? 48 8B FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float *__fastcall sub_1808E1590(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DrawSmokeArray",
+        module: "client.dll",
+        needle: "48 89 54 24 10 55 57 41 54 48 8D AC 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D1EC30(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5, unsigned int *a6)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "DrawSmokeVertex",
         module: "client.dll",
@@ -521,7 +880,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "float *__fastcall DrawViewPunch2(int a1, __int64 a2, __int64 a3, float *a4, float *a5, float *a6)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "EmitPanoramaSound", module: "client.dll", needle: "40 53 48 81 EC ? ? ? ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180C09070(int a1, _OWORD *a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "EmitPanoramaSound",
+        module: "client.dll",
+        needle: "40 53 48 81 EC ? ? ? ? ? ? ? 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180C09070(int a1, _OWORD *a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "EmitSoundByHandle",
         module: "client.dll",
@@ -531,12 +898,60 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180B63B10(__int64 a1, int a2, int a3, __int64 a4)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "FindHudElement",                       module: "client.dll", needle: "40 53 48 83 EC 20 48 8B 05 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 89 5C 24 38", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180E7B7A0(const char *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "FindSOCache",                          module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 30 4C 8B 52 08 48 8B D9 8B 0A", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18181F080(__int64 a1, int *a2, __int64 a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "FirstPersonLegs",                      module: "client.dll", needle: "4C 8B DC 55 53 56 57 41 56 49 8D AB", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1811D5200(__int64 *a1, __int64 *a2, __int64 a3, __int64 a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "FlashOverlay",                         module: "client.dll", needle: "85 D2 0F 88 ? ? ? ? 48 89 4C 24 08 55 56", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1811D3860(__int64 a1, int a2, __int64 *a3, __int64 a4, __m128 *a5)", ..Pattern::DEFAULT},
-    Pattern { name: "ForceButtonsDown",                     module: "client.dll", needle: "48 89 5C 24 18 48 89 6C 24 20 57 48 81 EC ? ? ? ? 48 83 79 38 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180A65B70(_QWORD *a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "FrameStageNotify",        module: "client.dll",  needle: "48 89 5C 24 18 48 89 6C 24 20 57 48 83 EC 40 48 8B F9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B63350(__int64 a1, int a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "FindHudElement",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B 05 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 89 5C 24 38",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180E7B7A0(const char *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FindSOCache",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 30 4C 8B 52 08 48 8B D9 8B 0A",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18181F080(__int64 a1, int *a2, __int64 a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FirstPersonLegs",
+        module: "client.dll",
+        needle: "4C 8B DC 55 53 56 57 41 56 49 8D AB",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1811D5200(__int64 *a1, __int64 *a2, __int64 a3, __int64 a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FlashOverlay",
+        module: "client.dll",
+        needle: "85 D2 0F 88 ? ? ? ? 48 89 4C 24 08 55 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1811D3860(__int64 a1, int a2, __int64 *a3, __int64 a4, __m128 *a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ForceButtonsDown",
+        module: "client.dll",
+        needle: "48 89 5C 24 18 48 89 6C 24 20 57 48 81 EC ? ? ? ? 48 83 79 38 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180A65B70(_QWORD *a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FrameStageNotify",
+        module: "client.dll",
+        needle: "48 89 5C 24 18 48 89 6C 24 20 57 48 83 EC 40 48 8B F9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B63350(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "FX_FireBullets",
         module: "client.dll",
@@ -564,15 +979,87 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180992900(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GameTraceLine",                        module: "client.dll", needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 57 48 81 EC ? ? ? ? 33 C0 0F 57 C0 66 0F 7F 44 24 ? 49 8B F8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809CDB30(int a1, int a2, int a3, int a4, __int64 a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
-    Pattern { name: "GetAbsOrigin", module: "client.dll", needle: "F8 ? 75 ? E8 ? ? ? ? F3", resolve: ResolveKind::RipRel { rel_off: 5 }, extra_off: 0, prototype: "__int64 __fastcall sub_180219230(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetAttributeDefByName",                module: "client.dll", needle: "48 89 5C 24 10 48 89 6C 24 18 57 41 56 41 57 48 83 EC 60 48 8D 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_181127C70(__int64 a1, unsigned __int8 *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetBaseEntity",                        module: "client.dll", needle: "4C 8D 49 ? 81 FA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180967600(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetBombsiteACenter", module: "client.dll", needle: "54 24 ? E8 ? ? ? ? EB 0A", resolve: ResolveKind::RipRel { rel_off: 4 }, extra_off: 0, prototype: "__int64 __fastcall sub_1808CCC30(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetBombsiteBCenter", module: "client.dll", needle: "EB 0A 48 8D 54 24 ? E8 ? ? ? ? F2", resolve: ResolveKind::RipRel { rel_off: 8 }, extra_off: 0, prototype: "__int64 __fastcall sub_1808CCC90(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetChatObject",                        module: "client.dll", needle: "48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 40", resolve: NONE, extra_off: 0, prototype: "__int64 sub_1811A46B0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetClientSystem",                      module: "client.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B FA", resolve: NONE, extra_off: 0, prototype: "__int64 *sub_18110D790()", ..Pattern::DEFAULT},
-    Pattern { name: "GetControllerCmd",                     module: "client.dll", needle: "40 53 48 83 EC 20 8B DA E8 ? ? ? ? 4C", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808BDC00(__int64 a1, int a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GameTraceLine",
+        module: "client.dll",
+        needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 57 48 81 EC ? ? ? ? 33 C0 0F 57 C0 66 0F 7F 44 24 ? 49 8B F8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809CDB30(int a1, int a2, int a3, int a4, __int64 a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetAbsOrigin",
+        module: "client.dll",
+        needle: "F8 ? 75 ? E8 ? ? ? ? F3",
+        resolve: ResolveKind::RipRel { rel_off: 5 },
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180219230(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetAttributeDefByName",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 6C 24 18 57 41 56 41 57 48 83 EC 60 48 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181127C70(__int64 a1, unsigned __int8 *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetBaseEntity",
+        module: "client.dll",
+        needle: "4C 8D 49 ? 81 FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180967600(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetBombsiteACenter",
+        module: "client.dll",
+        needle: "54 24 ? E8 ? ? ? ? EB 0A",
+        resolve: ResolveKind::RipRel { rel_off: 4 },
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808CCC30(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetBombsiteBCenter",
+        module: "client.dll",
+        needle: "EB 0A 48 8D 54 24 ? E8 ? ? ? ? F2",
+        resolve: ResolveKind::RipRel { rel_off: 8 },
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808CCC90(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetChatObject",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 40",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_1811A46B0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetClientSystem",
+        module: "client.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 *sub_18110D790()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetControllerCmd",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 8B DA E8 ? ? ? ? 4C",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808BDC00(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "GetEconItemSystem",
         module: "client.dll",
@@ -591,8 +1078,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180967600(__int64 a1, int a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GetEntityHandle",                      module: "client.dll", needle: "48 85 C9 74 32 48 8B 49 10 48 85 C9 74 29 44 8B 41 10 BA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18094E8D0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetGameModeName",                       module: "client.dll", needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 48 85 C0 74 ? 48 8B 0D ? ? ? ? ? ? ? 4C 8B 42", resolve: NONE, extra_off: 0, prototype: "char *sub_180F97E00()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GetEntityHandle",
+        module: "client.dll",
+        needle: "48 85 C9 74 32 48 8B 49 10 48 85 C9 74 29 44 8B 41 10 BA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18094E8D0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetGameModeName",
+        module: "client.dll",
+        needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 48 85 C0 74 ? 48 8B 0D ? ? ? ? ? ? ? 4C 8B 42",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *sub_180F97E00()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "GetHitGroup",
         module: "client.dll",
@@ -602,7 +1105,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180A17C40(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GetInventoryManager",                  module: "client.dll", needle: "E8 ? ? ? ? 48 8B D3 48 8B C8 4C 8B 00 41 FF 90 10 02 00 00 48 8B 0D ? ? ? ? 48 85 C9", resolve: REL32_1, extra_off: 0, prototype: "__int64 *sub_1808008F0()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GetInventoryManager",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B D3 48 8B C8 4C 8B 00 41 FF 90 10 02 00 00 48 8B 0D ? ? ? ? 48 85 C9",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 *sub_1808008F0()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "GetItemViewByID",
         module: "client.dll",
@@ -621,17 +1132,105 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1808E1070(int a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GetMapName",                         module: "client.dll", needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 48 8B C8 48 83 C4", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180EDD4F0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetMatrixForView",                     module: "client.dll", needle: "40 53 48 83 EC 60 0F 29 74 24 50 0F 57 DB F3 0F 10 ? ? ? ? ? 49 8B D8", resolve: NONE, extra_off: 0, prototype: "double __fastcall sub_180169C50(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetPlayerInterp",                      module: "client.dll", needle: "40 53 48 83 EC ? 48 8B D9 48 8B 0D ? ? ? ? 48 83 C1", resolve: NONE, extra_off: 0, prototype: "float __fastcall sub_1808B9460(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetPlayerTeamName",                     module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B CA 48 8B EA", resolve: NONE, extra_off: 0, prototype: "const char *__fastcall sub_180FAC710(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetRemovedAimpunch",                   module: "client.dll", needle: "40 53 48 83 EC 20 48 8B 89 ? ? ? ? 48 8B DA E8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808CB9E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetRemovedAimPunch_E8",                module: "client.dll", needle: "E8 ? ? ? ? 4C 8B C0 48 8D 55 ? 48 8B CB E8 ? ? ? ? 48 8D 0D", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_18084D6E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetServerName",                         module: "client.dll", needle: "40 53 48 83 EC ? 48 8B D9 48 8B 0D ? ? ? ? 48 85 C9 74 ? E8 ? ? ? ? 48 85 C0", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB1980(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetSurfaceData",                       module: "client.dll", needle: "E8 ? ? ? ? 80 78 18 00", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180953540(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTickBase",                          module: "client.dll", needle: "E8 ? ? ? ? EB ? 48 8B 05 ? ? ? ? 8B 40", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1808BDA00(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetUserCmdManager",                    module: "client.dll", needle: "41 56 41 57 48 83 EC ? 48 8D 54 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808BDC90(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetViewAngles",                        module: "client.dll", needle: "4C 8B C1 85 D2 74 08 48 8D 05 ? ? ? ? C3", resolve: NONE, extra_off: 0, prototype: "__int64 *__fastcall sub_180AD5CA0(__int64 a1, int a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GetMapName",
+        module: "client.dll",
+        needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 48 8B C8 48 83 C4",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180EDD4F0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetMatrixForView",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 60 0F 29 74 24 50 0F 57 DB F3 0F 10 ? ? ? ? ? 49 8B D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "double __fastcall sub_180169C50(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetPlayerInterp",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 48 8B D9 48 8B 0D ? ? ? ? 48 83 C1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float __fastcall sub_1808B9460(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetPlayerTeamName",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B CA 48 8B EA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *__fastcall sub_180FAC710(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetRemovedAimpunch",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B 89 ? ? ? ? 48 8B DA E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808CB9E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetRemovedAimPunch_E8",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 4C 8B C0 48 8D 55 ? 48 8B CB E8 ? ? ? ? 48 8D 0D",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18084D6E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetServerName",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 48 8B D9 48 8B 0D ? ? ? ? 48 85 C9 74 ? E8 ? ? ? ? 48 85 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB1980(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetSurfaceData",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 80 78 18 00",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180953540(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTickBase",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? EB ? 48 8B 05 ? ? ? ? 8B 40",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808BDA00(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetUserCmdManager",
+        module: "client.dll",
+        needle: "41 56 41 57 48 83 EC ? 48 8D 54 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808BDC90(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetViewAngles",
+        module: "client.dll",
+        needle: "4C 8B C1 85 D2 74 08 48 8D 05 ? ? ? ? C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 *__fastcall sub_180AD5CA0(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         // Per-frame viewmodel offset / FOV resolver. Pattern:
         //   void(this_viewmodel, float* outOffsets[3], float* outFov)
@@ -651,7 +1250,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_1808CAFA0(__int64 a1, float *a2, float *a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GetWeaponInAccuracyRecoveryTime",      module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 30 48 8B D9 E8 ? ? ? ? 48 8B F8 48 85 C0 75", resolve: NONE, extra_off: 0, prototype: "__m128 __fastcall sub_180808CD0(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GetWeaponInAccuracyRecoveryTime",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 30 48 8B D9 E8 ? ? ? ? 48 8B F8 48 85 C0 75",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__m128 __fastcall sub_180808CD0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "GetWorldFovResolver",
         module: "client.dll",
@@ -688,9 +1295,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 sub_180B0ACD0()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "HandleEntityList",                     module: "client.dll", needle: "8B 02 39 01 75 ? 48 8B 42 10", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1818C7650(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "HandleTeamIntro",                      module: "client.dll", needle: "48 83 EC ? ? ? ? ? 44 38 89", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180703EB0(__int64 a1, __int64 a2, char *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "HudChatPrintf",                        module: "client.dll", needle: "E8 ? ? ? ? 49 8B 4E 20 BA ? ? ? ?", resolve: REL32_1, extra_off: 0, prototype: "__int64 sub_1810C10F0(__int64 a1, unsigned int a2, __int64 a3, ...)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "HandleEntityList",
+        module: "client.dll",
+        needle: "8B 02 39 01 75 ? 48 8B 42 10",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1818C7650(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "HandleTeamIntro",
+        module: "client.dll",
+        needle: "48 83 EC ? ? ? ? ? 44 38 89",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180703EB0(__int64 a1, __int64 a2, char *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "HudChatPrintf",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 49 8B 4E 20 BA ? ? ? ?",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 sub_1810C10F0(__int64 a1, unsigned int a2, __int64 a3, ...)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "InfoForResourceTypeCCompositeMaterial_TypeManager",
         module: "client.dll",
@@ -700,12 +1331,60 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1813D9600(int a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "InitFilter",                           module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 0F B6 41 ? 33 FF 24 C9 C7 41 ?", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18032BBF0(__int64 a1, _DWORD *a2, __int64 a3, char a4, char a5)", ..Pattern::DEFAULT},
-    Pattern { name: "InitPlayerMovementTraceFilter",        module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 0F B6 41 ? 33 FF C7 41 ?", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180840660(__int64 a1, _DWORD *a2, __int64 a3, char a4)", ..Pattern::DEFAULT},
-    Pattern { name: "InsecureEmitter",                      module: "client.dll", needle: "48 89 5C 24 20 56 48 83 EC 20 48 8B D9 48 89 6C 24 30 48 8B E9 48 8B 0D ? ? ? ? 48 8B 01", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180CEFF60(const char *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "IsDemoOrHltv",                      module: "client.dll", needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 84 C0 75 ? 38 05", resolve: NONE, extra_off: 0, prototype: "char sub_180EFE9B0()", ..Pattern::DEFAULT},
-    Pattern { name: "IsLocalPlayerWatchingOwnDemo",          module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC 20 48 8B 0D ? ? ? ? 48 8B 01", resolve: NONE, extra_off: 0, prototype: "char sub_180FCAA20()", ..Pattern::DEFAULT},
-    Pattern { name: "IsOverwatch",                           module: "client.dll", needle: "48 83 EC 28 E8 ? ? ? ? 0F B6 80", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180FCE070()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "InitFilter",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 0F B6 41 ? 33 FF 24 C9 C7 41 ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18032BBF0(__int64 a1, _DWORD *a2, __int64 a3, char a4, char a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InitPlayerMovementTraceFilter",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 0F B6 41 ? 33 FF C7 41 ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180840660(__int64 a1, _DWORD *a2, __int64 a3, char a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InsecureEmitter",
+        module: "client.dll",
+        needle: "48 89 5C 24 20 56 48 83 EC 20 48 8B D9 48 89 6C 24 30 48 8B E9 48 8B 0D ? ? ? ? 48 8B 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180CEFF60(const char *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsDemoOrHltv",
+        module: "client.dll",
+        needle: "48 83 EC ? 48 8B 0D ? ? ? ? ? ? ? FF 90 ? ? ? ? 84 C0 75 ? 38 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char sub_180EFE9B0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsLocalPlayerWatchingOwnDemo",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC 20 48 8B 0D ? ? ? ? 48 8B 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char sub_180FCAA20()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsOverwatch",
+        module: "client.dll",
+        needle: "48 83 EC 28 E8 ? ? ? ? 0F B6 80",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180FCE070()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "KillFeedbackEmitter",
         module: "client.dll",
@@ -715,14 +1394,78 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_18084B0F0(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "LevelInit",                            module: "client.dll", needle: "40 55 56 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808D0100(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "LevelShutdown",                         module: "client.dll", needle: "48 83 EC 28 48 8B 0D ? ? ? ? 48 8D 15 ? ? ? ? 45 33 C9 45 33 C0 48 8B 01 FF 50 30 48 85 C0 74 ? 48 8B 0D ? ? ? ? 48 8B D0 4C 8B 01 41 FF 50 40 48 83 C4 28", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180B973D0()", ..Pattern::DEFAULT},
-    Pattern { name: "LookupBone",                           module: "client.dll", needle: "E8 ? ? ? ? 48 8B 8D ? ? ? ? B3", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1808C81E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ManageGlowSceneObject", module: "client.dll", needle: "E8 ? ? ? ? 48 8B 4F ? 0F 28 7C", resolve: ResolveKind::RipRel { rel_off: 1 }, extra_off: 0, prototype: "__int64 __fastcall sub_180B77D10(__int64 *a1, __int64 a2, __int64 a3, __int64 a4, int a5, int a6, int a7, int a8)", ..Pattern::DEFAULT},
-    Pattern { name: "MarkInterpLatchFlagsDirty",        module: "client.dll", needle: "40 53 56 57 48 83 EC ? 80 3D ? ? ? ? 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180218070(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "MatchFoundHandler",       module: "client.dll",  needle: "48 85 D2 0F 84 ? ? ? ? 48 8B C4 55 53 56 57 48 8D A8", resolve: NONE, extra_off: 0, prototype: "void __fastcall MatchFoundHandler(__int64 a1, __int64 *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ModernSubtickJumpCheck",               module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 57 48 83 EC 30", resolve: NONE, extra_off: 0, prototype: "void *__fastcall sub_1808C2340(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ModulationUpdate",                     module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9 E8 ? ? ? ? 84 C0 0F 84", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809DA450(__int64 a1, char a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "LevelInit",
+        module: "client.dll",
+        needle: "40 55 56 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808D0100(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "LevelShutdown",
+        module: "client.dll",
+        needle: "48 83 EC 28 48 8B 0D ? ? ? ? 48 8D 15 ? ? ? ? 45 33 C9 45 33 C0 48 8B 01 FF 50 30 48 85 C0 74 ? 48 8B 0D ? ? ? ? 48 8B D0 4C 8B 01 41 FF 50 40 48 83 C4 28",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180B973D0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "LookupBone",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B 8D ? ? ? ? B3",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808C81E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ManageGlowSceneObject",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B 4F ? 0F 28 7C",
+        resolve: ResolveKind::RipRel { rel_off: 1 },
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B77D10(__int64 *a1, __int64 a2, __int64 a3, __int64 a4, int a5, int a6, int a7, int a8)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "MarkInterpLatchFlagsDirty",
+        module: "client.dll",
+        needle: "40 53 56 57 48 83 EC ? 80 3D ? ? ? ? 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180218070(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "MatchFoundHandler",
+        module: "client.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 48 8B C4 55 53 56 57 48 8D A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall MatchFoundHandler(__int64 a1, __int64 *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ModernSubtickJumpCheck",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 57 48 83 EC 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall sub_1808C2340(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ModulationUpdate",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9 E8 ? ? ? ? 84 C0 0F 84",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809DA450(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "NoClipOnChange",
         module: "client.dll",
@@ -732,30 +1475,198 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_1809558F0(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "OnAddEntity",       module: "client.dll", needle: "48 89 74 24 ? 57 48 83 EC ? 41 B9 ? ? ? ? 41 8B C0 41 23 C1 48 8B F2 41 83 F8 ? 48 8B F9 44 0F 45 C8 41 81 F9 ? ? ? ? 73 ? FF 81", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180968640(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "OnRemoveEntity",    module: "client.dll", needle: "48 89 74 24 ? 57 48 83 EC ? 41 B9 ? ? ? ? 41 8B C0 41 23 C1 48 8B F2 41 83 F8 ? 48 8B F9 44 0F 45 C8 41 81 F9 ? ? ? ? 73 ? FF 89", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180968EA0(__int64 a1, _QWORD *a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "PanoramaEvent",                         module: "client.dll", needle: "40 56 57 41 57 48 83 EC ? 48 8B 3D ? ? ? ? 4D 85 C0", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180D55EB0(__int64 a1, __int64 a2, __int64 (__fastcall ***a3)(_QWORD), float a4)", ..Pattern::DEFAULT},
-    Pattern { name: "ParticleCollection",                   module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 0F 28 05 ? ? ? ? 48 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180202040(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "pClientMode",                       module: "client.dll", needle: "48 8D 0D ? ? ? ? 48 69 C0 ? ? ? ? 48 03 C1 C3 CC CC", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pCSGOInput",                        module: "client.dll", needle: "48 8B 0D ? ? ? ? 4C 8B C6 8B 10 E8", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pCvar", module: "client.dll", needle: "48 83 EC ? ? 8B ? ? ? ? ? 48 8D 54 ? ? 4C", resolve: ResolveKind::RipRel { rel_off: 7 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pEntityList",                       module: "client.dll", needle: "48 89 0D ? ? ? ? E9 ? ? ? ? CC", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pEntitySystem", module: "client.dll", needle: "48 8B 0D ? ? ? ? 48 89 7C 24 60 8B FB", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "OnAddEntity",
+        module: "client.dll",
+        needle: "48 89 74 24 ? 57 48 83 EC ? 41 B9 ? ? ? ? 41 8B C0 41 23 C1 48 8B F2 41 83 F8 ? 48 8B F9 44 0F 45 C8 41 81 F9 ? ? ? ? 73 ? FF 81",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180968640(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "OnRemoveEntity",
+        module: "client.dll",
+        needle: "48 89 74 24 ? 57 48 83 EC ? 41 B9 ? ? ? ? 41 8B C0 41 23 C1 48 8B F2 41 83 F8 ? 48 8B F9 44 0F 45 C8 41 81 F9 ? ? ? ? 73 ? FF 89",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180968EA0(__int64 a1, _QWORD *a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "PanoramaEvent",
+        module: "client.dll",
+        needle: "40 56 57 41 57 48 83 EC ? 48 8B 3D ? ? ? ? 4D 85 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180D55EB0(__int64 a1, __int64 a2, __int64 (__fastcall ***a3)(_QWORD), float a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ParticleCollection",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 0F 28 05 ? ? ? ? 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180202040(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pClientMode",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? 48 69 C0 ? ? ? ? 48 03 C1 C3 CC CC",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pCSGOInput",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 4C 8B C6 8B 10 E8",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pCvar",
+        module: "client.dll",
+        needle: "48 83 EC ? ? 8B ? ? ? ? ? 48 8D 54 ? ? 4C",
+        resolve: ResolveKind::RipRel { rel_off: 7 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pEntityList",
+        module: "client.dll",
+        needle: "48 89 0D ? ? ? ? E9 ? ? ? ? CC",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pEntitySystem",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 48 89 7C 24 60 8B FB",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     // g_pGameEventManager (CGameEventManager*). Anchors the Game Events dumper.
     // This CreateEvent-call idiom recurs at every fire site; all matches load
     // the SAME global, so first-match riprel resolution is correct.
-    Pattern { name: "pGameEventManager", module: "client.dll", needle: "48 39 05 ? ? ? ? 48 89 0D", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pGameEntitySystem",                  module: "client.dll", needle: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pGameRules",                        module: "client.dll", needle: "48 8B 1D ? ? ? ? 48 8D 54 24 ? 0F 28 D0 48 8D 4C 24 ?", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pGameTraceManager",                 module: "client.dll", needle: "48 8B 0D ? ? ? ? 48 8B D0 C7 44 24 ? 04 00 00 00 48 C7 44 24 ? 01 30 1C 00", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pGlobalVariables",                  module: "client.dll", needle: "48 89 15 ? ? ? ? 48 89 42", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pGlowManager",                      module: "client.dll", needle: "48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 8B 41", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pHudPanel", module: "client.dll", needle: "48 89 35 ? ? ? ? E8 ? ? ? ? 48 85", resolve: ResolveKind::RipRel { rel_off: 3 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "PhysicsRunThink_Ctrl",                 module: "client.dll", needle: "48 89 5C 24 ? 57 48 81 EC ? ? ? ? ? ? ? 48 8B F9 FF 90", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808D7310(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "PhysicsRunThink_Pawn",                 module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 8B 81 ? ? ? ? 48 8B F9", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180BAC6C0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "PlayVSound_client",                    module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 33 FF", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18150ED00(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "pLocalPlayerController",            module: "client.dll", needle: "48 8B 05 ? ? ? ? 41 89 BE", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pMainMenuPanel", module: "client.dll", needle: "4C 8B 05 ? ? ? ? 83 E9 02", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "pGameEventManager",
+        module: "client.dll",
+        needle: "48 39 05 ? ? ? ? 48 89 0D",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pGameEntitySystem",
+        module: "client.dll",
+        needle: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pGameRules",
+        module: "client.dll",
+        needle: "48 8B 1D ? ? ? ? 48 8D 54 24 ? 0F 28 D0 48 8D 4C 24 ?",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pGameTraceManager",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 48 8B D0 C7 44 24 ? 04 00 00 00 48 C7 44 24 ? 01 30 1C 00",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pGlobalVariables",
+        module: "client.dll",
+        needle: "48 89 15 ? ? ? ? 48 89 42",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pGlowManager",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 8B 41",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pHudPanel",
+        module: "client.dll",
+        needle: "48 89 35 ? ? ? ? E8 ? ? ? ? 48 85",
+        resolve: ResolveKind::RipRel { rel_off: 3 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "PhysicsRunThink_Ctrl",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 81 EC ? ? ? ? ? ? ? 48 8B F9 FF 90",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808D7310(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "PhysicsRunThink_Pawn",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 8B 81 ? ? ? ? 48 8B F9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180BAC6C0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "PlayVSound_client",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 33 FF",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18150ED00(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pLocalPlayerController",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? 41 89 BE",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pMainMenuPanel",
+        module: "client.dll",
+        needle: "4C 8B 05 ? ? ? ? 83 E9 02",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "PostProcessQuery",
         module: "client.dll",
@@ -765,20 +1676,132 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "_OWORD *__fastcall PostProcessQuery(__m128i *a1, _OWORD *a2, unsigned int a3, _OWORD *a4)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "pParticleManager",                  module: "client.dll", needle: "48 8B 0D ? ? ? ? 41 B8 ? ? ? ? F3 0F 11 74 24 ? 48 C7 44 24 ? ? ? ? ?", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pPlantedC4s", module: "client.dll", needle: "48 39 2D ? ? ? ? 75 ? 49 89 AE", resolve: RIPREL_3, extra_off: 0, prototype: "__int64 __fastcall sub_180812330(__int64 a1, unsigned __int8 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "pPrediction",                       module: "client.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 56 41 54", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "ProcessImpacts",                       module: "client.dll", needle: "48 8B C4 53 56 41 55", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809CEA50(_QWORD *a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "ProcessMovement",                      module: "client.dll", needle: "48 8B C4 53 56 48 81 EC ? ? ? ? 0F 29 78 A8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A64740(_QWORD *a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "ProcessSubTickInput",                   module: "client.dll", needle: "89 54 24 10 48 89 4C 24 08 53 56 57 48 83 EC 70", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall ProcessSubTickInput(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "pSensitivity",                      module: "client.dll", needle: "48 8D 0D ? ? ? ? 0F 57 C9 0F 28 F0", resolve: RIPREL_3, extra_off: 8, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pUiEngine", module: "client.dll", needle: "48 89 78 ? 48 89 0D ? ? ? ?", resolve: ResolveKind::RipRel { rel_off: 7 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pViewMatrix",                      module: "client.dll", needle: "48 8D 0D ? ? ? ? 48 C1 E0 06", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pViewRender",                       module: "client.dll", needle: "48 89 05 ? ? ? ? 48 8B C8 48 85 C0", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pViewToProjectionMatrix", module: "client.dll", needle: "48 89 4C 24 ? 4C 8D 0D ? ? ? ? 48 8B 0D", resolve: ResolveKind::RipRel { rel_off: 8 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pWeaponC4",                         module: "client.dll", needle: "48 8B 15 ? ? ? ? 48 8B 5C 24 ? FF C0 89 05 ? ? ? ? 48 8B C6 48 89 34 EA 80 BE", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pWorldToProjectionMatrix", module: "client.dll", needle: "48 8D 0D ? ? ? ? 48 C1 E0 06", resolve: ResolveKind::RipRel { rel_off: 3 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "RegenerateWeaponSkin",                 module: "client.dll", needle: "40 55 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1807FE300(__int64 a1, char a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "pParticleManager",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 41 B8 ? ? ? ? F3 0F 11 74 24 ? 48 C7 44 24 ? ? ? ? ?",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pPlantedC4s",
+        module: "client.dll",
+        needle: "48 39 2D ? ? ? ? 75 ? 49 89 AE",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180812330(__int64 a1, unsigned __int8 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pPrediction",
+        module: "client.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 56 41 54",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ProcessImpacts",
+        module: "client.dll",
+        needle: "48 8B C4 53 56 41 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809CEA50(_QWORD *a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ProcessMovement",
+        module: "client.dll",
+        needle: "48 8B C4 53 56 48 81 EC ? ? ? ? 0F 29 78 A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A64740(_QWORD *a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ProcessSubTickInput",
+        module: "client.dll",
+        needle: "89 54 24 10 48 89 4C 24 08 53 56 57 48 83 EC 70",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall ProcessSubTickInput(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pSensitivity",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? 0F 57 C9 0F 28 F0",
+        resolve: RIPREL_3,
+        extra_off: 8,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pUiEngine",
+        module: "client.dll",
+        needle: "48 89 78 ? 48 89 0D ? ? ? ?",
+        resolve: ResolveKind::RipRel { rel_off: 7 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pViewMatrix",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? 48 C1 E0 06",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pViewRender",
+        module: "client.dll",
+        needle: "48 89 05 ? ? ? ? 48 8B C8 48 85 C0",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pViewToProjectionMatrix",
+        module: "client.dll",
+        needle: "48 89 4C 24 ? 4C 8D 0D ? ? ? ? 48 8B 0D",
+        resolve: ResolveKind::RipRel { rel_off: 8 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pWeaponC4",
+        module: "client.dll",
+        needle: "48 8B 15 ? ? ? ? 48 8B 5C 24 ? FF C0 89 05 ? ? ? ? 48 8B C6 48 89 34 EA 80 BE",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pWorldToProjectionMatrix",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? 48 C1 E0 06",
+        resolve: ResolveKind::RipRel { rel_off: 3 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "RegenerateWeaponSkin",
+        module: "client.dll",
+        needle: "40 55 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1807FE300(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "RegenerateWeaponSkin_v2",
         module: "client.dll",
@@ -797,12 +1820,60 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 sub_1807B0D40()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "RenderDecals",                         module: "client.dll", needle: "44 88 4C 24 20 55 53 41 54 41 55", resolve: NONE, extra_off: 0, prototype: "__m128i *__fastcall sub_1811CFEE0(__int64 a1, __int64 **a2, char a3, char a4)", ..Pattern::DEFAULT},
-    Pattern { name: "RepeatedPtrField_AddAllocatedForParse", module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B D9 48 8B FA 48 8B 49 ? 48 85 C9 74 ? 8B 01", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18122D540(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SerializeUserCmd",                      module: "client.dll", needle: "40 55 56 41 57 48 83 EC 60 8B 4A 20 45 33 FF 44 8B 42 30", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180960DF0(double a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetAbsOrigin_Pawn",                    module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? ? ? ? 48 8B FA 48 8B D9 FF 90 ? ? ? ? 84 C0 0F 85", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18021EF50(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetBodyGroup_inv",                     module: "client.dll", needle: "85 D2 0F 88 ? ? ? ? 53 41 56", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180E4FBD0(__int64 a1, int a2, const char *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetCollisionBounds",                   module: "client.dll", needle: "48 83 EC ? F2 0F 10 02 8B 42 08", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180803980(__int64 a1, __int64 *a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "RenderDecals",
+        module: "client.dll",
+        needle: "44 88 4C 24 20 55 53 41 54 41 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__m128i *__fastcall sub_1811CFEE0(__int64 a1, __int64 **a2, char a3, char a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "RepeatedPtrField_AddAllocatedForParse",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B D9 48 8B FA 48 8B 49 ? 48 85 C9 74 ? 8B 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18122D540(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SerializeUserCmd",
+        module: "client.dll",
+        needle: "40 55 56 41 57 48 83 EC 60 8B 4A 20 45 33 FF 44 8B 42 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180960DF0(double a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetAbsOrigin_Pawn",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? ? ? ? 48 8B FA 48 8B D9 FF 90 ? ? ? ? 84 C0 0F 85",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18021EF50(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetBodyGroup_inv",
+        module: "client.dll",
+        needle: "85 D2 0F 88 ? ? ? ? 53 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180E4FBD0(__int64 a1, int a2, const char *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetCollisionBounds",
+        module: "client.dll",
+        needle: "48 83 EC ? F2 0F 10 02 8B 42 08",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180803980(__int64 a1, __int64 *a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "SetDynamicAttributeValue",
         module: "client.dll",
@@ -812,21 +1883,141 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1810DA630(__int64 a1, __int64 a2, _DWORD *a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "SetDynamicAttributeValue_raw",         module: "client.dll", needle: "E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 49 8B C0 48 8B CA 48 8B D0", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1810DA630(__int64 a1, __int64 a2, _DWORD *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetItemItemIdFunction", module: "client.dll", needle: "CF 48 8B D0 48 8B 5C 24 ? 48 83 C4 ? 5F E9 ? ? ? ?", resolve: ResolveKind::RipRel { rel_off: 15 }, extra_off: 0, prototype: "char __fastcall sub_180E59890(_QWORD *a1, __int64 a2, const char *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetMeshGroupMask",                     module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8D 99 ? ? ? ? 48 8B 71", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180AC3DF0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetModel",                             module: "client.dll", needle: "40 53 48 83 EC ? 48 8B D9 4C 8B C2 48 8B 0D ? ? ? ? 48 8D 54 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808DB1C0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetPlayerReady",                       module: "client.dll", needle: "40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ? ? 48 8B CB FF 15 ? ? ? ? 85 C0 75 14 BA", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180F1DD90(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetSceneObjectAttributeFloat4", module: "client.dll", needle: "E8 ? ? ? ? F3 0F 10 47 6C 4C 8D 44 24 30 0F C6 C0 00 BA 00 51 8B B0 0F 11 44 24 30 48 8B CB 66 0F", resolve: ResolveKind::RipRel { rel_off: 1 }, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_1801702B0(__m128i *a1, unsigned int a2, __m128i *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetTraceData",                         module: "client.dll", needle: "E8 ? ? ? ? 8B 85 ? ? ? ? 48 8D 54 24 ? F2 0F 10 85 ? ? ? ? 89 44 24 ?", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_18084D770(int *a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetTraceInit",                         module: "client.dll", needle: "8B 01 89 02 8B 41 10 89 42 04 8B 41 20 89 42 08 48 8B C2", resolve: NONE, extra_off: 0, prototype: "_DWORD *__fastcall sub_180998C40(_DWORD *a1, _DWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetTypeKV3",                           module: "client.dll", needle: "40 53 48 83 EC 30 80 FA 06 0F B6 C2 41 B9 16 00 00 00 48 8B D9 44 0F 45 C8", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 *__fastcall sub_1818670E0(unsigned __int64 *a1, unsigned __int8 a2, unsigned __int8 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetUserCmdSequence",                             module: "client.dll", needle: "48 83 EC 28 E8 ? ? ? ? 8B 80", resolve: NONE, extra_off: 0, prototype: "__int64 sub_1809416F0()", ..Pattern::DEFAULT},
-    Pattern { name: "SetupMapInfo",            module: "client.dll",  needle: "48 8B C4 48 89 58 ? 48 89 68 ? 48 89 70 ? 57 48 81 EC ? ? ? ? 0F 29 70 ? 48 8B EA 0F 29 78 ? 45 33 C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D2F630(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "SetViewAngle",                         module: "client.dll", needle: "85 D2 75 3D 48 63 81 ? ? ? ?", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180AE4CE0(__int64 a1, int a2, __int64 *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetViewAngles",                         module: "client.dll", needle: "85 D2 75 ? 48 63 81", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B80AF0(__int64 a1, int a2, __int64 *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SharedRandomFloat",                    module: "client.dll", needle: "4C 8B DC 49 89 5B 08 49 89 73 10 57 48 81 EC 00 01 00 00 8B 05 ? ? ? ? 48 8D 54 24 40", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180AC5510(const char *a1, __int64 a2, __int64 a3, int a4)", ..Pattern::DEFAULT},
-    Pattern { name: "ShouldShowHudElements",                 module: "client.dll", needle: "48 8B 05 ? ? ? ? 80 78 58 00 74 ? 48 8B 05 ? ? ? ? 80 78 58 00 75 ? B0 01 C3", resolve: NONE, extra_off: 0, prototype: "bool sub_180FECA70()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "SetDynamicAttributeValue_raw",
+        module: "client.dll",
+        needle: "E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 49 8B C0 48 8B CA 48 8B D0",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1810DA630(__int64 a1, __int64 a2, _DWORD *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetItemItemIdFunction",
+        module: "client.dll",
+        needle: "CF 48 8B D0 48 8B 5C 24 ? 48 83 C4 ? 5F E9 ? ? ? ?",
+        resolve: ResolveKind::RipRel { rel_off: 15 },
+        extra_off: 0,
+        prototype: "char __fastcall sub_180E59890(_QWORD *a1, __int64 a2, const char *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetMeshGroupMask",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8D 99 ? ? ? ? 48 8B 71",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180AC3DF0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetModel",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 48 8B D9 4C 8B C2 48 8B 0D ? ? ? ? 48 8D 54 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808DB1C0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetPlayerReady",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ? ? 48 8B CB FF 15 ? ? ? ? 85 C0 75 14 BA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180F1DD90(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetSceneObjectAttributeFloat4",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? F3 0F 10 47 6C 4C 8D 44 24 30 0F C6 C0 00 BA 00 51 8B B0 0F 11 44 24 30 48 8B CB 66 0F",
+        resolve: ResolveKind::RipRel { rel_off: 1 },
+        extra_off: 0,
+        prototype: "unsigned __int64 __fastcall sub_1801702B0(__m128i *a1, unsigned int a2, __m128i *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetTraceData",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 8B 85 ? ? ? ? 48 8D 54 24 ? F2 0F 10 85 ? ? ? ? 89 44 24 ?",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18084D770(int *a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetTraceInit",
+        module: "client.dll",
+        needle: "8B 01 89 02 8B 41 10 89 42 04 8B 41 20 89 42 08 48 8B C2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_DWORD *__fastcall sub_180998C40(_DWORD *a1, _DWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetTypeKV3",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 30 80 FA 06 0F B6 C2 41 B9 16 00 00 00 48 8B D9 44 0F 45 C8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int64 *__fastcall sub_1818670E0(unsigned __int64 *a1, unsigned __int8 a2, unsigned __int8 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetUserCmdSequence",
+        module: "client.dll",
+        needle: "48 83 EC 28 E8 ? ? ? ? 8B 80",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_1809416F0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetupMapInfo",
+        module: "client.dll",
+        needle: "48 8B C4 48 89 58 ? 48 89 68 ? 48 89 70 ? 57 48 81 EC ? ? ? ? 0F 29 70 ? 48 8B EA 0F 29 78 ? 45 33 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D2F630(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetViewAngle",
+        module: "client.dll",
+        needle: "85 D2 75 3D 48 63 81 ? ? ? ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180AE4CE0(__int64 a1, int a2, __int64 *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetViewAngles",
+        module: "client.dll",
+        needle: "85 D2 75 ? 48 63 81",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B80AF0(__int64 a1, int a2, __int64 *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SharedRandomFloat",
+        module: "client.dll",
+        needle: "4C 8B DC 49 89 5B 08 49 89 73 10 57 48 81 EC 00 01 00 00 8B 05 ? ? ? ? 48 8D 54 24 40",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180AC5510(const char *a1, __int64 a2, __int64 a3, int a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ShouldShowHudElements",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? 80 78 58 00 74 ? 48 8B 05 ? ? ? ? 80 78 58 00 75 ? B0 01 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool sub_180FECA70()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "ShowMessageBox",
         module: "client.dll",
@@ -872,9 +2063,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180C7E2D0(__int64 a1, __int64 a2, int a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "SubmitCommendation",                    module: "client.dll", needle: "48 89 74 24 ? 55 57 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8B CA", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_180FF37A0(__int64 a1, __int64 a2, const char *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SubmitPlayerReport",                    module: "client.dll", needle: "48 89 5C 24 ? 56 48 83 EC ? 48 8B CA", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_180FF3BE0(__int64 a1, __int64 a2, const char *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "TestSurfaces",                         module: "client.dll", needle: "40 53 57 41 56 48 83 EC 50 8B", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180806E30(__int64 a1, float a2, float a3, float a4, int a5, int a6, __int64 a7)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "SubmitCommendation",
+        module: "client.dll",
+        needle: "48 89 74 24 ? 55 57 41 56 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8B CA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int64 __fastcall sub_180FF37A0(__int64 a1, __int64 a2, const char *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SubmitPlayerReport",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 56 48 83 EC ? 48 8B CA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int64 __fastcall sub_180FF3BE0(__int64 a1, __int64 a2, const char *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "TestSurfaces",
+        module: "client.dll",
+        needle: "40 53 57 41 56 48 83 EC 50 8B",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180806E30(__int64 a1, float a2, float a3, float a4, int a5, int a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "ThirdPersonOffHandler",
         module: "client.dll",
@@ -947,12 +2162,60 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1815FC2A0(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "TracePlayerBBox",                      module: "client.dll", needle: "48 89 74 24 18 55 57 41 54 41 55 41 56 48 8D AC 24", resolve: NONE, extra_off: 0, prototype: "__int128 *__fastcall sub_1808DF700(__int64 a1, __int64 a2, float *a3, float *a4, __int64 a5, _QWORD *a6)", ..Pattern::DEFAULT},
-    Pattern { name: "TraceShape",                           module: "client.dll", needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 56 41 57 48 8D AC 24 ? ? ? ? B8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A18CF0(__int64 **a1, __int64 a2, float *a3, __int64 a4, _BYTE *a5, __int64 a6)", ..Pattern::DEFAULT},
-    Pattern { name: "TransformScale3dVMT", module: "client.dll", needle: "48 8D 0D ? ? ? ? F3 0F 10 4B ? F3 0F 10 43", resolve: ResolveKind::RipRel { rel_off: 3 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "TransformTranslate3dVMT", module: "client.dll", needle: "00 00 80 00 48 8D 05 ? ? ? ? 48 C7 42 ? 00", resolve: ResolveKind::RipRel { rel_off: 7 }, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "IsInventoryUnlocked",                     module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B E9 48 8B 0D ? ? ? ? ? ? ? FF 50", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1807011C0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "UntrustedFlagSetter",                  module: "client.dll", needle: "74 26 C6 05 ? ? ? ? 01 33 C0 83 F8 01", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "TracePlayerBBox",
+        module: "client.dll",
+        needle: "48 89 74 24 18 55 57 41 54 41 55 41 56 48 8D AC 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int128 *__fastcall sub_1808DF700(__int64 a1, __int64 a2, float *a3, float *a4, __int64 a5, _QWORD *a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "TraceShape",
+        module: "client.dll",
+        needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 56 41 57 48 8D AC 24 ? ? ? ? B8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A18CF0(__int64 **a1, __int64 a2, float *a3, __int64 a4, _BYTE *a5, __int64 a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "TransformScale3dVMT",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? F3 0F 10 4B ? F3 0F 10 43",
+        resolve: ResolveKind::RipRel { rel_off: 3 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "TransformTranslate3dVMT",
+        module: "client.dll",
+        needle: "00 00 80 00 48 8D 05 ? ? ? ? 48 C7 42 ? 00",
+        resolve: ResolveKind::RipRel { rel_off: 7 },
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsInventoryUnlocked",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B E9 48 8B 0D ? ? ? ? ? ? ? FF 50",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1807011C0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UntrustedFlagSetter",
+        module: "client.dll",
+        needle: "74 26 C6 05 ? ? ? ? 01 33 C0 83 F8 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "UpdateGlobalVars",
         module: "client.dll",
@@ -962,7 +2225,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void *__fastcall sub_180B7F330(__int64 a1, void *a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "UpdateOnRemove",                       module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B D9 C6 05 ? ? ? ? 01 48 8B 49", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1815DAC30(_QWORD *a1, __int64 a2, __int64 a3, __int64 a4)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "UpdateOnRemove",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B D9 C6 05 ? ? ? ? 01 48 8B 49",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1815DAC30(_QWORD *a1, __int64 a2, __int64 a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "UpdateSkybox",
         module: "client.dll",
@@ -972,8 +2243,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_18025A850(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "UpdateSubClass",                       module: "client.dll", needle: "4C 8B DC 53 48 81 EC ? ? ? ? 48 8B 41 10 48 8B D9 8B 50 30 C1 EA 04", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1801FA930(_QWORD *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "UpdateTurningInAccuracy",              module: "client.dll", needle: "40 56 48 83 EC 70 48 8B 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808283D0(float *a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "UpdateSubClass",
+        module: "client.dll",
+        needle: "4C 8B DC 53 48 81 EC ? ? ? ? 48 8B 41 10 48 8B D9 8B 50 30 C1 EA 04",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1801FA930(_QWORD *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UpdateTurningInAccuracy",
+        module: "client.dll",
+        needle: "40 56 48 83 EC 70 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808283D0(float *a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "ViewModelHideZoomed",
         module: "client.dll",
@@ -992,133 +2279,1074 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180CF9F70(_DWORD *a1, __int64 a2, char a3, double a4, int a5, __int64 a6)",
         ..Pattern::DEFAULT
     },
-
     // --- cspatterns.dev additions (verified 07/06/2026) -----------------------
-    Pattern { name: "OverrideView",                                  module: "client.dll", needle: "40 53 57 48 83 EC 58 48 8B FA E8", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180D015E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "OverrideView",
+        module: "client.dll",
+        needle: "40 53 57 48 83 EC 58 48 8B FA E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180D015E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     // PopupEventHandle removed: alias of PanoramaEvent (same address, identical needle).
-    Pattern { name: "InitTraceInfo",                                 module: "client.dll", needle: "40 55 41 55 41 57 48 83 EC", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_181773700(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTraceInfo_v2",                               module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 48 8B E9 0F 29 74 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180844F90(__int64 a1, __int64 a2, float a3, unsigned __int64 *a4)", ..Pattern::DEFAULT},
-    Pattern { name: "HandleBulletPenetration_v2",                    module: "client.dll", needle: "48 8B C4 44 89 48 ? 48 89 50 ? 48 89 48 ? 55 57", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1808A1830(__int64 a1, float *a2, __int64 a3, int a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "GetMapBspName",                                 module: "client.dll", needle: "48 8B 0D ? ? ? ? 48 8B 01 48 FF A0 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 41 8B D8", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180F9EF90()", ..Pattern::DEFAULT},
-    Pattern { name: "GetPlayerModel",                                module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B CA FF 15 ? ? ? ? 48 8B 1D ? ? ? ? 33 C9 48 8B F0 33 FF 8B 5B ? 0F 1F 80 ? ? ? ? 3B CB 74 ? 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 88 ? ? ? ? C1 E9 ? F6 C1 ? 74 ? 48 63 C7 EB ? 48 8B C8 E8 ? ? ? ? 48 3B C6 74 ? 8D 4F ? 8B F9 EB ? BF ? ? ? ? 8B CF E8 ? ? ? ? 48 8B D8 48 85 C0 74 ? 48 8B C8 E8 ? ? ? ? 48 85 C0 48 0F 45 D8 48 8B CB E8 ? ? ? ? 0F B7 D8 E8 ? ? ? ? 8B D3 45 33 C0 48 8B C8 E8 ? ? ? ? 48 8B D8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180F1AF20(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IsLatched",                                     module: "client.dll", needle: "0F B6 81 ? ? ? ? C3 ? ? ? ? ? ? ? ? 48 83 EC ? 33 C9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FCA8B0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "SetAttribute",                                  module: "client.dll", needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 66 0F 6E CA 49 8B F0 66 0F 70 C9 00 8B EA 48 8B F9 45 33 C9 48 8B C1 66 66 0F 1F 84 00 00 00 00 00 66 0F 6F C1 4C 8D 15 ? ? ? ? 66 0F 76 00 0F 50 C8 85 C9 75 ? 41 FF C1 48 83 C0 10 41 83 F9 01 72 ? 48 8B 47 38", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_18016A3A0(__m128i *a1, unsigned int a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "HasOngoingMatch",                               module: "client.dll", needle: "0F B6 05 ? ? ? ? 24 01 C3", resolve: NONE, extra_off: 0, prototype: "char sub_180FB67F0()", ..Pattern::DEFAULT},
-    Pattern { name: "ActionReconnectToOngoingMatch",                 module: "client.dll", needle: "48 83 EC ? F6 05 ? ? ? ? ? 74 ? 48 8B 0D", resolve: NONE, extra_off: 0, prototype: "void sub_180F79D20()", ..Pattern::DEFAULT},
-    Pattern { name: "ActionAbandonOngoingMatch",                     module: "client.dll", needle: "40 57 48 83 EC ? 33 FF", resolve: NONE, extra_off: 0, prototype: "void sub_180F78E40()", ..Pattern::DEFAULT},
-    Pattern { name: "ActionMatchmaking",                             module: "client.dll", needle: "48 89 5C 24 ? 55 57 41 56 48 81 EC ? ? ? ? 48 8B 0D", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180F792E0(__int64 a1, const char *a2, __int64 *a3, const char *a4, const char *a5)", ..Pattern::DEFAULT},
-    Pattern { name: "GetCooldownSecondsRemaining",                   module: "client.dll", needle: "48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? A8 ? 74 ? 48 8D 4C 24", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180F92370()", ..Pattern::DEFAULT},
-    Pattern { name: "GetCooldownType",                               module: "client.dll", needle: "8B 15 ? ? ? ? 8D 42 ? 83 F8", resolve: NONE, extra_off: 0, prototype: "const char *sub_180F923E0()", ..Pattern::DEFAULT},
-    Pattern { name: "CooldownIsPermanent",                           module: "client.dll", needle: "8B 0D ? ? ? ? 8D 41 ? A9", resolve: NONE, extra_off: 0, prototype: "bool sub_180F83360()", ..Pattern::DEFAULT},
-    Pattern { name: "GetCooldownReason",                             module: "client.dll", needle: "8B 05 ? ? ? ? 48 8D 15 ? ? ? ? FF C8", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "ActionAcknowledgePenalty",                      module: "client.dll", needle: "E9 ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? 48 89 5C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 41 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180F78F70()", ..Pattern::DEFAULT},
-    Pattern { name: "ShowFairPlayGuidelinesForCooldown",             module: "client.dll", needle: "8B 05 ? ? ? ? 32 D2", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180FEE170()", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamCount",                        module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 0F 44 1D ? ? ? ? 8B C3 48 83 C4 ? 5B C3 48 89 5C 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FB6120(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamNameByIndex",                  module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? C1 E8 ? A8 ? 74 ? 48 8B 42 ? 48 83 E0 ? 48 83 78 ? ? 76 ? ? ? ? 48 83 C4 ? 5B C3 48 8D 05 ? ? ? ? 48 83 C4 ? 5B C3 ? ? ? ? 48 89 5C 24", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB63E0(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamTagByIndex",                   module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 44 D8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6550(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamFlagByIndex",                  module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? ? ? A8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6260(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamNameByID",                     module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 0F 84 ? ? ? ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 75 ? 48 63 05 ? ? ? ? 85 C0 7E ? 4C 8B 15 ? ? ? ? 4C 8B C8 48 8B CB 49 8D 52 ? 66 0F 1F 44 00 ? ? ? ? 41 8B 40 ? C1 E8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6300(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamTagByID",                      module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 74", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6480(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentTeamFlagByID",                     module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 0F 84 ? ? ? ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 75 ? 48 63 05 ? ? ? ? 85 C0 7E ? 4C 8B 15 ? ? ? ? 4C 8B C8 48 8B CB 49 8D 52 ? 66 0F 1F 44 00 ? ? ? ? 41 8B 40 ? ? ? A8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6180(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentStageCount",                       module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 0F 44 1D ? ? ? ? 8B C3 48 83 C4 ? 5B C3 40 53", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FB6020(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetTournamentStageNameByIndex",                 module: "client.dll", needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? C1 E8 ? A8 ? 74 ? 48 8B 42 ? 48 83 E0 ? 48 83 78 ? ? 76 ? ? ? ? 48 83 C4 ? 5B C3 48 8D 05 ? ? ? ? 48 83 C4 ? 5B C3 ? ? ? ? 40 53", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB6080(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetDirectChallengeCode",                        module: "client.dll", needle: "48 83 EC ? F7 05", resolve: NONE, extra_off: 0, prototype: "char *sub_180F947C0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetDirectChallengeCodeForClan",                 module: "client.dll", needle: "48 81 EC ? ? ? ? 85 D2", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180F94810(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GenerateDirectChallengeCode",                   module: "client.dll", needle: "48 83 EC ? E8 ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "char *sub_180F8DAF0()", ..Pattern::DEFAULT},
-    Pattern { name: "ValidateDirectChallengeCode",                   module: "client.dll", needle: "40 53 57 48 83 EC 48 49 8B F8", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FF88E0(__int64 a1, _BYTE *a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetRotatingOfficialMapGroupCurrentState",       module: "client.dll", needle: "48 81 EC ? ? ? ? 48 8B CA 48 8D 15", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_180FB0940(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "InitTraceInfo",
+        module: "client.dll",
+        needle: "40 55 41 55 41 57 48 83 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181773700(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTraceInfo_v2",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 48 8B E9 0F 29 74 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180844F90(__int64 a1, __int64 a2, float a3, unsigned __int64 *a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "HandleBulletPenetration_v2",
+        module: "client.dll",
+        needle: "48 8B C4 44 89 48 ? 48 89 50 ? 48 89 48 ? 55 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1808A1830(__int64 a1, float *a2, __int64 a3, int a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetMapBspName",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 48 8B 01 48 FF A0 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 41 8B D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180F9EF90()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetPlayerModel",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B CA FF 15 ? ? ? ? 48 8B 1D ? ? ? ? 33 C9 48 8B F0 33 FF 8B 5B ? 0F 1F 80 ? ? ? ? 3B CB 74 ? 8B CF E8 ? ? ? ? 48 85 C0 74 ? 8B 88 ? ? ? ? C1 E9 ? F6 C1 ? 74 ? 48 63 C7 EB ? 48 8B C8 E8 ? ? ? ? 48 3B C6 74 ? 8D 4F ? 8B F9 EB ? BF ? ? ? ? 8B CF E8 ? ? ? ? 48 8B D8 48 85 C0 74 ? 48 8B C8 E8 ? ? ? ? 48 85 C0 48 0F 45 D8 48 8B CB E8 ? ? ? ? 0F B7 D8 E8 ? ? ? ? 8B D3 45 33 C0 48 8B C8 E8 ? ? ? ? 48 8B D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180F1AF20(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsLatched",
+        module: "client.dll",
+        needle: "0F B6 81 ? ? ? ? C3 ? ? ? ? ? ? ? ? 48 83 EC ? 33 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FCA8B0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetAttribute",
+        module: "client.dll",
+        needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 66 0F 6E CA 49 8B F0 66 0F 70 C9 00 8B EA 48 8B F9 45 33 C9 48 8B C1 66 66 0F 1F 84 00 00 00 00 00 66 0F 6F C1 4C 8D 15 ? ? ? ? 66 0F 76 00 0F 50 C8 85 C9 75 ? 41 FF C1 48 83 C0 10 41 83 F9 01 72 ? 48 8B 47 38",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int64 __fastcall sub_18016A3A0(__m128i *a1, unsigned int a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "HasOngoingMatch",
+        module: "client.dll",
+        needle: "0F B6 05 ? ? ? ? 24 01 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char sub_180FB67F0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ActionReconnectToOngoingMatch",
+        module: "client.dll",
+        needle: "48 83 EC ? F6 05 ? ? ? ? ? 74 ? 48 8B 0D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void sub_180F79D20()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ActionAbandonOngoingMatch",
+        module: "client.dll",
+        needle: "40 57 48 83 EC ? 33 FF",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void sub_180F78E40()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ActionMatchmaking",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 55 57 41 56 48 81 EC ? ? ? ? 48 8B 0D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180F792E0(__int64 a1, const char *a2, __int64 *a3, const char *a4, const char *a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCooldownSecondsRemaining",
+        module: "client.dll",
+        needle: "48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? A8 ? 74 ? 48 8D 4C 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180F92370()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCooldownType",
+        module: "client.dll",
+        needle: "8B 15 ? ? ? ? 8D 42 ? 83 F8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *sub_180F923E0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CooldownIsPermanent",
+        module: "client.dll",
+        needle: "8B 0D ? ? ? ? 8D 41 ? A9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool sub_180F83360()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCooldownReason",
+        module: "client.dll",
+        needle: "8B 05 ? ? ? ? 48 8D 15 ? ? ? ? FF C8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ActionAcknowledgePenalty",
+        module: "client.dll",
+        needle: "E9 ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? 48 89 5C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 41 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180F78F70()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ShowFairPlayGuidelinesForCooldown",
+        module: "client.dll",
+        needle: "8B 05 ? ? ? ? 32 D2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180FEE170()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamCount",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 0F 44 1D ? ? ? ? 8B C3 48 83 C4 ? 5B C3 48 89 5C 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FB6120(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamNameByIndex",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? C1 E8 ? A8 ? 74 ? 48 8B 42 ? 48 83 E0 ? 48 83 78 ? ? 76 ? ? ? ? 48 83 C4 ? 5B C3 48 8D 05 ? ? ? ? 48 83 C4 ? 5B C3 ? ? ? ? 48 89 5C 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB63E0(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamTagByIndex",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 44 D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6550(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamFlagByIndex",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? ? ? A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6260(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamNameByID",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 0F 84 ? ? ? ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 75 ? 48 63 05 ? ? ? ? 85 C0 7E ? 4C 8B 15 ? ? ? ? 4C 8B C8 48 8B CB 49 8D 52 ? 66 0F 1F 44 00 ? ? ? ? 41 8B 40 ? C1 E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6300(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamTagByID",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 74",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6480(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentTeamFlagByID",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? 41 8B F8 A8 ? 0F 84 ? ? ? ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 75 ? 48 63 05 ? ? ? ? 85 C0 7E ? 4C 8B 15 ? ? ? ? 4C 8B C8 48 8B CB 49 8D 52 ? 66 0F 1F 44 00 ? ? ? ? 41 8B 40 ? ? ? A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6180(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentStageCount",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? 33 DB C1 E8 ? A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 74 ? FF 15 ? ? ? ? 85 C0 0F 44 1D ? ? ? ? 8B C3 48 83 C4 ? 5B C3 40 53",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FB6020(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetTournamentStageNameByIndex",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B 05 ? ? ? ? C1 E8 ? 49 63 D8 A8 ? 74 ? 48 8B 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 85 C0 48 0F 45 C8 8B 41 ? ? ? A8 ? 74 ? 48 8B 49 ? 48 83 E1 ? 48 83 79 ? ? 76 ? ? ? ? ? ? 00 74 ? FF 15 ? ? ? ? 85 C0 75 ? 85 DB 78 ? 3B 1D ? ? ? ? 7D ? 48 8B 05 ? ? ? ? 48 8B 54 D8 ? 8B 42 ? C1 E8 ? A8 ? 74 ? 48 8B 42 ? 48 83 E0 ? 48 83 78 ? ? 76 ? ? ? ? 48 83 C4 ? 5B C3 48 8D 05 ? ? ? ? 48 83 C4 ? 5B C3 ? ? ? ? 40 53",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB6080(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetDirectChallengeCode",
+        module: "client.dll",
+        needle: "48 83 EC ? F7 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *sub_180F947C0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetDirectChallengeCodeForClan",
+        module: "client.dll",
+        needle: "48 81 EC ? ? ? ? 85 D2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180F94810(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GenerateDirectChallengeCode",
+        module: "client.dll",
+        needle: "48 83 EC ? E8 ? ? ? ? 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *sub_180F8DAF0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ValidateDirectChallengeCode",
+        module: "client.dll",
+        needle: "40 53 57 48 83 EC 48 49 8B F8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FF88E0(__int64 a1, _BYTE *a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetRotatingOfficialMapGroupCurrentState",
+        module: "client.dll",
+        needle: "48 81 EC ? ? ? ? 48 8B CA 48 8D 15",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_180FB0940(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "AddKeychainEntity",                    module: "client.dll", needle: "44 88 44 24 18 48 89 54 24 10 48 89 4C 24 08 55", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1807FFFE0(__int64 *a1, __int64 *a2, char a3)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_PostNetworkDataReceived", module: "client.dll", needle: "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 4C 8B F1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BE7500(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseModelEntity_SetBodygroupByName", module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 41 8B F8 48 8B F2 48 8B D9 E8", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180963340(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSPlayerPawn_GetAimPunch",           module: "client.dll", needle: "48 89 5C 24 08 55 56 57 48 8D 6C 24 B9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180852130(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSPlayerPawn_GetAimPunchAtTick",     module: "client.dll", needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 57 48 83 EC 70 48 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180851940(__int64 a1, __int64 a2, __int64 a3, int a4)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSPlayerPawn_GetInterpolatedShootPosition", module: "client.dll", needle: "40 55 56 41 56 48 81 EC ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "float *__fastcall sub_180902A40(__int64 a1, float *a2, float *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_GetModelPath",          module: "client.dll", needle: "48 89 5C 24 10 56 48 83 EC 20 48 8B 1D", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1811896D0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_GetRecoilOffset",       module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 20 48 8B D9", resolve: NONE, extra_off: 0, prototype: "_DWORD *__fastcall sub_1807C8A30(__int64 a1, __int64 a2, int a3, char a4, _DWORD *a5, _DWORD *a6)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_GetViewModel",          module: "client.dll", needle: "40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 83 BB ? ? ? ? 00 74 ? 48 8B 03", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B06110(_QWORD *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_ReloadCustomEconVisuals", module: "client.dll", needle: "48 89 5C 24 20 55 48 8D 6C 24 A9 48 81 EC ? ? ? ? 80 B9 ? ? ? ? 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180805320(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_UpdateAccuracyPenalty", module: "client.dll", needle: "40 57 41 56 48 83 EC 78 48 8B F9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180823BB0(unsigned int *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_EconItemView_GetCustomName",         module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 48 83 B9 ? ? ? ? 00 0F B6 FA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1811883E0(__int64 a1, unsigned __int8 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_EconItemView_InvalidateDescription", module: "client.dll", needle: "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8D B9", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1811967E0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_EconItemView_RemoveAttribute",       module: "client.dll", needle: "40 53 48 83 EC 20 48 63 81 ? ? ? ? 44 0F B7 CA", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18119A570(__int64 a1, __int16 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_EconItemView_SetAttribute",          module: "client.dll", needle: "40 53 48 83 EC 20 48 8B D9 48 81 C1 ? ? ? ? E8 ? ? ? ? 48 8B CB 48 83 C4 20", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18119C330(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_Inferno_SynchronizeDrawables",       module: "client.dll", needle: "48 8B C4 53 55 57 41 57 48 81 EC", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D4E680(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseUserCmdPB_SerializeMoveCrc",      module: "client.dll", needle: "48 89 5C 24 20 55 56 57 48 83 EC 30 49 8B C0", resolve: NONE, extra_off: 0, prototype: "_QWORD *__fastcall sub_18122B960(__int64 *a1, _QWORD *a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGO_HudDeathNotice_ClearNotices",    module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 B8 00 00 00 00 FF FF FF FF 33 DB 48 89 41 68 48 8B 71 60", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180E7B960(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGO_HudVoiceStatus_SetVoiceData",    module: "client.dll", needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 45 33 FF", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180EB9A50(__int64 a1, const char *a2, unsigned int a3, _BYTE *a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOInput_AddInputHistoryEntry",      module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 4C 8B 51 38", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180CDDA00(__int64 a1, __int64 a2, unsigned __int8 a3, __int64 a4, int a5, __int64 a6)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOInput_ProcessInputEvent",         module: "client.dll", needle: "85 D2 0F 85 ? ? ? ? 48 8B C4 55", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B7B000(__int64 *a1, int a2, float a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOInput_ReadFrameInput",            module: "client.dll", needle: "40 53 57 48 81 EC ? ? ? ? 80 B9 ? ? ? ? 00 8B DA", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180D03CF0(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOInputHistoryEntryPB_New",         module: "client.dll", needle: "E8 ? ? ? ? 48 8B D0 48 8D 4E 28", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1807B3300(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSInventoryManager_SetItemSessionPropertyValue", module: "client.dll", needle: "48 85 D2 0F 84 ? ? ? ? 56 41 56", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180FEB620(__int64 a1, __int64 a2, __int64 a3, const char *a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSInventoryManager_UseTool",          module: "client.dll", needle: "48 85 D2 0F 84 ? ? ? ? 53 41 57", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180FF8620(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSInventoryManager_UseToolWithIntArg", module: "client.dll", needle: "48 85 D2 0F 84 ? ? ? ? 53 41 54 41 57", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180FF8780(__int64 a1, __int64 a2, __int64 a3, unsigned int a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSPlayer_MovementServices_SetupMove", module: "client.dll", needle: "80 21 FE 44 08 09 41 0F B6 C1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A523B0(__int64 a1, __int64 a2, int a3, unsigned __int8 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSPlayerInventory_SetItemInLoadout",  module: "client.dll", needle: "48 8B C4 56 57 41 56 41 57 48 83 EC 48", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180842420(__int64 a1, unsigned __int16 a2, unsigned __int16 a3, __int64 a4, __int16 a5, char a6)", ..Pattern::DEFAULT},
-    Pattern { name: "CDynamicLightManager_Alloc",           module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 41 8B D8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180AE3F40(__int64 a1, unsigned int a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CEconItemSchema_GetItemDefinitionByIndex", module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 89 54 24 38", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_181129950(__int64 a1, int a2, char a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CEconItemSchema_GetLootListByName",    module: "client.dll", needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 48 89 54 24 30", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18112B320(__int64 a1, __int64 a2, int *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CEconLootList_GetItems",               module: "client.dll", needle: "48 85 C9 0F 84 ? ? ? ? 57 41 57", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180FE0520(__int64 a1, int *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CGameSceneNode_SetSkeleton",           module: "client.dll", needle: "40 55 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 30", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A9F260(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CGlowProperty_GetGlowColor",           module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 48 8B F9 48 8B 54 24 28", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180BA7EE0(__int64 a1, float *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CGlowProperty_IsGlowing",              module: "client.dll", needle: "0F B6 41 51 C3 CC CC CC CC CC", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BA98B0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CInButtonStatePB_New",                 module: "client.dll", needle: "E8 ? ? ? ? 49 89 45 38 44 8B CB", resolve: REL32_1, extra_off: 0, prototype: "_QWORD *__fastcall sub_1804F6BB0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "ClientModeShared_LevelInit",           module: "client.dll", needle: "48 89 74 24 10 57 48 83 EC 30 48 8B 0D ? ? ? ? 48 8B FA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B972D0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ClientModeShared_LevelShutdown",       module: "client.dll", needle: "48 83 EC 28 48 8B 0D ? ? ? ? 48 8D 15 ? ? ? ? 45 33 C9 45 33 C0 48 8B 01 FF 50 30 48 85 C0 74 ? 48 8B 0D ? ? ? ? 48 8B D0 4C 8B 01 41 FF 50 40 48 83 C4 28", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180B973D0()", ..Pattern::DEFAULT},
-    Pattern { name: "CModel_GetBoneIndex",                  module: "client.dll", needle: "44 8B 42 08 48 8B 12 E9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18176B6B0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CPrediction_ResetPawnState",           module: "client.dll", needle: "48 8B 11 48 85 D2 74 ? 80 6A 01 01", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180203AF0(__int64 *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CPrediction_SetPredictionPlayer",      module: "client.dll", needle: "48 89 5C 24 08 57 48 83 EC 20 48 C7 01 ? ? ? ? 48 8B FA 48 8B D9 48 85 D2 74 ? 48 8B 02", resolve: NONE, extra_off: 0, prototype: "_QWORD *__fastcall sub_180202310(_QWORD *a1, _QWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CPrediction_SetPredictionState",       module: "client.dll", needle: "8B 81 ? ? ? ? 84 D2 74 ? FF C0 89 81 ? ? ? ? C3 83 E8 01 89 81 ? ? ? ? 75 ? 80 B9 ? ? ? ? 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1815BB370(__int64 a1, char a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateEconItemView",                   module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 40 0F B7 FA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18114CF80(__int64 a1, unsigned __int16 a2, unsigned int a3, unsigned __int8 a4, char a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CViewRender_RenderView",               module: "client.dll", needle: "4C 8B DC 53 55 57 41 55 48 81 EC ? ? ? ? 48 8D 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180C16760(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "DrawFlashEffect",                      module: "client.dll", needle: "85 D2 0F 88 ? ? ? ? 48 89 4C 24 08 55 56", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1811D3860(__int64 a1, int a2, __int64 *a3, __int64 a4, __m128 *a5)", ..Pattern::DEFAULT},
-    Pattern { name: "GetGameTimeOrCurrent",              module: "client.dll", needle: "40 53 48 83 EC 20 48 8B D9 85 D2 74 ? 48 8B 05 ? ? ? ? F3 0F 10 48 30", resolve: NONE, extra_off: 0, prototype: "_DWORD *__fastcall sub_18075FB10(_DWORD *a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetItemSchema",                        module: "client.dll", needle: "E8 ? ? ? ? 45 33 E4 41 BD", resolve: REL32_1, extra_off: 0, prototype: "__int64 sub_1811884A0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetItemSystem",                        module: "client.dll", needle: "E8 ? ? ? ? 4C 8B 35 ? ? ? ? 33 DB", resolve: REL32_1, extra_off: 0, prototype: "__int64 sub_1811957B0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetPersonaLevel",                      module: "client.dll", needle: "48 83 EC 28 8B 05 ? ? ? ? C1 E8 0D", resolve: NONE, extra_off: 0, prototype: "__int64 sub_181069360()", ..Pattern::DEFAULT},
-    Pattern { name: "GetWorldGroupHandle",                  module: "client.dll", needle: "40 55 48 8B EC 48 83 EC 60 85 D2", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1803B9480(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetWorldGroupId",                      module: "client.dll", needle: "48 8B 41 30 48 85 C0 74 ? 48 8B 40 10", resolve: NONE, extra_off: 0, prototype: "_DWORD *__fastcall sub_1809E86C0(__int64 a1, _DWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetFloat",                  module: "client.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B 01 48 8B DA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BA7D20(__int64 a1, _BYTE *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetPlayerPawn",             module: "client.dll", needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC ? ? ? ? 33 C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809E70F0(__int64 *a1, const char **a2)", ..Pattern::DEFAULT},
-    Pattern { name: "InventoryCategoryTree_AddItem",        module: "client.dll", needle: "48 89 5C 24 10 48 89 6C 24 20 48 89 4C 24 08", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_18083D7A0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "InventoryCategoryTree_RemoveItem",     module: "client.dll", needle: "48 89 6C 24 20 56 48 83 EC 20 48 8B 05", resolve: NONE, extra_off: 0, prototype: "int __fastcall sub_180840DD0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "InventoryUI_IsFilteredOut",            module: "client.dll", needle: "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 50 65 48 8B 04 25", resolve: NONE, extra_off: 0, prototype: "bool __fastcall sub_180F7ABD0(__int64 a1, unsigned int *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "InventoryUI_RebuildDisplayList",       module: "client.dll", needle: "48 89 54 24 10 53 55 56 57 41 54 41 55 41 56 48 83 EC 30", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FEAE90(__int64 a1, __int64 a2, __int64 a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "IsPlayerMuted",                        module: "client.dll", needle: "40 53 48 83 EC 20 48 8B 0D ? ? ? ? 48 8B DA 48 8B 01 FF 90 ? ? ? ? 84 C0", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180FC9EC0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IsReportCategoryEnabled",              module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B CA 49 8B E8", resolve: NONE, extra_off: 0, prototype: "bool __fastcall sub_180FC9BA0(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "Matchmaking_BuildPingSample",          module: "client.dll", needle: "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ? ? ? ? 48 81 EC ? ? ? ? 45 33 FF", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D09920(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "Matchmaking_GetSearchTime",            module: "client.dll", needle: "40 53 48 83 EC 20 48 8B D9 FF 15 ? ? ? ? 2B 43 1C", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FB4830(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "Matchmaking_StopSearch",               module: "client.dll", needle: "48 8B 41 10 48 8D 15 ? ? ? ? 48 83 C1 10", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FF20A0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "Particles_SetControlPoint",            module: "client.dll", needle: "48 83 EC 58 F3 41 0F 10 51 04", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A10C40(int a1, int a2, int a3, unsigned int *a4, int a5)", ..Pattern::DEFAULT},
-    Pattern { name: "Particles_SetControlPointEntity",      module: "client.dll", needle: "41 54 41 55 41 57 48 81 EC ? ? ? ? 4D 8B F9 45 8B E0", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180A10D10(__int64 a1, __int64 a2, int a3, __int64 a4, int a5, _BYTE *a6, __int64 a7, char a8, __int64 a9)", ..Pattern::DEFAULT},
-    Pattern { name: "Particles_SetControlPointTransform",   module: "client.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F9 49 8B E9", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180A11230(__int64 a1, int a2, unsigned int a3, __int64 a4, float a5)", ..Pattern::DEFAULT},
-    Pattern { name: "pCSGOInputInstance",                   module: "client.dll", needle: "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pCSInventoryManager",                  module: "client.dll", needle: "48 8B 05 ? ? ? ? 4C 8B 80", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pDynamicLightManager",                 module: "client.dll", needle: "48 8B 0D ? ? ? ? F7 DA E8", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pEconItemSystem",                      module: "client.dll", needle: "48 8B 1D ? ? ? ? 4D 8B F5", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pInterpolationPhase",                  module: "client.dll", needle: "48 8B 05 ? ? ? ? 41 3B C7", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pInventoryCategoryTree",               module: "client.dll", needle: "48 8B 15 ? ? ? ? 48 8B CD", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "PlayMusicSelection",                   module: "client.dll", needle: "40 55 53 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 63 DA", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18076F630(__int64 a1, int a2, unsigned __int16 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "pMatchFramework",                      module: "client.dll", needle: "48 8B 0D ? ? ? ? 48 89 7D B0", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pMatchmakingReservation",              module: "client.dll", needle: "48 8B 0D ? ? ? ? 4C 89 3D", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pMaterialManager",                     module: "client.dll", needle: "48 8B 0D ? ? ? ? 80 65 07 EF", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pPredictionPlayer",                    module: "client.dll", needle: "4C 89 35 ? ? ? ? 83 FD 03", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pPredictionRandomSeed",                module: "client.dll", needle: "8B 3D ? ? ? ? 48 8B 03 48 8B CB", resolve: RIPREL_2, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pRenderGameSystem",                    module: "client.dll", needle: "48 8B 0D ? ? ? ? 0F B6 9F", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pUIInventory",                         module: "client.dll", needle: "48 89 1D ? ? ? ? 48 85 FF", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pWeaponRecoilTable",                   module: "client.dll", needle: "48 8D 0D ? ? ? ? 45 03 CC", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "RenderSmokeVolumes",                   module: "client.dll", needle: "48 89 54 24 10 55 57 41 54 48 8D AC 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D1EC30(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5, unsigned int *a6)", ..Pattern::DEFAULT},
-    Pattern { name: "SetShaderParamInt",                    module: "client.dll", needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 66 0F 6E CA 41 8B F0", resolve: NONE, extra_off: 0, prototype: "__m128i *__fastcall sub_18016A1A0(__m128i *a1, unsigned int a2, __int32 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "SetupFog",                             module: "client.dll", needle: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 63 02", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180282F30(__m128i *a1, int *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "UpdateFovSensitivity",                 module: "client.dll", needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B B9 ? ? ? ? 48 8B F1", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B213A0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "UpdatePlayerIdPanels",                 module: "client.dll", needle: "48 89 4C 24 08 55 53 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180ECC380(__int64 a1)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "AddKeychainEntity",
+        module: "client.dll",
+        needle: "44 88 44 24 18 48 89 54 24 10 48 89 4C 24 08 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1807FFFE0(__int64 *a1, __int64 *a2, char a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_PostNetworkDataReceived",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 4C 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BE7500(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseModelEntity_SetBodygroupByName",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 41 8B F8 48 8B F2 48 8B D9 E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180963340(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSPlayerPawn_GetAimPunch",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 55 56 57 48 8D 6C 24 B9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180852130(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSPlayerPawn_GetAimPunchAtTick",
+        module: "client.dll",
+        needle: "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 57 48 83 EC 70 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180851940(__int64 a1, __int64 a2, __int64 a3, int a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSPlayerPawn_GetInterpolatedShootPosition",
+        module: "client.dll",
+        needle: "40 55 56 41 56 48 81 EC ? ? ? ? 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float *__fastcall sub_180902A40(__int64 a1, float *a2, float *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_GetModelPath",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 56 48 83 EC 20 48 8B 1D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1811896D0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_GetRecoilOffset",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 20 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_DWORD *__fastcall sub_1807C8A30(__int64 a1, __int64 a2, int a3, char a4, _DWORD *a5, _DWORD *a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_GetViewModel",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 83 BB ? ? ? ? 00 74 ? 48 8B 03",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B06110(_QWORD *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_ReloadCustomEconVisuals",
+        module: "client.dll",
+        needle: "48 89 5C 24 20 55 48 8D 6C 24 A9 48 81 EC ? ? ? ? 80 B9 ? ? ? ? 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180805320(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_UpdateAccuracyPenalty",
+        module: "client.dll",
+        needle: "40 57 41 56 48 83 EC 78 48 8B F9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180823BB0(unsigned int *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_EconItemView_GetCustomName",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 48 83 B9 ? ? ? ? 00 0F B6 FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1811883E0(__int64 a1, unsigned __int8 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_EconItemView_InvalidateDescription",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8D B9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1811967E0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_EconItemView_RemoveAttribute",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 63 81 ? ? ? ? 44 0F B7 CA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18119A570(__int64 a1, __int16 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_EconItemView_SetAttribute",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 48 81 C1 ? ? ? ? E8 ? ? ? ? 48 8B CB 48 83 C4 20",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18119C330(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_Inferno_SynchronizeDrawables",
+        module: "client.dll",
+        needle: "48 8B C4 53 55 57 41 57 48 81 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D4E680(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseUserCmdPB_SerializeMoveCrc",
+        module: "client.dll",
+        needle: "48 89 5C 24 20 55 56 57 48 83 EC 30 49 8B C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_QWORD *__fastcall sub_18122B960(__int64 *a1, _QWORD *a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGO_HudDeathNotice_ClearNotices",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 B8 00 00 00 00 FF FF FF FF 33 DB 48 89 41 68 48 8B 71 60",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180E7B960(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGO_HudVoiceStatus_SetVoiceData",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 45 33 FF",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180EB9A50(__int64 a1, const char *a2, unsigned int a3, _BYTE *a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOInput_AddInputHistoryEntry",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 4C 8B 51 38",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180CDDA00(__int64 a1, __int64 a2, unsigned __int8 a3, __int64 a4, int a5, __int64 a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOInput_ProcessInputEvent",
+        module: "client.dll",
+        needle: "85 D2 0F 85 ? ? ? ? 48 8B C4 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B7B000(__int64 *a1, int a2, float a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOInput_ReadFrameInput",
+        module: "client.dll",
+        needle: "40 53 57 48 81 EC ? ? ? ? 80 B9 ? ? ? ? 00 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180D03CF0(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOInputHistoryEntryPB_New",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B D0 48 8D 4E 28",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1807B3300(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSInventoryManager_SetItemSessionPropertyValue",
+        module: "client.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 56 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180FEB620(__int64 a1, __int64 a2, __int64 a3, const char *a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSInventoryManager_UseTool",
+        module: "client.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 53 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180FF8620(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSInventoryManager_UseToolWithIntArg",
+        module: "client.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 53 41 54 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180FF8780(__int64 a1, __int64 a2, __int64 a3, unsigned int a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSPlayer_MovementServices_SetupMove",
+        module: "client.dll",
+        needle: "80 21 FE 44 08 09 41 0F B6 C1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A523B0(__int64 a1, __int64 a2, int a3, unsigned __int8 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSPlayerInventory_SetItemInLoadout",
+        module: "client.dll",
+        needle: "48 8B C4 56 57 41 56 41 57 48 83 EC 48",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180842420(__int64 a1, unsigned __int16 a2, unsigned __int16 a3, __int64 a4, __int16 a5, char a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CDynamicLightManager_Alloc",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 41 8B D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180AE3F40(__int64 a1, unsigned int a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEconItemSchema_GetItemDefinitionByIndex",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 89 54 24 38",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181129950(__int64 a1, int a2, char a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEconItemSchema_GetLootListByName",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 48 89 54 24 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18112B320(__int64 a1, __int64 a2, int *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEconLootList_GetItems",
+        module: "client.dll",
+        needle: "48 85 C9 0F 84 ? ? ? ? 57 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180FE0520(__int64 a1, int *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGameSceneNode_SetSkeleton",
+        module: "client.dll",
+        needle: "40 55 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A9F260(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGlowProperty_GetGlowColor",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F2 48 8B F9 48 8B 54 24 28",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180BA7EE0(__int64 a1, float *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGlowProperty_IsGlowing",
+        module: "client.dll",
+        needle: "0F B6 41 51 C3 CC CC CC CC CC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BA98B0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CInButtonStatePB_New",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 49 89 45 38 44 8B CB",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "_QWORD *__fastcall sub_1804F6BB0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ClientModeShared_LevelInit",
+        module: "client.dll",
+        needle: "48 89 74 24 10 57 48 83 EC 30 48 8B 0D ? ? ? ? 48 8B FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B972D0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ClientModeShared_LevelShutdown",
+        module: "client.dll",
+        needle: "48 83 EC 28 48 8B 0D ? ? ? ? 48 8D 15 ? ? ? ? 45 33 C9 45 33 C0 48 8B 01 FF 50 30 48 85 C0 74 ? 48 8B 0D ? ? ? ? 48 8B D0 4C 8B 01 41 FF 50 40 48 83 C4 28",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180B973D0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CModel_GetBoneIndex",
+        module: "client.dll",
+        needle: "44 8B 42 08 48 8B 12 E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18176B6B0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPrediction_ResetPawnState",
+        module: "client.dll",
+        needle: "48 8B 11 48 85 D2 74 ? 80 6A 01 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180203AF0(__int64 *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPrediction_SetPredictionPlayer",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 20 48 C7 01 ? ? ? ? 48 8B FA 48 8B D9 48 85 D2 74 ? 48 8B 02",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_QWORD *__fastcall sub_180202310(_QWORD *a1, _QWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPrediction_SetPredictionState",
+        module: "client.dll",
+        needle: "8B 81 ? ? ? ? 84 D2 74 ? FF C0 89 81 ? ? ? ? C3 83 E8 01 89 81 ? ? ? ? 75 ? 80 B9 ? ? ? ? 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1815BB370(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateEconItemView",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 40 0F B7 FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18114CF80(__int64 a1, unsigned __int16 a2, unsigned int a3, unsigned __int8 a4, char a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CViewRender_RenderView",
+        module: "client.dll",
+        needle: "4C 8B DC 53 55 57 41 55 48 81 EC ? ? ? ? 48 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180C16760(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DrawFlashEffect",
+        module: "client.dll",
+        needle: "85 D2 0F 88 ? ? ? ? 48 89 4C 24 08 55 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1811D3860(__int64 a1, int a2, __int64 *a3, __int64 a4, __m128 *a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetGameTimeOrCurrent",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 85 D2 74 ? 48 8B 05 ? ? ? ? F3 0F 10 48 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_DWORD *__fastcall sub_18075FB10(_DWORD *a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetItemSchema",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 45 33 E4 41 BD",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 sub_1811884A0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetItemSystem",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 4C 8B 35 ? ? ? ? 33 DB",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 sub_1811957B0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetPersonaLevel",
+        module: "client.dll",
+        needle: "48 83 EC 28 8B 05 ? ? ? ? C1 E8 0D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_181069360()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetWorldGroupHandle",
+        module: "client.dll",
+        needle: "40 55 48 8B EC 48 83 EC 60 85 D2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1803B9480(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetWorldGroupId",
+        module: "client.dll",
+        needle: "48 8B 41 30 48 85 C0 74 ? 48 8B 40 10",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_DWORD *__fastcall sub_1809E86C0(__int64 a1, _DWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetFloat",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B 01 48 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BA7D20(__int64 a1, _BYTE *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetPlayerPawn",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC ? ? ? ? 33 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809E70F0(__int64 *a1, const char **a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InventoryCategoryTree_AddItem",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 6C 24 20 48 89 4C 24 08",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_18083D7A0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InventoryCategoryTree_RemoveItem",
+        module: "client.dll",
+        needle: "48 89 6C 24 20 56 48 83 EC 20 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "int __fastcall sub_180840DD0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InventoryUI_IsFilteredOut",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 50 65 48 8B 04 25",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall sub_180F7ABD0(__int64 a1, unsigned int *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "InventoryUI_RebuildDisplayList",
+        module: "client.dll",
+        needle: "48 89 54 24 10 53 55 56 57 41 54 41 55 41 56 48 83 EC 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FEAE90(__int64 a1, __int64 a2, __int64 a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsPlayerMuted",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B 0D ? ? ? ? 48 8B DA 48 8B 01 FF 90 ? ? ? ? 84 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180FC9EC0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsReportCategoryEnabled",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B CA 49 8B E8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall sub_180FC9BA0(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Matchmaking_BuildPingSample",
+        module: "client.dll",
+        needle: "48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ? ? ? ? 48 81 EC ? ? ? ? 45 33 FF",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D09920(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Matchmaking_GetSearchTime",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 FF 15 ? ? ? ? 2B 43 1C",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FB4830(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Matchmaking_StopSearch",
+        module: "client.dll",
+        needle: "48 8B 41 10 48 8D 15 ? ? ? ? 48 83 C1 10",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FF20A0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Particles_SetControlPoint",
+        module: "client.dll",
+        needle: "48 83 EC 58 F3 41 0F 10 51 04",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A10C40(int a1, int a2, int a3, unsigned int *a4, int a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Particles_SetControlPointEntity",
+        module: "client.dll",
+        needle: "41 54 41 55 41 57 48 81 EC ? ? ? ? 4D 8B F9 45 8B E0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180A10D10(__int64 a1, __int64 a2, int a3, __int64 a4, int a5, _BYTE *a6, __int64 a7, char a8, __int64 a9)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Particles_SetControlPointTransform",
+        module: "client.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F9 49 8B E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180A11230(__int64 a1, int a2, unsigned int a3, __int64 a4, float a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pCSGOInputInstance",
+        module: "client.dll",
+        needle: "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pCSInventoryManager",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? 4C 8B 80",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pDynamicLightManager",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? F7 DA E8",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pEconItemSystem",
+        module: "client.dll",
+        needle: "48 8B 1D ? ? ? ? 4D 8B F5",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pInterpolationPhase",
+        module: "client.dll",
+        needle: "48 8B 05 ? ? ? ? 41 3B C7",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pInventoryCategoryTree",
+        module: "client.dll",
+        needle: "48 8B 15 ? ? ? ? 48 8B CD",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "PlayMusicSelection",
+        module: "client.dll",
+        needle: "40 55 53 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 63 DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18076F630(__int64 a1, int a2, unsigned __int16 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pMatchFramework",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 48 89 7D B0",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pMatchmakingReservation",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 4C 89 3D",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pMaterialManager",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 80 65 07 EF",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pPredictionPlayer",
+        module: "client.dll",
+        needle: "4C 89 35 ? ? ? ? 83 FD 03",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pPredictionRandomSeed",
+        module: "client.dll",
+        needle: "8B 3D ? ? ? ? 48 8B 03 48 8B CB",
+        resolve: RIPREL_2,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pRenderGameSystem",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? 0F B6 9F",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pUIInventory",
+        module: "client.dll",
+        needle: "48 89 1D ? ? ? ? 48 85 FF",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pWeaponRecoilTable",
+        module: "client.dll",
+        needle: "48 8D 0D ? ? ? ? 45 03 CC",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "RenderSmokeVolumes",
+        module: "client.dll",
+        needle: "48 89 54 24 10 55 57 41 54 48 8D AC 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D1EC30(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5, unsigned int *a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetShaderParamInt",
+        module: "client.dll",
+        needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 66 0F 6E CA 41 8B F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__m128i *__fastcall sub_18016A1A0(__m128i *a1, unsigned int a2, __int32 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetupFog",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 63 02",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180282F30(__m128i *a1, int *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UpdateFovSensitivity",
+        module: "client.dll",
+        needle: "48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B B9 ? ? ? ? 48 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B213A0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UpdatePlayerIdPanels",
+        module: "client.dll",
+        needle: "48 89 4C 24 08 55 53 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180ECC380(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // engine2.dll
     // ============================================================================
-    Pattern { name: "CClient_SendMovePacket",       module: "engine2.dll", needle: "40 55 53 41 56 48 8D 6C 24 F0 48 81 EC ? ? ? ? 4C 8B F1", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1800642A0(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CClient_SendMovePacket",
+        module: "engine2.dll",
+        needle: "40 55 53 41 56 48 8D 6C 24 F0 48 81 EC ? ? ? ? 4C 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1800642A0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCommand_Tokenize",
         module: "engine2.dll",
@@ -1137,7 +3365,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void sub_1800A1D90(__int64 a1, int a2, __int64 a3, ...)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CGameEventSystem_PostEventAbstract", module: "engine2.dll", needle: "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 F1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180215E20(_BYTE *a1, unsigned int a2, char a3, int a4, __int64 *a5, __int64 a6, __int64 a7, __int64 a8, char a9)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CGameEventSystem_PostEventAbstract",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180215E20(_BYTE *a1, unsigned int a2, char a3, int a4, __int64 *a5, __int64 a6, __int64 a7, __int64 a8, char a9)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CHLTVClient_ExecuteStringCommand",
         module: "engine2.dll",
@@ -1147,12 +3383,60 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "char __fastcall sub_180120D70(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CHLTVClient_SendSnapshot",     module: "engine2.dll", needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 56 41 57 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8D 05 ? ? ? ? 48 C7 45 ? 7A 02 00 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1801224D0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CHLTVClient_SetSignonState",   module: "engine2.dll", needle: "40 55 53 41 54 41 55 41 56 48 8D 6C 24 C9", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1801238B0(__int64 *a1, unsigned int a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CHostStateMgr_HostStateRequest_Start", module: "engine2.dll", needle: "40 53 48 83 EC 40 8B 01 48 8B D9 C6 41 18 01 83 F8 02 74 07 83 F8 04 75 21 EB 0D 8B 49 20 83 E9 06 74 17 83 F9 01 74 12", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18021ABF0(unsigned int *a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CInputService_ProcessConVar",  module: "engine2.dll", needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D AC 24 40 F3 FF FF 48 81 EC C0 0D 00 00", resolve: NONE, extra_off: 0, prototype: "double __fastcall sub_1801C5E40(__int64 a1, int a2, unsigned int a3, __int64 a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CNetworkGameClient_InternalProcessPacketEntities", module: "engine2.dll", needle: "40 55 56 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 65 48 8B 04 25 58 00 00 00 4C 8B F1", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180046470(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CNetworkGameClient_ProcessServerInfo", module: "engine2.dll", needle: "48 89 5C 24 08 57 48 83 EC 30 48 8B FA 48 8B D9 8B 0D ? ? ? ? BA 02 00 00 00 FF 15", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_18006B120(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CHLTVClient_SendSnapshot",
+        module: "engine2.dll",
+        needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 56 41 57 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8D 05 ? ? ? ? 48 C7 45 ? 7A 02 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1801224D0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CHLTVClient_SetSignonState",
+        module: "engine2.dll",
+        needle: "40 55 53 41 54 41 55 41 56 48 8D 6C 24 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1801238B0(__int64 *a1, unsigned int a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CHostStateMgr_HostStateRequest_Start",
+        module: "engine2.dll",
+        needle: "40 53 48 83 EC 40 8B 01 48 8B D9 C6 41 18 01 83 F8 02 74 07 83 F8 04 75 21 EB 0D 8B 49 20 83 E9 06 74 17 83 F9 01 74 12",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18021ABF0(unsigned int *a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CInputService_ProcessConVar",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D AC 24 40 F3 FF FF 48 81 EC C0 0D 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "double __fastcall sub_1801C5E40(__int64 a1, int a2, unsigned int a3, __int64 a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CNetworkGameClient_InternalProcessPacketEntities",
+        module: "engine2.dll",
+        needle: "40 55 56 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 65 48 8B 04 25 58 00 00 00 4C 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180046470(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CNetworkGameClient_ProcessServerInfo",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 30 48 8B FA 48 8B D9 8B 0D ? ? ? ? BA 02 00 00 00 FF 15",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_18006B120(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CNetworkGameClient_ProcessTick",
         module: "engine2.dll",
@@ -1171,8 +3455,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "char __fastcall sub_1800292B0(__int64 a1, const char *a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CNetworkStringTableContainer_CreateStringTable", module: "engine2.dll", needle: "40 53 41 56 48 83 EC 48 4C 8B F2 48 8B D9 48 8B 12 48 85 D2 0F 84 ? ? ? ? 80 79 34 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18010CC00(__int64 a1, const char **a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CNetworkStringTableContainer_WriteUpdateMessageAtTick", module: "engine2.dll", needle: "44 89 4C 24 20 44 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 57 48 8D 6C 24 F0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18010D850(__int64 a1, __int64 a2, unsigned int a3, unsigned int a4, __int64 a5, __int64 a6)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CNetworkStringTableContainer_CreateStringTable",
+        module: "engine2.dll",
+        needle: "40 53 41 56 48 83 EC 48 4C 8B F2 48 8B D9 48 8B 12 48 85 D2 0F 84 ? ? ? ? 80 79 34 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18010CC00(__int64 a1, const char **a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CNetworkStringTableContainer_WriteUpdateMessageAtTick",
+        module: "engine2.dll",
+        needle: "44 89 4C 24 20 44 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 57 48 8D 6C 24 F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18010D850(__int64 a1, __int64 a2, unsigned int a3, unsigned int a4, __int64 a5, __int64 a6)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CServerSideClient_ExecuteStringCommand",
         module: "engine2.dll",
@@ -1182,7 +3482,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1800BE120(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CServerSideClient_ProcessServerInfo", module: "engine2.dll", needle: "48 89 5C 24 20 55 56 57 41 55 41 57", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1800845D0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CServerSideClient_ProcessServerInfo",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 20 55 56 57 41 55 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1800845D0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "Cvar_RegisterConCommand",
         module: "engine2.dll",
@@ -1228,8 +3536,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 *sub_1801D1510()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "Engine_GetLevelName",     module: "engine2.dll", needle: "48 83 EC ? E8 ? ? ? ? 84 C0 74 ? 48 8D 05 ? ? ? ? 48 83 C4 ? C3 48 8B 0D ? ? ? ? 48 85 C9 74 ? 83 B9 ? ? ? ? ? 7C ? 48 8B 89 ? ? ? ? 48 8D 05 ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 ? C3 48 8D 05 ? ? ? ? 48 83 C4 ? C3 ? ? ? ? ? ? ? ? ? ? ? ? 48 83 EC", resolve: NONE, extra_off: 0, prototype: "const char *sub_180075FC0()", ..Pattern::DEFAULT},
-    Pattern { name: "Engine_GetLevelNameShort",module: "engine2.dll", needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 ? 48 8D 05 ? ? ? ? 48 83 C4 28 C3 48 8B 0D ? ? ? ? 48 85 C9 74 ? 83 B9 ? ? ? ? 02 7C ? 48 8B 89 ? ? ? ? 48 8D 05 ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D 05 ? ? ? ? 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC CC CC CC 48 8B 0D", resolve: NONE, extra_off: 0, prototype: "const char *sub_180075DE0()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "Engine_GetLevelName",
+        module: "engine2.dll",
+        needle: "48 83 EC ? E8 ? ? ? ? 84 C0 74 ? 48 8D 05 ? ? ? ? 48 83 C4 ? C3 48 8B 0D ? ? ? ? 48 85 C9 74 ? 83 B9 ? ? ? ? ? 7C ? 48 8B 89 ? ? ? ? 48 8D 05 ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 ? C3 48 8D 05 ? ? ? ? 48 83 C4 ? C3 ? ? ? ? ? ? ? ? ? ? ? ? 48 83 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *sub_180075FC0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Engine_GetLevelNameShort",
+        module: "engine2.dll",
+        needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 ? 48 8D 05 ? ? ? ? 48 83 C4 28 C3 48 8B 0D ? ? ? ? 48 85 C9 74 ? 83 B9 ? ? ? ? 02 7C ? 48 8B 89 ? ? ? ? 48 8D 05 ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D 05 ? ? ? ? 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC CC CC CC 48 8B 0D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *sub_180075DE0()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "Engine_HLTVClient_ExecuteStringCommand",
         module: "engine2.dll",
@@ -1248,7 +3572,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_18021AFC0(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "Engine_IsConnected",      module: "engine2.dll", needle: "48 8B 05 ? ? ? ? 48 85 C0 74 ? 83 B8 ? ? ? ? ? 0F 9D C0", resolve: NONE, extra_off: 0, prototype: "char sub_180075F20()", ..Pattern::DEFAULT},
+    Pattern {
+        name: "Engine_IsConnected",
+        module: "engine2.dll",
+        needle: "48 8B 05 ? ? ? ? 48 85 C0 74 ? 83 B8 ? ? ? ? ? 0F 9D C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char sub_180075F20()",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "Engine_LoadGameInfo",
         module: "engine2.dll",
@@ -1312,11 +3644,51 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int128 *__fastcall sub_1803FC080(_QWORD *a1, __int64 a2, __int64 a3, __int64 a4, __int128 *a5)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "GetFreeClient", module: "engine2.dll", needle: "48 89 54 24 ? 53 56 57 41 56 48 83 EC", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800AFF50(__int64 a1, _OWORD *a2, __int64 a3, __int64 a4, char a5, _BYTE *a6)", ..Pattern::DEFAULT},
-    Pattern { name: "GetScreenAspectRatio",         module: "engine2.dll", needle: "48 83 EC 28 48 8D 0D ? ? ? ? E8 ? ? ? ? 0F 57 C9", resolve: NONE, extra_off: 0, prototype: "float sub_180076250()", ..Pattern::DEFAULT},
-    Pattern { name: "Host_FilterTime",              module: "engine2.dll", needle: "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 81 EC A0 00 00 00 48 8B BC 24 D0 00 00 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180212BC0(__int64 a1, double a2, double a3, double *a4, double a5)", ..Pattern::DEFAULT},
-    Pattern { name: "HostStateRequest", module: "engine2.dll", needle: "48 89 74 24 ? 57 48 83 EC ? 33 F6 48 8B FA 48 39 35", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18021CC10(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IsHearingClient", module: "engine2.dll", needle: "40 53 48 83 EC ? 48 8B D9 3B 51", resolve: NONE, extra_off: 0, prototype: "unsigned __int8 __fastcall sub_1800BD4D0(__int64 a1, int a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "GetFreeClient",
+        module: "engine2.dll",
+        needle: "48 89 54 24 ? 53 56 57 41 56 48 83 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800AFF50(__int64 a1, _OWORD *a2, __int64 a3, __int64 a4, char a5, _BYTE *a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetScreenAspectRatio",
+        module: "engine2.dll",
+        needle: "48 83 EC 28 48 8D 0D ? ? ? ? E8 ? ? ? ? 0F 57 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float sub_180076250()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Host_FilterTime",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 81 EC A0 00 00 00 48 8B BC 24 D0 00 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180212BC0(__int64 a1, double a2, double a3, double *a4, double a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "HostStateRequest",
+        module: "engine2.dll",
+        needle: "48 89 74 24 ? 57 48 83 EC ? 33 F6 48 8B FA 48 39 35",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18021CC10(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IsHearingClient",
+        module: "engine2.dll",
+        needle: "40 53 48 83 EC ? 48 8B D9 3B 51",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int8 __fastcall sub_1800BD4D0(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "IsInGame",
         module: "engine2.dll",
@@ -1326,23 +3698,133 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "bool sub_180076450()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "pBuildNumber",                     module: "engine2.dll", needle: "89 05 ? ? ? ? 48 8D 0D ? ? ? ? FF 15 ? ? ? ? 48 8B 0D", resolve: RIPREL_2, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pNetworkGameClient",                module: "engine2.dll", needle: "48 89 3D ? ? ? ? FF 87", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pPVSManager",                       module: "engine2.dll", needle: "48 8D 0D ? ? ? ? 33 D2 FF 50", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pWindowHeight",                    module: "engine2.dll", needle: "8B 05 ? ? ? ? 89 03", resolve: RIPREL_2, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pWindowWidth",                     module: "engine2.dll", needle: "8B 05 ? ? ? ? 89 07", resolve: RIPREL_2, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "ReplyConnection", module: "engine2.dll", needle: "48 8B C4 55 41 55 41 56", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1800A5420(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "RunPrediction",                module: "engine2.dll", needle: "40 55 41 56 48 83 EC ? 80 B9", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180066490(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "pBuildNumber",
+        module: "engine2.dll",
+        needle: "89 05 ? ? ? ? 48 8D 0D ? ? ? ? FF 15 ? ? ? ? 48 8B 0D",
+        resolve: RIPREL_2,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pNetworkGameClient",
+        module: "engine2.dll",
+        needle: "48 89 3D ? ? ? ? FF 87",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pPVSManager",
+        module: "engine2.dll",
+        needle: "48 8D 0D ? ? ? ? 33 D2 FF 50",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pWindowHeight",
+        module: "engine2.dll",
+        needle: "8B 05 ? ? ? ? 89 03",
+        resolve: RIPREL_2,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pWindowWidth",
+        module: "engine2.dll",
+        needle: "8B 05 ? ? ? ? 89 07",
+        resolve: RIPREL_2,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ReplyConnection",
+        module: "engine2.dll",
+        needle: "48 8B C4 55 41 55 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1800A5420(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "RunPrediction",
+        module: "engine2.dll",
+        needle: "40 55 41 56 48 83 EC ? 80 B9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180066490(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "CC_SetInfo",                           module: "engine2.dll", needle: "40 55 41 57 48 8D 6C 24 B1 48 81 EC", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180104650(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CEngineClient_ExecuteClientCmd",       module: "engine2.dll", needle: "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 56 41 57 48 81 EC ? ? ? ? 0F 29 70 D8 41 0F B6 E9", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180075690(__int64 a1, unsigned int a2, const char *a3, char a4, __int64 a5, __int64 a6)", ..Pattern::DEFAULT},
-    Pattern { name: "CEngineClient_GetNetChannelInfo",      module: "engine2.dll", needle: "4C 8B 05 ? ? ? ? 4D 85 C0 74 ? 48 63 CA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180075E60(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "Engine_OnDisconnectReason",            module: "engine2.dll", needle: "48 89 5C 24 10 55 56 57 41 56 41 57 48 83 EC 30", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180105310(unsigned int a1, __int64 a2, __int64 *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "pFrameInputRing",                      module: "engine2.dll", needle: "48 8D 05 ? ? ? ? 0F 10 04 C8", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pFrameInputRingIndex",                 module: "engine2.dll", needle: "48 63 15 ? ? ? ? 83 FA 0A", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "SetPostProcessVector",                 module: "engine2.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 66 0F 6E CA 49 8B F8 66 0F 70 C9 00 8B F2 48 8B D9 45 33 C9 48 8B C1 66 66 0F 1F 84 00 00 00 00 00 66 0F 6F C1 4C 8D 15 ? ? ? ? 66 0F 76 00 0F 50 C8 85 C9 75 ? 41 FF C1 48 83 C0 10 41 83 F9 02", resolve: NONE, extra_off: 0, prototype: "unsigned __int64 __fastcall sub_180246030(__m128i *a1, unsigned int a2, __m128i *a3)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CC_SetInfo",
+        module: "engine2.dll",
+        needle: "40 55 41 57 48 8D 6C 24 B1 48 81 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180104650(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEngineClient_ExecuteClientCmd",
+        module: "engine2.dll",
+        needle: "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 56 41 57 48 81 EC ? ? ? ? 0F 29 70 D8 41 0F B6 E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180075690(__int64 a1, unsigned int a2, const char *a3, char a4, __int64 a5, __int64 a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEngineClient_GetNetChannelInfo",
+        module: "engine2.dll",
+        needle: "4C 8B 05 ? ? ? ? 4D 85 C0 74 ? 48 63 CA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180075E60(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Engine_OnDisconnectReason",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 10 55 56 57 41 56 41 57 48 83 EC 30",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180105310(unsigned int a1, __int64 a2, __int64 *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pFrameInputRing",
+        module: "engine2.dll",
+        needle: "48 8D 05 ? ? ? ? 0F 10 04 C8",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pFrameInputRingIndex",
+        module: "engine2.dll",
+        needle: "48 63 15 ? ? ? ? 83 FA 0A",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetPostProcessVector",
+        module: "engine2.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 66 0F 6E CA 49 8B F8 66 0F 70 C9 00 8B F2 48 8B D9 45 33 C9 48 8B C1 66 66 0F 1F 84 00 00 00 00 00 66 0F 6F C1 4C 8D 15 ? ? ? ? 66 0F 76 00 0F 50 C8 85 C9 75 ? 41 FF C1 48 83 C0 10 41 83 F9 02",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "unsigned __int64 __fastcall sub_180246030(__m128i *a1, unsigned int a2, __m128i *a3)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // gameoverlayrenderer64.dll
     // ============================================================================
@@ -1373,7 +3855,6 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "",
         ..Pattern::DEFAULT
     },
-
     // ============================================================================
     // inputsystem.dll
     // ============================================================================
@@ -1386,8 +3867,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "int __fastcall sub_1800039F0(__int64 a1, HWND a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "pInputSystem",                      module: "inputsystem.dll", needle: "48 89 05 ? ? ? ? 33 C0", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pInputSystemSvc",                   module: "inputsystem.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 33 DB", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "pInputSystem",
+        module: "inputsystem.dll",
+        needle: "48 89 05 ? ? ? ? 33 C0",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pInputSystemSvc",
+        module: "inputsystem.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 33 DB",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "RelativeMouseMode",
         module: "inputsystem.dll",
@@ -1406,12 +3903,27 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall SDL_EventHandler(__int64 a1, SDL_Event* event)",
         ..Pattern::DEFAULT
     },
-
     // ============================================================================
     // materialsystem2.dll
     // ============================================================================
-    Pattern { name: "CMaterial2_GetMode",                   module: "materialsystem2.dll", needle: "48 89 5C 24 18 57 48 83 EC 30 8B 02 48 8B D9 39 05 ? ? ? ? 48 8B 0D ? ? ? ? 48 89 74 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18000BD40(__int64 a1, unsigned int *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CMaterial2_GetVertexShaderInputSignature", module: "materialsystem2.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 4C 8B 1D", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18000C450(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CMaterial2_GetMode",
+        module: "materialsystem2.dll",
+        needle: "48 89 5C 24 18 57 48 83 EC 30 8B 02 48 8B D9 39 05 ? ? ? ? 48 8B 0D ? ? ? ? 48 89 74 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18000BD40(__int64 a1, unsigned int *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CMaterial2_GetVertexShaderInputSignature",
+        module: "materialsystem2.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 4C 8B 1D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18000C450(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CMaterial2_LoadShadersAndSetupModes",
         module: "materialsystem2.dll",
@@ -1484,7 +3996,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180011E30(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CMaterial2_GetFloatParam",         module: "materialsystem2.dll", needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B 59 ? 48 8B F2 48 63 79 ? 48 C1 E7 06", resolve: NONE, extra_off: 0, prototype: "float __fastcall sub_180011BE0(__int64 a1, __int64 a2, float a3)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CMaterial2_GetFloatParam",
+        module: "materialsystem2.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B 59 ? 48 8B F2 48 63 79 ? 48 C1 E7 06",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float __fastcall sub_180011BE0(__int64 a1, __int64 a2, float a3)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "UpdateParameter",
         module: "materialsystem2.dll",
@@ -1494,10 +4014,16 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "_QWORD *__fastcall sub_180012370(__int64 a1)",
         ..Pattern::DEFAULT
     },
-
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "CMaterialSystem2_CreateMaterialFromKV3", module: "materialsystem2.dll", needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 48 8B F2", resolve: NONE, extra_off: 0, prototype: "__int64 *__fastcall sub_18003ADE0(__int64 a1, __int64 *a2, __int64 a3, int a4, int a5, unsigned __int8 a6)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CMaterialSystem2_CreateMaterialFromKV3",
+        module: "materialsystem2.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 48 8B F2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 *__fastcall sub_18003ADE0(__int64 a1, __int64 *a2, __int64 a3, int a4, int a5, unsigned __int8 a6)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // networksystem.dll
     // ============================================================================
@@ -1519,14 +4045,45 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1800CAB60(__int64 a1, _DWORD *a2, char a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CNetworkSystem_Init",                  module: "networksystem.dll", needle: "40 55 53 57 41 54 41 55 41 57 48 8D AC 24 98 FC FF FF 48 81 EC 68 04 00 00 4C 8B E9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800F5080(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CNetworkSystem_RegisterNetMessageHandlerAbstract", module: "networksystem.dll", needle: "48 89 5C 24 10 48 89 6C 24 18 57 41 56 41 57 48 83 EC 50 4C 8B B4 24 90 00 00 00 41 8B D9", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800C1CD0(__int64 a1, __int64 a2, _QWORD *a3, int a4, __int64 a5, int a6)", ..Pattern::DEFAULT},
-    Pattern { name: "pNetworkSystem",                    module: "networksystem.dll", needle: "48 8D 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? EB", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CNetworkSystem_Init",
+        module: "networksystem.dll",
+        needle: "40 55 53 57 41 54 41 55 41 57 48 8D AC 24 98 FC FF FF 48 81 EC 68 04 00 00 4C 8B E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800F5080(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CNetworkSystem_RegisterNetMessageHandlerAbstract",
+        module: "networksystem.dll",
+        needle: "48 89 5C 24 10 48 89 6C 24 18 57 41 56 41 57 48 83 EC 50 4C 8B B4 24 90 00 00 00 41 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800C1CD0(__int64 a1, __int64 a2, _QWORD *a3, int a4, __int64 a5, int a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pNetworkSystem",
+        module: "networksystem.dll",
+        needle: "48 8D 0D ? ? ? ? 48 8B D3 E8 ? ? ? ? EB",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // panorama.dll
     // ============================================================================
-    Pattern { name: "CPanoramaUIEngine_RunScript", module: "panorama.dll", needle: "4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 53 56 57 41 54 41 56", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800B6700(__int64 a1, __int64 a2, __int64 a3, _QWORD *a4, __int64 a5)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CPanoramaUIEngine_RunScript",
+        module: "panorama.dll",
+        needle: "4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 53 56 57 41 54 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800B6700(__int64 a1, __int64 a2, __int64 a3, _QWORD *a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CUIEngine_DispatchEvent",
         module: "panorama.dll",
@@ -1545,16 +4102,27 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_1800A95F0(_QWORD *a1)",
         ..Pattern::DEFAULT
     },
-
     // ============================================================================
     // particles.dll
     // ============================================================================
-    Pattern { name: "CParticleSystemMgr_CreateParticleCollection", module: "particles.dll",
+    Pattern {
+        name: "CParticleSystemMgr_CreateParticleCollection",
+        module: "particles.dll",
         needle: "4C 8B DC 49 89 5B 10 49 89 6B 18 49 89 73 20 57 41 56 41 57 48 81 EC 80 00 00 00 49 C7 43 B0 ? ? 00 00 48 8D 05 ? ? ? ? 49 89 43 A8",
-        resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800A0DD0(__int64 a1, const char *a2, __int64 a3, __int64 a4, char a5, int a6, int a7)", ..Pattern::DEFAULT},
-    Pattern { name: "CParticleSystemMgr_FindParticleSystem", module: "particles.dll",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800A0DD0(__int64 a1, const char *a2, __int64 a3, __int64 a4, char a5, int a6, int a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CParticleSystemMgr_FindParticleSystem",
+        module: "particles.dll",
         needle: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC 40 01 00 00 48 8D 05 ? ? ? ? 48 C7 44 24 28 ? ? 00 00 48 89 44 24 20",
-        resolve: NONE, extra_off: 0, prototype: "__int64 *__fastcall sub_1800A0BC0(__int64 a1, __int64 *a2, const char *a3, char a4)", ..Pattern::DEFAULT},
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 *__fastcall sub_1800A0BC0(__int64 a1, __int64 *a2, const char *a3, char a4)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "GetParticleManager",
         module: "particles.dll",
@@ -1564,23 +4132,59 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 sub_180365360()",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "SetMaterialShaderType",     module: "particles.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 54 41 56 41 57 48 81 EC ? ? ? ? 4C 63 32", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18009D8D0(__int64 a1, int *a2)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "SetMaterialShaderType",
+        module: "particles.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 54 41 56 41 57 48 81 EC ? ? ? ? 4C 63 32",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18009D8D0(__int64 a1, int *a2)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // rendersystemdx11.dll
     // ============================================================================
-    Pattern { name: "GetResourceView",                      module: "rendersystemdx11.dll", needle: "E8 ? ? ? ? EB ? 48 89 4C 24 28", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180018AD0(__int64 a1, int *a2, char a3, char a4, const char *a5)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "GetResourceView",
+        module: "rendersystemdx11.dll",
+        needle: "E8 ? ? ? ? EB ? 48 89 4C 24 28",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180018AD0(__int64 a1, int *a2, char a3, char a4, const char *a5)",
+        ..Pattern::DEFAULT
+    },
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "RenderThread_ExecuteCommandStream",    module: "rendersystemdx11.dll", needle: "44 88 44 24 18 55 53 56 57 41 54", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18005EC80(__int64 a1, __int64 a2, unsigned __int8 a3)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "RenderThread_ExecuteCommandStream",
+        module: "rendersystemdx11.dll",
+        needle: "44 88 44 24 18 55 53 56 57 41 54",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18005EC80(__int64 a1, __int64 a2, unsigned __int8 a3)",
+        ..Pattern::DEFAULT
+    },
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "CSwapChainDx11_CreateSwapChain",       module: "rendersystemdx11.dll", needle: "44 88 4C 24 20 55 53 57 41 54", resolve: NONE, extra_off: 0, prototype: "bool __fastcall sub_18003E7D0(__int64 a1, __int64 *a2, __int64 a3, char a4)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CSwapChainDx11_CreateSwapChain",
+        module: "rendersystemdx11.dll",
+        needle: "44 88 4C 24 20 55 53 57 41 54",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall sub_18003E7D0(__int64 a1, __int64 *a2, __int64 a3, char a4)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // scenesystem.dll
     // ============================================================================
-    Pattern { name: "AllocateAttributeList", module: "scenesystem.dll", needle: "40 55 48 83 EC ? 48 83 BA", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800D3B20(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "AllocateAttributeList",
+        module: "scenesystem.dll",
+        needle: "40 55 48 83 EC ? 48 83 BA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800D3B20(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "BuildSceneInfoGpu",
         module: "scenesystem.dll",
@@ -1590,7 +4194,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180175B00(__int64 *a1, __int64 a2, int *a3, _QWORD *a4, __int64 a5)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CAnimatableSceneObjectDescRender",      module: "scenesystem.dll", needle: "48 8B C4 48 89 50 10 48 89 48 08 53 56", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180059FC0(int a1, __int64 a2, __int64 *a3, int a4, float *a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CAnimatableSceneObjectDescRender",
+        module: "scenesystem.dll",
+        needle: "48 8B C4 48 89 50 10 48 89 48 08 53 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180059FC0(int a1, __int64 a2, __int64 *a3, int a4, float *a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CSceneAnimatableObject_GeneratePrimitives",
         module: "scenesystem.dll",
@@ -1609,10 +4221,42 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_180154FB0(__int64 a1, __int64 a2, __int64 a3, int a4, int a5, __int64 a6, __int64 a7)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CSceneSystem_CreateStaticShape",       module: "scenesystem.dll", needle: "48 8B C4 48 89 48 08 55 41 54 41 56 48 8D 68 D8 48 81 EC 10 01 00 00 4C 8B 65 50 48 8D 4D 80", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800BE870(__int64 a1, int a2, float *a3, int a4, __int64 a5, __int64 a6, char a7, __int64 a8, int a9)", ..Pattern::DEFAULT},
-    Pattern { name: "CSceneSystem_DeleteObjectForReal",     module: "scenesystem.dll", needle: "40 53 56 41 54 48 83 EC ? 0F B6 82 ? ? ? ? 45 33 E4 48 8B DA 48 8B F1 F0 FF 8C 81 ? ? ? ? 48 8B 81 ? ? ? ?", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800CFBD0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CSceneSystem_FrameUpdate",             module: "scenesystem.dll", needle: "48 8B C4 88 50 10 48 89 48 08 55 53 41 54 41 55 48 8D 68 A1 48 81 EC 98 00 00 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800E8840(__int64 a1, char a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CSceneSystem_InitGfxObjects",          module: "scenesystem.dll", needle: "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 4C 8B 05", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800C07E0(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CSceneSystem_CreateStaticShape",
+        module: "scenesystem.dll",
+        needle: "48 8B C4 48 89 48 08 55 41 54 41 56 48 8D 68 D8 48 81 EC 10 01 00 00 4C 8B 65 50 48 8D 4D 80",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800BE870(__int64 a1, int a2, float *a3, int a4, __int64 a5, __int64 a6, char a7, __int64 a8, int a9)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSceneSystem_DeleteObjectForReal",
+        module: "scenesystem.dll",
+        needle: "40 53 56 41 54 48 83 EC ? 0F B6 82 ? ? ? ? 45 33 E4 48 8B DA 48 8B F1 F0 FF 8C 81 ? ? ? ? 48 8B 81 ? ? ? ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800CFBD0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSceneSystem_FrameUpdate",
+        module: "scenesystem.dll",
+        needle: "48 8B C4 88 50 10 48 89 48 08 55 53 41 54 41 55 48 8D 68 A1 48 81 EC 98 00 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800E8840(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSceneSystem_InitGfxObjects",
+        module: "scenesystem.dll",
+        needle: "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC ? ? ? ? 4C 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800C07E0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CSceneSystem_RenderViewLayer_Dispatch",
         module: "scenesystem.dll",
@@ -1622,8 +4266,24 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_1800F4CE0(__int64 a1, __int64 a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "DeleteSceneObject", module: "scenesystem.dll", needle: "48 85 D2 0F 84 ? ? ? ? 48 8B C4 48 89 50", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800D7250(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "DrawAggeregateObject",    module: "scenesystem.dll", needle: "48 8B C4 4C 89 40 18 48 89 50 10 55 53 41 57", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18007A540(__int64 a1, int a2, __int64 a3, int a4, int a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "DeleteSceneObject",
+        module: "scenesystem.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 48 8B C4 48 89 50",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800D7250(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DrawAggeregateObject",
+        module: "scenesystem.dll",
+        needle: "48 8B C4 4C 89 40 18 48 89 50 10 55 53 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18007A540(__int64 a1, int a2, __int64 a3, int a4, int a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "DrawAggregateSceneObjectArray",
         module: "scenesystem.dll",
@@ -1660,7 +4320,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180078170(__int64 a1, __int64 a2, __int64 a3, __int64 a4)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "pSceneSystem",                      module: "scenesystem.dll", needle: "4C 8D 05 ? ? ? ? 48 63 C6", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "pSceneSystem",
+        module: "scenesystem.dll",
+        needle: "4C 8D 05 ? ? ? ? 48 63 C6",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "SceneSystem_Thread_RenderSceneDrawList",
         module: "scenesystem.dll",
@@ -1670,40 +4338,205 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_1800F1A40(__int64 a1, __int64 **a2, __int64 a3, __int64 a4, int a5, int *a6)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "ToneMapUpdate", module: "scenesystem.dll", needle: "40 53 48 81 EC ? ? ? ? F2 0F 10 51 50", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18018D440(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "UpdateLightObject",                     module: "scenesystem.dll", needle: "48 89 54 24 10 55 57 41 56 48 83 EC 50", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18019F300(__int64 a1, __int64 a2, __int64 a3)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "ToneMapUpdate",
+        module: "scenesystem.dll",
+        needle: "40 53 48 81 EC ? ? ? ? F2 0F 10 51 50",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18018D440(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UpdateLightObject",
+        module: "scenesystem.dll",
+        needle: "48 89 54 24 10 55 57 41 56 48 83 EC 50",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18019F300(__int64 a1, __int64 a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
     // --- cspatterns.dev additions (verified 07/06/2026) -----------------------
     // SkyboxDrawArray removed: alias of DrawSkyboxArray (same address, identical needle).
 
     // --- added for build 2000914 (IDA-verified, needles generated + checked unique) ---
-    Pattern { name: "pSceneLightDataQueue",                 module: "scenesystem.dll", needle: "48 8B 05 ? ? ? ? 4C 63 D3", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "SceneSystem_SortPrimitives",           module: "scenesystem.dll", needle: "45 85 C9 0F 84 ? ? ? ? 55", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800ED4C0(__int64 a1, __int64 a2, __int64 a3, unsigned int a4)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "pSceneLightDataQueue",
+        module: "scenesystem.dll",
+        needle: "48 8B 05 ? ? ? ? 4C 63 D3",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SceneSystem_SortPrimitives",
+        module: "scenesystem.dll",
+        needle: "45 85 C9 0F 84 ? ? ? ? 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800ED4C0(__int64 a1, __int64 a2, __int64 a3, unsigned int a4)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // schemasystem.dll
     // ============================================================================
-    Pattern { name: "CSchemaSystem_InstallSchemaBindings",  module: "schemasystem.dll", needle: "40 53 48 83 EC 20 48 8B DA 48 8B D1 48 8D 0D ? ? ? ? E8 ? ? ? ? 85 C0 74 08 32 C0", resolve: NONE, extra_off: 0, prototype: "char __fastcall InstallSchemaBindings(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CSchemaSystem_RegisterModuleAndBuiltins", module: "schemasystem.dll", needle: "48 89 54 24 10 53 56 57 41 55 41 56 41 57 48 83 EC 48 45 33 ED 49 63 C0 33 FF 44 89 AC 24 90 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800107D0(__int64 a1, __int64 a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CSchemaSystem_VerifySchemaBindingConsistency", module: "schemasystem.dll", needle: "88 54 24 10 55 53 57 41 54 41 55 48 8B EC 48 81 EC 80 00 00 00 65 48 8B 04 25 58 00 00 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1800058F0(__int64 a1, char a2)", ..Pattern::DEFAULT},
-    Pattern { name: "pSchemaSystem",                     module: "schemasystem.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CSchemaSystem_InstallSchemaBindings",
+        module: "schemasystem.dll",
+        needle: "40 53 48 83 EC 20 48 8B DA 48 8B D1 48 8D 0D ? ? ? ? E8 ? ? ? ? 85 C0 74 08 32 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall InstallSchemaBindings(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSchemaSystem_RegisterModuleAndBuiltins",
+        module: "schemasystem.dll",
+        needle: "48 89 54 24 10 53 56 57 41 55 41 56 41 57 48 83 EC 48 45 33 ED 49 63 C0 33 FF 44 89 AC 24 90 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800107D0(__int64 a1, __int64 a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSchemaSystem_VerifySchemaBindingConsistency",
+        module: "schemasystem.dll",
+        needle: "88 54 24 10 55 53 57 41 54 41 55 48 8B EC 48 81 EC 80 00 00 00 65 48 8B 04 25 58 00 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1800058F0(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pSchemaSystem",
+        module: "schemasystem.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // server.dll
     // ============================================================================
-    Pattern { name: "CAttributeList_SetOrAddAttributeValueByName", module: "server.dll", needle: "48 89 4C 24 08 53 41 55 41 56", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18106CF90(__int64 a1, __int64 a2, float a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseEntity_DispatchSpawn", module: "server.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B DA 48 8B F9 48 85 C9 0F 84 ? ? ? ? 48 85 D2", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180CA4AD0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseEntity_EmitSoundFilter", module: "server.dll", needle: "40 53 48 83 EC ? 4C 89 4C 24 ? 48 8B D9 45 8B C8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180F63DA0(__int64 a1, int a2, int a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseEntity_EmitSoundParams", module: "server.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8B EC 48 81 EC ? ? ? ? 33 C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D066A0(__int64 a1, __int64 a2, int a3, float a4, float a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseEntity_SetGravityScale", module: "server.dll", needle: "E8 ? ? ? ? 8B 96 ? ? ? ? 48 8B CE 48 8B 06", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_1803E4100(__int64 a1, float a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseEntity_SetMoveType", module: "server.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 41 0F B6 F0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1803E4BA0(_BYTE *a1, char a2, char a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseFilter_InputTestActivator", module: "server.dll", needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B 44 24 50 49 8B D9 48 8B 40 08 8B 00 83 F8 FF 0F 84 ? ? ? ? 4C 8B 15 ? ? ? ? 33 FF 4D 85 D2 0F 84 ? ? ? ? 83 F8 FE 0F 84 ? ? ? ? 8B C8 81 E1 ? ? ? ? 44 8B C1 48 C1 E9 09 4D 8B 0C CA 4D 85 C9 0F 84 ? ? ? ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D1 0F 84 ? ? ? ? 39 42 10 75 ? 4C 8B 0D ? ? ? ? 41 8B C8 C1 F9 09 83 F9 3F 77 ? 48 63 C9 4D 8B 1C CA 4D 85 DB 74 ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D3 74 ? 39 42 10 75 ? 48 8B 0A EB ? 48 8B CF 48 8B 49 10 48 8B 51 08 49 3B D1 74 ? 48 39 7A 60 74 ? 48 8B 4A 60 48 8B 51 18 49 3B D1 74 ? 48 39 7A 60 75 ? B8 ? ? ? ? 48 8B 5C 24 38 48 83 C4 20 5F C3 44 8B C0 41 81 E0 ? ? ? ? 4D 85 D2 74 ? 83 F8 FE 74 ? 41 8B C8 C1 F9 09 83 F9 3F 77 ? 48 63 C9 4D 8B 0C CA 4D 85 C9 74 ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D1 74 ? 39 42 10 48 0F 45 D7 EB ? 48 8B D7 48 85 D2 74 ? 48 8B 3A 48 85 FF 74 ? 48 8B 5B 10 48 8D 0D ? ? ? ? 48 89 74 24 30 E8 ? ? ? ? 48 8B 03 48 8B CB FF 10 48 8B 13", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B7DA20(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseModelEntity_SetModel", module: "server.dll", needle: "40 53 48 83 EC 20 48 8B D9 4C 8B C2 48 8B 0D ? ? ? ? 48 8D 54 24 40 48 8B 01 FF 50 60 48 8B 54 24 40 48 8B CB E8 ? ? ? ? 48 83 C4 20 5B C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC E9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B6E1F0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBasePlayerController_SetPawn", module: "server.dll", needle: "44 88 4C 24 ? 53 57 41 54 41 56 41 57 48 83 EC", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B70980(__int64 a1, __int64 a2, char a3, char a4, char a5, char a6)", ..Pattern::DEFAULT},
-    Pattern { name: "CBasePlayerPawn_GetEyeAngles", module: "server.dll", needle: "48 89 5C 24 ? 57 48 81 EC ? ? ? ? 48 8B F9 48 8B DA 48 8B 89 ? ? ? ? 48 85 C9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B49D20(_QWORD *a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBasePlayerPawn_RemovePlayerItem", module: "server.dll", needle: "48 85 D2 0F 84 ? ? ? ? 48 89 5C 24 ? 57 48 83 EC ? 48 8B DA 48 8B F9 E8 ? ? ? ? 48 3B C3 75", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B01CF0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseTrigger_EndTouch", module: "server.dll", needle: "40 53 41 55 48 83 EC ? 83 BA", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1814AA8E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CBaseTrigger_StartTouch", module: "server.dll", needle: "40 57 41 56 48 83 EC ? 48 8B 01", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1803E66A0(__int64 a1, _QWORD *a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CAttributeList_SetOrAddAttributeValueByName",
+        module: "server.dll",
+        needle: "48 89 4C 24 08 53 41 55 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18106CF90(__int64 a1, __int64 a2, float a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseEntity_DispatchSpawn",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B DA 48 8B F9 48 85 C9 0F 84 ? ? ? ? 48 85 D2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180CA4AD0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseEntity_EmitSoundFilter",
+        module: "server.dll",
+        needle: "40 53 48 83 EC ? 4C 89 4C 24 ? 48 8B D9 45 8B C8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180F63DA0(__int64 a1, int a2, int a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseEntity_EmitSoundParams",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8B EC 48 81 EC ? ? ? ? 33 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D066A0(__int64 a1, __int64 a2, int a3, float a4, float a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseEntity_SetGravityScale",
+        module: "server.dll",
+        needle: "E8 ? ? ? ? 8B 96 ? ? ? ? 48 8B CE 48 8B 06",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1803E4100(__int64 a1, float a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseEntity_SetMoveType",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 41 0F B6 F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1803E4BA0(_BYTE *a1, char a2, char a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseFilter_InputTestActivator",
+        module: "server.dll",
+        needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B 44 24 50 49 8B D9 48 8B 40 08 8B 00 83 F8 FF 0F 84 ? ? ? ? 4C 8B 15 ? ? ? ? 33 FF 4D 85 D2 0F 84 ? ? ? ? 83 F8 FE 0F 84 ? ? ? ? 8B C8 81 E1 ? ? ? ? 44 8B C1 48 C1 E9 09 4D 8B 0C CA 4D 85 C9 0F 84 ? ? ? ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D1 0F 84 ? ? ? ? 39 42 10 75 ? 4C 8B 0D ? ? ? ? 41 8B C8 C1 F9 09 83 F9 3F 77 ? 48 63 C9 4D 8B 1C CA 4D 85 DB 74 ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D3 74 ? 39 42 10 75 ? 48 8B 0A EB ? 48 8B CF 48 8B 49 10 48 8B 51 08 49 3B D1 74 ? 48 39 7A 60 74 ? 48 8B 4A 60 48 8B 51 18 49 3B D1 74 ? 48 39 7A 60 75 ? B8 ? ? ? ? 48 8B 5C 24 38 48 83 C4 20 5F C3 44 8B C0 41 81 E0 ? ? ? ? 4D 85 D2 74 ? 83 F8 FE 74 ? 41 8B C8 C1 F9 09 83 F9 3F 77 ? 48 63 C9 4D 8B 0C CA 4D 85 C9 74 ? 41 8B C8 81 E1 ? ? ? ? 48 6B D1 70 49 03 D1 74 ? 39 42 10 48 0F 45 D7 EB ? 48 8B D7 48 85 D2 74 ? 48 8B 3A 48 85 FF 74 ? 48 8B 5B 10 48 8D 0D ? ? ? ? 48 89 74 24 30 E8 ? ? ? ? 48 8B 03 48 8B CB FF 10 48 8B 13",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B7DA20(__int64 a1, __int64 a2, __int64 a3, __int64 a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseModelEntity_SetModel",
+        module: "server.dll",
+        needle: "40 53 48 83 EC 20 48 8B D9 4C 8B C2 48 8B 0D ? ? ? ? 48 8D 54 24 40 48 8B 01 FF 50 60 48 8B 54 24 40 48 8B CB E8 ? ? ? ? 48 83 C4 20 5B C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B6E1F0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBasePlayerController_SetPawn",
+        module: "server.dll",
+        needle: "44 88 4C 24 ? 53 57 41 54 41 56 41 57 48 83 EC",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B70980(__int64 a1, __int64 a2, char a3, char a4, char a5, char a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBasePlayerPawn_GetEyeAngles",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 57 48 81 EC ? ? ? ? 48 8B F9 48 8B DA 48 8B 89 ? ? ? ? 48 85 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B49D20(_QWORD *a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBasePlayerPawn_RemovePlayerItem",
+        module: "server.dll",
+        needle: "48 85 D2 0F 84 ? ? ? ? 48 89 5C 24 ? 57 48 83 EC ? 48 8B DA 48 8B F9 E8 ? ? ? ? 48 3B C3 75",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B01CF0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseTrigger_EndTouch",
+        module: "server.dll",
+        needle: "40 53 41 55 48 83 EC ? 83 BA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1814AA8E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBaseTrigger_StartTouch",
+        module: "server.dll",
+        needle: "40 57 41 56 48 83 EC ? 48 8B 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1803E66A0(__int64 a1, _QWORD *a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCSGameRules_TerminateRound",
         module: "server.dll",
@@ -1722,9 +4555,33 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "void __fastcall sub_18094AE50(__int64 a1)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CCSPlayer_ItemServices_CanAcquire", module: "server.dll", needle: "44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 55", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1815107A0(int *a1, __int64 a2, int a3, __int64 a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSPlayer_WeaponServices_CanUse", module: "server.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 54 41 56 41 57 48 83 EC ? 48 8B 01 48 8B FA 48 8B D9", resolve: NONE, extra_off: 0, prototype: "bool __fastcall sub_180AFCB40(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSPlayer_WeaponServices_EquipWeapon", module: "server.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 83 79 ? ? 48 8B FA 48 8B D9 75 ? E8 ? ? ? ? 48 8B 53", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B00780(_QWORD *a1, _QWORD *a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CCSPlayer_ItemServices_CanAcquire",
+        module: "server.dll",
+        needle: "44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1815107A0(int *a1, __int64 a2, int a3, __int64 a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSPlayer_WeaponServices_CanUse",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 54 41 56 41 57 48 83 EC ? 48 8B 01 48 8B FA 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall sub_180AFCB40(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSPlayer_WeaponServices_EquipWeapon",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 83 79 ? ? 48 8B FA 48 8B D9 75 ? E8 ? ? ? ? 48 8B 53",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B00780(_QWORD *a1, _QWORD *a2)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCSPlayerPawn_GiveNamedItem",
         module: "server.dll",
@@ -1734,7 +4591,15 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180AB2D20(__int64 a1, const char *a2, int a3, __int64 a4, char a5, __int64 *a6)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CCSPlayerPawnBase_PostThink", module: "server.dll", needle: "40 57 48 81 EC ? ? ? ? 80 3D ? ? ? ? 00 48 8B F9 0F 85 ? ? ? ? E8 ? ? ? ? 80 3D ? ? ? ? 00", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180254FE0(__int64 a1)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CCSPlayerPawnBase_PostThink",
+        module: "server.dll",
+        needle: "40 57 48 81 EC ? ? ? ? 80 3D ? ? ? ? 00 48 8B F9 0F 85 ? ? ? ? E8 ? ? ? ? 80 3D ? ? ? ? 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180254FE0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
     Pattern {
         name: "CCSPlayerPawnBase_SwitchTeam",
         module: "server.dll",
@@ -1744,43 +4609,330 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "__int64 __fastcall sub_180A37C70(__int64 a1, unsigned int a2)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "CEntityIdentity_AcceptInput", module: "server.dll", needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 55 41 56 41 57 48 8D 6C 24 80", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1813AB280(_QWORD *a1, void **a2, __int64 a3, __int64 a4, __int64 a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
-    Pattern { name: "CEntityIdentity_SetEntityName", module: "server.dll", needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 4C 8B C2", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1813AC640(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CEntityInstance_AcceptInput", module: "server.dll", needle: "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC ? ? ? ? 4D 8B F0 48 8B F1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1813A6B70(__int64 a1, __int64 a2, int a3, int a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "CEntityIOOutput_FireOutputInternal", module: "server.dll", needle: "48 8B C4 48 89 58 18 48 89 70 20 48 89 48 08", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1813900E0(__int64 a1, __int64 a2, __int64 a3, __int64 a4, float a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
-    Pattern { name: "CEntitySystem_AddEntityIOEvent", module: "server.dll", needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B 6C 24 70", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1813794F0(__int64 a1, unsigned int a2, _QWORD *a3, __int64 a4, __int64 a5, __int64 a6, int a7, __int64 a8, __int64 a9)", ..Pattern::DEFAULT},
-    Pattern { name: "CGameEntitySystem_FindEntityByClassName", module: "server.dll", needle: "48 83 EC 68 45 33 C9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BF68A0(__int64 a1, int a2, int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "CGameEntitySystem_FindEntityByName", module: "server.dll", needle: "48 81 EC 88 ? ? ? 4D 85 C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BF6DD0(__int64 a1, int a2, __int64 a3, int a4, __int64 a5, __int64 a6, __int64 a7)", ..Pattern::DEFAULT},
-    Pattern { name: "CGameEventManager_Init", module: "server.dll", needle: "40 53 48 83 EC ? 48 8B 01 48 8B D9 FF 50 ? 48 8B 03", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180BFF250(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CGamePlayerEquip_InputTriggerForActivatedPlayer", module: "server.dll", needle: "48 89 5C 24 10 56 48 83 EC 20 48 8B 1A", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180E3E960(__int64 a1, _QWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CGamePlayerEquip_InputTriggerForAllPlayers", module: "server.dll", needle: "48 89 5C 24 08 48 89 74 24 10 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC ? 4C 8B F1 48 8D 4D 40 E8 ? ? ? ?", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180D45B00(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CGameRules_TerminateRound", module: "server.dll", needle: "48 8B C4 4C 89 48 20 48 89 48 08 55 41 54", resolve: NONE, extra_off: 0, prototype: "_UNKNOWN **__fastcall sub_1809607A0(__int64 a1, __int64 a2, unsigned int a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CheckTransmit", module: "server.dll", needle: "48 8B C4 4C 89 48 20 48 89 50 10 48 89 48 08 55 48 8D A8", resolve: NONE, extra_off: 0, prototype: "__int64 sub_180DCF390(__int64 a1, __int64 *a2, int a3, __int64 a4, __int64 a5, ...)", ..Pattern::DEFAULT},
-    Pattern { name: "ClientPrint", module: "server.dll", needle: "48 85 C9 0F 84 ? ? ? ? 48 89 5C 24 ? 55", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1809840C0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CreateEntityByName", module: "server.dll", needle: "48 83 EC 48 C6 44 24 30 00", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BE9AC0(int a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CTakeDamageInfo", module: "server.dll", needle: "E8 ? ? ? ? 48 8D 44 24 60 C7 44 24 48 ? ? ? ? 0F 28 DE 48 89 85 ? ? ? ? 4D 8B C6 4C 89 6C 24 50 48 8D 54 24 48 48 89 5C 24 58 48 8D 4D 20", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_18031DC40(__int64 a1, __int64 a2, unsigned int a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "CTriggerGravity_GravityTouch", module: "server.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B 02 48 8B F9 48 8B CA 48 8B DA FF 90 ? ? ? ? 84 C0 74 ? F3 0F 10 8F", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FC77B0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "DispatchParticleEffect", module: "server.dll", needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8D 6C 24 D1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180C49860(__int64 a1, int a2, __int64 a3, char a4, int a5, char a6, int a7, __int64 a8, char a9)", ..Pattern::DEFAULT},
-    Pattern { name: "FindUseEntity", module: "server.dll", needle: "4C 89 44 24 ? F3 0F 11 4C 24 ? 55 53 56", resolve: NONE, extra_off: 0, prototype: "_QWORD *__fastcall sub_180ABDC50(_QWORD *a1, float a2, float *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GameSystem_Think_CheckSteamBan", module: "server.dll", needle: "41 54 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 44 8B 60 58 45 85 E4 7F", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1809388C0()", ..Pattern::DEFAULT},
-    Pattern { name: "GetCSWeaponDataFromKey", module: "server.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 33 FF 4C 8B CA 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180542AE0(int a1, _BYTE *a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "GetSpawnGroups", module: "server.dll", needle: "40 56 48 83 EC ? 48 89 5C 24 ? 48 8D B1", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_18058A950(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GiveNamedItem", module: "server.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 44 89 44 24", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180AB2D20(__int64 a1, const char *a2, int a3, __int64 a4, char a5, __int64 *a6)", ..Pattern::DEFAULT},
-    Pattern { name: "Host_Say", module: "server.dll", needle: "44 89 4C 24 ? 44 88 44 24", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180CF5070(unsigned __int8 *a1, int *a2, unsigned __int8 a3, unsigned int a4, __int64 a5)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameSystem_InitAllSystems_pFirst", module: "server.dll", needle: "48 8B 1D ? ? ? ? 48 85 DB 0F 84 ? ? ? ? BD", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "IGameSystem_LoopDestroyAllSystems_s_GameSystems", module: "server.dll", needle: "8B 05 ? ? ? ? 83 E8 ? 48 63 F8 0F 88", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "IGameSystem_LoopPostInitAllSystems_pEventDispatcher", module: "server.dll", needle: "48 39 1D ? ? ? ? 74 ? 39 05", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "LegacyGameEventListener", module: "server.dll", needle: "40 56 48 83 EC 60 48 63 42 58 48 8B F2 85 C0 74 0F 0F 88 ? ? ? ? 83 F8 40 0F 8D", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180B9BE80(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "NetworkStateChanged", module: "server.dll", needle: "4C 8B C2 48 8B D1 48 8B 09", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1813AB150(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ProcessUsercmds", module: "server.dll", needle: "48 8B C4 44 88 48 20 44 89 40 18 48 89 50 10 53", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180B629D0(__int64 *a1, __int64 a2, int a3, unsigned __int8 a4, float a5)", ..Pattern::DEFAULT},
-    Pattern { name: "SetGroundEntity", module: "server.dll", needle: "48 89 5C 24 ? 55 56 57 41 55 41 57 48 83 EC ? 44 8B 89", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180E90030(_DWORD *a1, _QWORD *a2, __int64 a3)", ..Pattern::DEFAULT},
-    Pattern { name: "TriggerPush_Touch", module: "server.dll", needle: "48 89 5C 24 08 48 89 7C 24 10 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8B 02 48 8B F9 48 8B CA 48 8B DA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808C0A20(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "UTIL_ClientPrintAll", module: "server.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 8B E9 49 8B D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FE4310(int a1, int a2, int a3, __int64 a4, __int64 a5, __int64 a6)", ..Pattern::DEFAULT},
-    Pattern { name: "UTIL_CreateEntityByName", module: "server.dll", needle: "48 83 EC ? C6 44 24 ? ? 4C 8B C1", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BE9AC0(int a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "UTIL_Remove", module: "server.dll", needle: "48 85 C9 74 ? 48 8B D1 48 8B 0D ? ? ? ?", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180C2B0A0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "UTIL_SayText2Filter", module: "server.dll", needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 56 41 57 48 8D 6C 24 D9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FE48F0(__int64 a1, __int64 a2, int a3, __int64 a4, void *a5, void *a6, void *a7, void *a8)", ..Pattern::DEFAULT},
-    Pattern { name: "UTIL_SayTextFilter", module: "server.dll", needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 49 8B D8", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180FE4B50(__int64 a1, __int64 a2, __int64 a3, int a4)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "CEntityIdentity_AcceptInput",
+        module: "server.dll",
+        needle: "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 55 41 56 41 57 48 8D 6C 24 80",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1813AB280(_QWORD *a1, void **a2, __int64 a3, __int64 a4, __int64 a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEntityIdentity_SetEntityName",
+        module: "server.dll",
+        needle: "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 4C 8B C2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1813AC640(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEntityInstance_AcceptInput",
+        module: "server.dll",
+        needle: "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC ? ? ? ? 4D 8B F0 48 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1813A6B70(__int64 a1, __int64 a2, int a3, int a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEntityIOOutput_FireOutputInternal",
+        module: "server.dll",
+        needle: "48 8B C4 48 89 58 18 48 89 70 20 48 89 48 08",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1813900E0(__int64 a1, __int64 a2, __int64 a3, __int64 a4, float a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEntitySystem_AddEntityIOEvent",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B 6C 24 70",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1813794F0(__int64 a1, unsigned int a2, _QWORD *a3, __int64 a4, __int64 a5, __int64 a6, int a7, __int64 a8, __int64 a9)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGameEntitySystem_FindEntityByClassName",
+        module: "server.dll",
+        needle: "48 83 EC 68 45 33 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BF68A0(__int64 a1, int a2, int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGameEntitySystem_FindEntityByName",
+        module: "server.dll",
+        needle: "48 81 EC 88 ? ? ? 4D 85 C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BF6DD0(__int64 a1, int a2, __int64 a3, int a4, __int64 a5, __int64 a6, __int64 a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGameEventManager_Init",
+        module: "server.dll",
+        needle: "40 53 48 83 EC ? 48 8B 01 48 8B D9 FF 50 ? 48 8B 03",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180BFF250(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGamePlayerEquip_InputTriggerForActivatedPlayer",
+        module: "server.dll",
+        needle: "48 89 5C 24 10 56 48 83 EC 20 48 8B 1A",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180E3E960(__int64 a1, _QWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGamePlayerEquip_InputTriggerForAllPlayers",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC ? 4C 8B F1 48 8D 4D 40 E8 ? ? ? ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180D45B00(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CGameRules_TerminateRound",
+        module: "server.dll",
+        needle: "48 8B C4 4C 89 48 20 48 89 48 08 55 41 54",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_UNKNOWN **__fastcall sub_1809607A0(__int64 a1, __int64 a2, unsigned int a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CheckTransmit",
+        module: "server.dll",
+        needle: "48 8B C4 4C 89 48 20 48 89 50 10 48 89 48 08 55 48 8D A8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_180DCF390(__int64 a1, __int64 *a2, int a3, __int64 a4, __int64 a5, ...)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ClientPrint",
+        module: "server.dll",
+        needle: "48 85 C9 0F 84 ? ? ? ? 48 89 5C 24 ? 55",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1809840C0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateEntityByName",
+        module: "server.dll",
+        needle: "48 83 EC 48 C6 44 24 30 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BE9AC0(int a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CTakeDamageInfo",
+        module: "server.dll",
+        needle: "E8 ? ? ? ? 48 8D 44 24 60 C7 44 24 48 ? ? ? ? 0F 28 DE 48 89 85 ? ? ? ? 4D 8B C6 4C 89 6C 24 50 48 8D 54 24 48 48 89 5C 24 58 48 8D 4D 20",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18031DC40(__int64 a1, __int64 a2, unsigned int a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CTriggerGravity_GravityTouch",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B 02 48 8B F9 48 8B CA 48 8B DA FF 90 ? ? ? ? 84 C0 74 ? F3 0F 10 8F",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FC77B0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "DispatchParticleEffect",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8D 6C 24 D1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180C49860(__int64 a1, int a2, __int64 a3, char a4, int a5, char a6, int a7, __int64 a8, char a9)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FindUseEntity",
+        module: "server.dll",
+        needle: "4C 89 44 24 ? F3 0F 11 4C 24 ? 55 53 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_QWORD *__fastcall sub_180ABDC50(_QWORD *a1, float a2, float *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GameSystem_Think_CheckSteamBan",
+        module: "server.dll",
+        needle: "41 54 48 81 EC ? ? ? ? 48 8B 05 ? ? ? ? 44 8B 60 58 45 85 E4 7F",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1809388C0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCSWeaponDataFromKey",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 33 FF 4C 8B CA 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180542AE0(int a1, _BYTE *a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetSpawnGroups",
+        module: "server.dll",
+        needle: "40 56 48 83 EC ? 48 89 5C 24 ? 48 8D B1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_18058A950(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GiveNamedItem",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 44 89 44 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180AB2D20(__int64 a1, const char *a2, int a3, __int64 a4, char a5, __int64 *a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Host_Say",
+        module: "server.dll",
+        needle: "44 89 4C 24 ? 44 88 44 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180CF5070(unsigned __int8 *a1, int *a2, unsigned __int8 a3, unsigned int a4, __int64 a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameSystem_InitAllSystems_pFirst",
+        module: "server.dll",
+        needle: "48 8B 1D ? ? ? ? 48 85 DB 0F 84 ? ? ? ? BD",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameSystem_LoopDestroyAllSystems_s_GameSystems",
+        module: "server.dll",
+        needle: "8B 05 ? ? ? ? 83 E8 ? 48 63 F8 0F 88",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameSystem_LoopPostInitAllSystems_pEventDispatcher",
+        module: "server.dll",
+        needle: "48 39 1D ? ? ? ? 74 ? 39 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "LegacyGameEventListener",
+        module: "server.dll",
+        needle: "40 56 48 83 EC 60 48 63 42 58 48 8B F2 85 C0 74 0F 0F 88 ? ? ? ? 83 F8 40 0F 8D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180B9BE80(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "NetworkStateChanged",
+        module: "server.dll",
+        needle: "4C 8B C2 48 8B D1 48 8B 09",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1813AB150(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ProcessUsercmds",
+        module: "server.dll",
+        needle: "48 8B C4 44 88 48 20 44 89 40 18 48 89 50 10 53",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180B629D0(__int64 *a1, __int64 a2, int a3, unsigned __int8 a4, float a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetGroundEntity",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 55 56 57 41 55 41 57 48 83 EC ? 44 8B 89",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180E90030(_DWORD *a1, _QWORD *a2, __int64 a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "TriggerPush_Touch",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 7C 24 10 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 48 8B 02 48 8B F9 48 8B CA 48 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808C0A20(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UTIL_ClientPrintAll",
+        module: "server.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 8B E9 49 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FE4310(int a1, int a2, int a3, __int64 a4, __int64 a5, __int64 a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UTIL_CreateEntityByName",
+        module: "server.dll",
+        needle: "48 83 EC ? C6 44 24 ? ? 4C 8B C1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BE9AC0(int a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UTIL_Remove",
+        module: "server.dll",
+        needle: "48 85 C9 74 ? 48 8B D1 48 8B 0D ? ? ? ?",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180C2B0A0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UTIL_SayText2Filter",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 56 41 57 48 8D 6C 24 D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FE48F0(__int64 a1, __int64 a2, int a3, __int64 a4, void *a5, void *a6, void *a7, void *a8)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "UTIL_SayTextFilter",
+        module: "server.dll",
+        needle: "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 49 8B D8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180FE4B50(__int64 a1, __int64 a2, __int64 a3, int a4)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // soundsystem.dll
     // ============================================================================
@@ -1793,77 +4945,536 @@ pub static CS2_PATTERNS: &[Pattern] = &[
         prototype: "_DWORD *__fastcall sub_1801C5B70(__int64 a1, _DWORD *a2, __int64 a3)",
         ..Pattern::DEFAULT
     },
-    Pattern { name: "PlayVSound",              module: "soundsystem.dll", needle: "48 8B C4 48 89 58 08 57 48 81 EC ? ? ? ? 33 FF 48 8B D9", resolve: NONE, extra_off: 0, prototype: "_UNKNOWN **__fastcall sub_180349840(__int64 a1, __int64 a2, int a3, int a4)", ..Pattern::DEFAULT},
-    Pattern { name: "pSoundChannels", module: "soundsystem.dll", needle: "48 8B 15 ? ? ? ? 85 C0 78 ? 3B 82", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "pSoundSystem",                      module: "soundsystem.dll", needle: "48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8B 0D ? ? ? ? 48 8B 11", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "SomeUtlSymbolFunc",       module: "soundsystem.dll", needle: "48 89 74 24 18 57 48 83 EC 20 48 63 F2", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1800A8730(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "PlayVSound",
+        module: "soundsystem.dll",
+        needle: "48 8B C4 48 89 58 08 57 48 81 EC ? ? ? ? 33 FF 48 8B D9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "_UNKNOWN **__fastcall sub_180349840(__int64 a1, __int64 a2, int a3, int a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pSoundChannels",
+        module: "soundsystem.dll",
+        needle: "48 8B 15 ? ? ? ? 85 C0 78 ? 3B 82",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pSoundSystem",
+        module: "soundsystem.dll",
+        needle: "48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8B 0D ? ? ? ? 48 8B 11",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SomeUtlSymbolFunc",
+        module: "soundsystem.dll",
+        needle: "48 89 74 24 18 57 48 83 EC 20 48 63 F2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1800A8730(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
     // --- cspatterns.dev additions (verified 07/06/2026) -----------------------
-    Pattern { name: "PlayVSnd", module: "soundsystem.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 33 F6 C7 45 ? ? ? ? ? 4C 8B C1", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1801EC870(const char *a1)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "PlayVSnd",
+        module: "soundsystem.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 48 8D 6C 24 ? 48 81 EC ? ? ? ? 33 F6 C7 45 ? ? ? ? ? 4C 8B C1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1801EC870(const char *a1)",
+        ..Pattern::DEFAULT
+    },
     // ============================================================================
     // tier0.dll
     // ============================================================================
-    Pattern { name: "CreateInterface",               module: "tier0.dll", needle: "4C 8B 0D ? ? ? ? 4C 8B D2 4C 8B D9 4D 85 C9 74 2E 49 8B 41 08 4D 8B C3 4C 2B C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall CreateInterface(__int64 a1, _DWORD *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "LoadKV3",                 module: "tier0.dll", needle: "E8 ? ? ? ? 8B 4C 24 34 0F B6 D8", resolve: REL32_1, extra_off: 0, prototype: "char __fastcall LoadKV3(struct KeyValues3 *a1, struct CUtlString *a2, struct CUtlBuffer *a3, const struct KV3ID_t *a4, char *a5, unsigned int a6)", ..Pattern::DEFAULT},
-    Pattern { name: "LoadKV3",                       module: "tier0.dll", needle: "48 89 5C 24 08 57 48 83 EC 70 4C 8B D1 48 C7 C0 FF FF FF FF 48 FF C0 41 80 3C 00 00 75 F6", resolve: NONE, extra_off: 0, prototype: "char __fastcall LoadKV3(struct KeyValues3 *a1, struct CUtlString *a2, struct CUtlBuffer *a3, const struct KV3ID_t *a4, char *a5, unsigned int a6)", ..Pattern::DEFAULT},
-    Pattern { name: "pCVar",                             module: "tier0.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC E9", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CreateInterface",
+        module: "tier0.dll",
+        needle: "4C 8B 0D ? ? ? ? 4C 8B D2 4C 8B D9 4D 85 C9 74 2E 49 8B 41 08 4D 8B C3 4C 2B C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall CreateInterface(__int64 a1, _DWORD *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "LoadKV3",
+        module: "tier0.dll",
+        needle: "E8 ? ? ? ? 8B 4C 24 34 0F B6 D8",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "char __fastcall LoadKV3(struct KeyValues3 *a1, struct CUtlString *a2, struct CUtlBuffer *a3, const struct KV3ID_t *a4, char *a5, unsigned int a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "LoadKV3",
+        module: "tier0.dll",
+        needle: "48 89 5C 24 08 57 48 83 EC 70 4C 8B D1 48 C7 C0 FF FF FF FF 48 FF C0 41 80 3C 00 00 75 F6",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall LoadKV3(struct KeyValues3 *a1, struct CUtlString *a2, struct CUtlBuffer *a3, const struct KV3ID_t *a4, char *a5, unsigned int a6)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pCVar",
+        module: "tier0.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC E9",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     // g_pCVar — the CCvar* the registry uses as `this` for GetConVarData/GetFirstConVar.
     // Anchors the ConVars dumper's read-only walk of the convar/concommand storage.
-    Pattern { name: "pCvarRegistry",                     module: "tier0.dll", needle: "48 8B 0D ? ? ? ? 48 85 C9 74 ? 48 8B 01 FF 90 48 01 00 00", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "Plat_FloatTime",                module: "tier0.dll", needle: "48 83 EC 28 48 83 3D ? ? ? ? 00 75 05 E8 ? ? ? ? 48 8D 4C 24 30 FF 15 ? ? ? ? 48 8B 4C 24 30 48 8B 05 ? ? ? ? 48 3B C8 73 05 48 8B C8 EB 07 48 89 0D ? ? ? ? 48 2B 0D ? ? ? ? 0F 57 C0 78 12", resolve: NONE, extra_off: 0, prototype: "double Plat_FloatTime()", ..Pattern::DEFAULT},
-    Pattern { name: "Plat_GetTime",                  module: "tier0.dll", needle: "48 83 EC 28 48 8D 4C 24 30 E8 ? ? ? ? 48 8B 44 24 30 48 83 C4 28 C3", resolve: NONE, extra_off: 0, prototype: "__int64 Plat_GetTime()", ..Pattern::DEFAULT},
-    Pattern { name: "Plat_MSTime",                   module: "tier0.dll", needle: "40 53 48 83 EC 20 48 8B 1D ? ? ? ? 48 85 DB 75 0C E8 ? ? ? ? 48 8B 1D ? ? ? ? 48 8D 4C 24 30 FF 15 ? ? ? ? 48 8B 44 24 30 48 8B 0D ? ? ? ? 48 3B C1 73 05 48 8B C1 EB 07 48 89 05 ? ? ? ? 48 2B 05 ? ? ? ? 33 D2 48 F7 F3 48 8B C8 48 69 C2 E8 03 00 00 69 C9 E8 03 00 00", resolve: NONE, extra_off: 0, prototype: "__int64 Plat_MSTime()", ..Pattern::DEFAULT},
-    Pattern { name: "CBufferString_Purge",                     module: "tier0.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 41 ? 8D 7A", resolve: NONE, extra_off: 0, prototype: "void __fastcall CBufferString::Purge(CBufferString *this, int a2)", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "pCvarRegistry",
+        module: "tier0.dll",
+        needle: "48 8B 0D ? ? ? ? 48 85 C9 74 ? 48 8B 01 FF 90 48 01 00 00",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Plat_FloatTime",
+        module: "tier0.dll",
+        needle: "48 83 EC 28 48 83 3D ? ? ? ? 00 75 05 E8 ? ? ? ? 48 8D 4C 24 30 FF 15 ? ? ? ? 48 8B 4C 24 30 48 8B 05 ? ? ? ? 48 3B C8 73 05 48 8B C8 EB 07 48 89 0D ? ? ? ? 48 2B 0D ? ? ? ? 0F 57 C0 78 12",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "double Plat_FloatTime()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Plat_GetTime",
+        module: "tier0.dll",
+        needle: "48 83 EC 28 48 8D 4C 24 30 E8 ? ? ? ? 48 8B 44 24 30 48 83 C4 28 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 Plat_GetTime()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "Plat_MSTime",
+        module: "tier0.dll",
+        needle: "40 53 48 83 EC 20 48 8B 1D ? ? ? ? 48 85 DB 75 0C E8 ? ? ? ? 48 8B 1D ? ? ? ? 48 8D 4C 24 30 FF 15 ? ? ? ? 48 8B 44 24 30 48 8B 0D ? ? ? ? 48 3B C1 73 05 48 8B C1 EB 07 48 89 05 ? ? ? ? 48 2B 05 ? ? ? ? 33 D2 48 F7 F3 48 8B C8 48 69 C2 E8 03 00 00 69 C9 E8 03 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 Plat_MSTime()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CBufferString_Purge",
+        module: "tier0.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 8B 41 ? 8D 7A",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall CBufferString::Purge(CBufferString *this, int a2)",
+        ..Pattern::DEFAULT
+    },
     // --- Andromeda-CS2-Base additions (engine2.dll, verified 07/11/2026) -------
-    Pattern { name: "GetLevelName", module: "engine2.dll", needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 0C 48 8D ? ? ? ? ? 48 83 C4 28 C3 48 8B ? ? ? ? ? 48 85 C9 74 23 83 B9 30 02 00 00 02 7C 1A 48 8B 89 10 02 00 00 48 8D ? ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D ? ? ? ? ? 48 83 C4 28 C3", resolve: NONE, extra_off: 0, prototype: "const char *sub_180075B50()", ..Pattern::DEFAULT},
-    Pattern { name: "GetLevelNameShort", module: "engine2.dll", needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 0C 48 8D ? ? ? ? ? 48 83 C4 28 C3 48 8B ? ? ? ? ? 48 85 C9 74 23 83 B9 30 02 00 00 02 7C 1A 48 8B 89 18 02 00 00 48 8D ? ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D ? ? ? ? ? 48 83 C4 28 C3", resolve: NONE, extra_off: 0, prototype: "const char *sub_180075BB0()", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "GetLevelName",
+        module: "engine2.dll",
+        needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 0C 48 8D ? ? ? ? ? 48 83 C4 28 C3 48 8B ? ? ? ? ? 48 85 C9 74 23 83 B9 30 02 00 00 02 7C 1A 48 8B 89 10 02 00 00 48 8D ? ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D ? ? ? ? ? 48 83 C4 28 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *sub_180075B50()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetLevelNameShort",
+        module: "engine2.dll",
+        needle: "48 83 EC 28 E8 ? ? ? ? 84 C0 74 0C 48 8D ? ? ? ? ? 48 83 C4 28 C3 48 8B ? ? ? ? ? 48 85 C9 74 23 83 B9 30 02 00 00 02 7C 1A 48 8B 89 18 02 00 00 48 8D ? ? ? ? ? 48 85 C9 48 0F 45 C1 48 83 C4 28 C3 48 8D ? ? ? ? ? 48 83 C4 28 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "const char *sub_180075BB0()",
+        ..Pattern::DEFAULT
+    },
     // --- Andromeda-CS2-Base additions (client.dll, verified 07/11/2026) --------
-    Pattern { name: "CGameEntitySystem_GetLocalPlayerController", module: "client.dll", needle: "E8 ? ? ? ? 48 8B E8 48 85 C0 74 ? 33 DB 39 1D", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180926920(int a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSInventoryManager_Get", module: "client.dll", needle: "E8 ? ? ? ? 48 8B D8 E8 ? ? ? ? 8B 70", resolve: REL32_1, extra_off: 0, prototype: "__int64 *sub_1808008F0()", ..Pattern::DEFAULT},
-    Pattern { name: "CreateSharedObjectSubclassEconItem", module: "client.dll", needle: "48 83 EC ? B9 ? ? ? ? E8 ? ? ? ? 48 85 C0 74 ? 48 8D 0D ? ? ? ? C7 40", resolve: NONE, extra_off: 0, prototype: "__int64 sub_18103E3E0()", ..Pattern::DEFAULT},
-    Pattern { name: "CEconItemSchema_GetAttributeDefinitionInterface", module: "client.dll", needle: "E8 ? ? ? ? 48 85 C0 74 ? E8 ? ? ? ? 0F B7 14 3B 48 8B C8 E8 ? ? ? ? 0F B6 48", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_181091260(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetName", module: "client.dll", needle: "8B 41 14 0F BA E0 1E 73 05 48 8D 41 18 C3", resolve: NONE, extra_off: 0, prototype: "char *__fastcall sub_18099BE30(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetInt64", module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B 01 41 8B F0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180A96140(__int64 a1, _BYTE *a2, unsigned int a3)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetPlayerController", module: "client.dll", needle: "48 83 EC 38 8B 02 4C 8D 44 24 20", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_18099C120(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_GetString", module: "client.dll", needle: "48 83 EC 38 8B 02 48 83 C1 58 89 44 24 20 8B 42 04 89 44 24 24 48 8B 42 08 48 8D 54 24 20 48 89 44 24 28 E8 ? ? ? ? 48 83 C4 38 C3 CC CC CC 33 C9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809E93E0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "IGameEvent_SetString", module: "client.dll", needle: "48 83 EC 38 8B 02 48 83 C1 58 89 44 24 20 41 B1 1A", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1809C6E90(__int64 a1, __int64 a2, __int64 a3, __int64 a4)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_ComputeHitboxSurroundingBox", module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8B FA", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_1808F2520(__int64 a1, unsigned __int64 *a2, float *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "C_EconItemView_GetStaticData", module: "client.dll", needle: "40 56 48 83 EC ? 48 89 5C 24 ? 48 8B F1 48 8B 1D ? ? ? ? 48 85 DB 75 ? B9 ? ? ? ? 48 89 7C 24 ? E8 ? ? ? ? 33 FF 48 8B D8 48 85 C0 74 ? 48 8D 05 ? ? ? ? 48 89 7B ? B9 ? ? ? ? 48 89 03 E8 ? ? ? ? 48 85 C0 74 ? 48 8B C8 E8 ? ? ? ? 48 8B F8 48 8D 05 ? ? ? ? 48 89 7B ? 48 89 03 EB ? 48 8B DF 48 8B 7C 24 ? 48 89 1D ? ? ? ? 48 8B 4B ? 48 8B 5C 24 ? 48 85 C9 75", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1810F4AF0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "CSkeletonInstance_CalcWorldSpaceBones", module: "client.dll", needle: "48 89 4C 24 ? 55 53 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 ? 48 8B 81", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_180A49A00(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_GetBoneIdByName", module: "client.dll", needle: "E8 ? ? ? ? 48 8B CF 85 C0 78 ? 44 8B C0", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_18090F4D0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CGameEntitySystem_GetLocalPlayerController",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B E8 48 85 C0 74 ? 33 DB 39 1D",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180926920(int a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSInventoryManager_Get",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B D8 E8 ? ? ? ? 8B 70",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 *sub_1808008F0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateSharedObjectSubclassEconItem",
+        module: "client.dll",
+        needle: "48 83 EC ? B9 ? ? ? ? E8 ? ? ? ? 48 85 C0 74 ? 48 8D 0D ? ? ? ? C7 40",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 sub_18103E3E0()",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEconItemSchema_GetAttributeDefinitionInterface",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 85 C0 74 ? E8 ? ? ? ? 0F B7 14 3B 48 8B C8 E8 ? ? ? ? 0F B6 48",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181091260(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetName",
+        module: "client.dll",
+        needle: "8B 41 14 0F BA E0 1E 73 05 48 8D 41 18 C3",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char *__fastcall sub_18099BE30(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetInt64",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B 01 41 8B F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180A96140(__int64 a1, _BYTE *a2, unsigned int a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetPlayerController",
+        module: "client.dll",
+        needle: "48 83 EC 38 8B 02 4C 8D 44 24 20",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18099C120(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_GetString",
+        module: "client.dll",
+        needle: "48 83 EC 38 8B 02 48 83 C1 58 89 44 24 20 8B 42 04 89 44 24 24 48 8B 42 08 48 8D 54 24 20 48 89 44 24 28 E8 ? ? ? ? 48 83 C4 38 C3 CC CC CC 33 C9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809E93E0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "IGameEvent_SetString",
+        module: "client.dll",
+        needle: "48 83 EC 38 8B 02 48 83 C1 58 89 44 24 20 41 B1 1A",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1809C6E90(__int64 a1, __int64 a2, __int64 a3, __int64 a4)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_ComputeHitboxSurroundingBox",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8B FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_1808F2520(__int64 a1, unsigned __int64 *a2, float *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_EconItemView_GetStaticData",
+        module: "client.dll",
+        needle: "40 56 48 83 EC ? 48 89 5C 24 ? 48 8B F1 48 8B 1D ? ? ? ? 48 85 DB 75 ? B9 ? ? ? ? 48 89 7C 24 ? E8 ? ? ? ? 33 FF 48 8B D8 48 85 C0 74 ? 48 8D 05 ? ? ? ? 48 89 7B ? B9 ? ? ? ? 48 89 03 E8 ? ? ? ? 48 85 C0 74 ? 48 8B C8 E8 ? ? ? ? 48 8B F8 48 8D 05 ? ? ? ? 48 89 7B ? 48 89 03 EB ? 48 8B DF 48 8B 7C 24 ? 48 89 1D ? ? ? ? 48 8B 4B ? 48 8B 5C 24 ? 48 85 C9 75",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1810F4AF0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSkeletonInstance_CalcWorldSpaceBones",
+        module: "client.dll",
+        needle: "48 89 4C 24 ? 55 53 56 57 41 54 41 55 41 56 41 57 B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 48 8D 6C 24 ? 48 8B 81",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_180A49A00(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_GetBoneIdByName",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B CF 85 C0 78 ? 44 8B C0",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_18090F4D0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
     // Gets the item definition, then looks up base weapon VData by name.
-    Pattern { name: "C_EconItemView_GetBasePlayerWeaponVData", module: "client.dll", needle: "48 83 EC ? 48 85 C9 74 ? E8 ? ? ? ? 48 85 C0 75 ? 33 C0 48 83 C4 ? C3 48 8B 90 ? ? ? ? B9 01 00 00 00 48 83 C4 ? E9", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall C_EconItemView_GetBasePlayerWeaponVData(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBaseGun_GetInaccuracy", module: "client.dll", needle: "48 89 5C 24 10 55 56 57 48 81 EC ? ? ? ? 44 0F 29 84 24 80 00 00 00", resolve: NONE, extra_off: 0, prototype: "double __fastcall sub_1807CE850(float *a1, float *a2, float *a3)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBaseGun_GetSpread", module: "client.dll", needle: "48 63 91 ? ? ? ? 48 8B 81 ? ? ? ? 85 D2 78 ? 48 83 FA 02 73 ? F3 0F 10 84 90 ? ? ? ? C3 F3 0F 10 80 ? ? ? ? C3 CC CC CC CC CC 40 53", resolve: NONE, extra_off: 0, prototype: "float __fastcall sub_18080D5F0(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "SetLocalPlayerReady", module: "client.dll", needle: "40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ? ? 48 8B CB FF", resolve: NONE, extra_off: 0, prototype: "char __fastcall sub_180F5ABF0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ScreenTransform", module: "client.dll", needle: "48 89 74 24 ? 57 48 83 EC ? 48 83 3D ? ? ? ? ? 48 8B FA", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180BB2BB0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "ProtobufAddToRepeatedPtrElement", module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B D9 48 8B FA 48 8B 49 ? 48 85 C9 74 ? 8B 01", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1811954D0(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_UpdateCompositeMaterial", module: "client.dll", needle: "E8 ? ? ? ? 48 8D 8B ? ? ? ? 48 89 BC 24", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_181420500(__int64 *a1, char a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CEntityInstance_GetEntityIndex", module: "client.dll", needle: "48 83 EC ? 4C 8B 0D ? ? ? ? 4C 8B DA", resolve: NONE, extra_off: 0, prototype: "int *__fastcall sub_1815D8B00(__int64 a1, int *a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetCUserCmdArray", module: "client.dll", needle: "48 89 4C 24 ? 41 56 41 57", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180901320(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "GetCUserCmdBySequenceNumber", module: "client.dll", needle: "40 53 48 83 EC ? 8B DA E8 ? ? ? ? 4C 8B C0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_180901120(__int64 a1, int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "CEconItem_SerializeToProtoBufItem", module: "client.dll", needle: "40 55 56 48 83 EC ? 48 8B 41 ? 48 8B F2", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1810DA780(__int64 a1, __int64 a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_GetHitBoxSet", module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 8B DA 48 8B F9 E8 ? ? ? ? 48 8B F0", resolve: NONE, extra_off: 0, prototype: "__int64 __fastcall sub_1808FD710(__int64 a1, unsigned int a2)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_UpdateBodyGroupChoice", module: "client.dll", needle: "E8 ? ? ? ? 48 8B 9C 24 ? ? ? ? 4C 8B B4 24 ? ? ? ? 48 83 C4", resolve: REL32_1, extra_off: 0, prototype: "__int64 __fastcall sub_180911290(__int64 a1)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_UpdateCompositeMaterialSet", module: "client.dll", needle: "40 55 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 48 8B 05", resolve: NONE, extra_off: 0, prototype: "void __fastcall sub_1807FE300(__int64 a1, char a2)", ..Pattern::DEFAULT},
-    Pattern { name: "MouseInput", module: "client.dll", needle: "40 53 48 83 EC 20 80 B9 BC 0B 00 00 00 48 8B D9 0F 85 81 00 00 00 48 8B 0D", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-
+    Pattern {
+        name: "C_EconItemView_GetBasePlayerWeaponVData",
+        module: "client.dll",
+        needle: "48 83 EC ? 48 85 C9 74 ? E8 ? ? ? ? 48 85 C0 75 ? 33 C0 48 83 C4 ? C3 48 8B 90 ? ? ? ? B9 01 00 00 00 48 83 C4 ? E9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall C_EconItemView_GetBasePlayerWeaponVData(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBaseGun_GetInaccuracy",
+        module: "client.dll",
+        needle: "48 89 5C 24 10 55 56 57 48 81 EC ? ? ? ? 44 0F 29 84 24 80 00 00 00",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "double __fastcall sub_1807CE850(float *a1, float *a2, float *a3)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBaseGun_GetSpread",
+        module: "client.dll",
+        needle: "48 63 91 ? ? ? ? 48 8B 81 ? ? ? ? 85 D2 78 ? 48 83 FA 02 73 ? F3 0F 10 84 90 ? ? ? ? C3 F3 0F 10 80 ? ? ? ? C3 CC CC CC CC CC 40 53",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float __fastcall sub_18080D5F0(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "SetLocalPlayerReady",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 48 8B DA 48 8D 15 ? ? ? ? 48 8B CB FF",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "char __fastcall sub_180F5ABF0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ScreenTransform",
+        module: "client.dll",
+        needle: "48 89 74 24 ? 57 48 83 EC ? 48 83 3D ? ? ? ? ? 48 8B FA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180BB2BB0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "ProtobufAddToRepeatedPtrElement",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B D9 48 8B FA 48 8B 49 ? 48 85 C9 74 ? 8B 01",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1811954D0(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_UpdateCompositeMaterial",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8D 8B ? ? ? ? 48 89 BC 24",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_181420500(__int64 *a1, char a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEntityInstance_GetEntityIndex",
+        module: "client.dll",
+        needle: "48 83 EC ? 4C 8B 0D ? ? ? ? 4C 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "int *__fastcall sub_1815D8B00(__int64 a1, int *a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCUserCmdArray",
+        module: "client.dll",
+        needle: "48 89 4C 24 ? 41 56 41 57",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180901320(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetCUserCmdBySequenceNumber",
+        module: "client.dll",
+        needle: "40 53 48 83 EC ? 8B DA E8 ? ? ? ? 4C 8B C0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180901120(__int64 a1, int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CEconItem_SerializeToProtoBufItem",
+        module: "client.dll",
+        needle: "40 55 56 48 83 EC ? 48 8B 41 ? 48 8B F2",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1810DA780(__int64 a1, __int64 a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_GetHitBoxSet",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 81 EC ? ? ? ? 8B DA 48 8B F9 E8 ? ? ? ? 48 8B F0",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_1808FD710(__int64 a1, unsigned int a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_UpdateBodyGroupChoice",
+        module: "client.dll",
+        needle: "E8 ? ? ? ? 48 8B 9C 24 ? ? ? ? 4C 8B B4 24 ? ? ? ? 48 83 C4",
+        resolve: REL32_1,
+        extra_off: 0,
+        prototype: "__int64 __fastcall sub_180911290(__int64 a1)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_UpdateCompositeMaterialSet",
+        module: "client.dll",
+        needle: "40 55 56 41 57 48 8D 6C 24 B9 48 81 EC ? ? ? ? 48 8B 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall sub_1807FE300(__int64 a1, char a2)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "MouseInput",
+        module: "client.dll",
+        needle: "40 53 48 83 EC 20 80 B9 BC 0B 00 00 00 48 8B D9 0F 85 81 00 00 00 48 8B 0D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
     // --- SDK runtime subsystem patterns (update-resilient, zero hardcoded offsets) ---
-    Pattern { name: "CCvar_GetFirstConvarIndex", module: "tier0.dll", needle: "48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 48 8B F2 48 8D B9", resolve: NONE, extra_off: 0, prototype: "void __fastcall GetFirstConvarIndex(void *cvar, uint64_t *index)", ..Pattern::DEFAULT},
-    Pattern { name: "CCvar_GetNextConvarIndex", module: "tier0.dll", needle: "40 53 55 56 41 56 41 57 48 83 EC ? 49 8B D8 48 8D B1 ? ? ? ? 4C 8B F2 48 8B E9 FF 15 ? ? ? ? 8B D0 39 46 ? 75 ? 66 FF 46 ? EB ? 8B 06 90 85 C0 75 ? B9 ? ? ? ? F0 0F B1 0E 75 ? 66 C7 46 ? ? ? 89 56 ? EB ? 48 8B CE E8 ? ? ? ? 41 BF ? ? ? ? 48 89 7C 24 ? 4C 89 6C 24 ? 66 41 3B DF 74 ? 41 BD ? ? ? ? 66 44 85 6D", resolve: NONE, extra_off: 0, prototype: "uint64_t *__fastcall GetNextConvarIndex(void *cvar, uint64_t *index, uint16_t cur)", ..Pattern::DEFAULT},
-    Pattern { name: "CCvar_GetConvarByIndex", module: "tier0.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B DA 48 8D B9 ? ? ? ? 48 8B F1 FF 15 ? ? ? ? 8B D0 39 47 ? 75 ? 66 FF 47 ? EB ? 8B 07 90 85 C0 75 ? B9 ? ? ? ? F0 0F B1 0F 75 ? 66 C7 47 ? ? ? 89 57 ? EB ? 48 8B CF E8 ? ? ? ? BA", resolve: NONE, extra_off: 0, prototype: "void *__fastcall GetConvarByIndex(void *cvar, uint64_t index)", ..Pattern::DEFAULT},
-    Pattern { name: "CSchemaSystem_FindTypeScopeForModule", module: "schemasystem.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 48 8B DA", resolve: NONE, extra_off: 0, prototype: "void *__fastcall FindTypeScopeForModule(void *schema_system, const char *module, void *unk)", ..Pattern::DEFAULT},
-    Pattern { name: "CSchemaSystem_GlobalTypeScope", module: "schemasystem.dll", needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56", resolve: NONE, extra_off: 0, prototype: "void *__fastcall GlobalTypeScope(void *schema_system)", ..Pattern::DEFAULT},
-    Pattern { name: "CCSGOInput_ThirdPersonOffset", module: "client.dll", needle: "41 C6 80 ? ? ? ? ? F3 41 0F 11 80", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSWeaponBase_WeaponVDataOffset", module: "client.dll", needle: "48 8B 81 ? ? ? ? 48 8B 88 ? ? ? ? 48 8D 05", resolve: NONE, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "CPlayerMovementServices_SetPredictionData", module: "client.dll", needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B DA E8 ? ? ? ? 48 8B F8 48 85 C0 74", resolve: NONE, extra_off: 0, prototype: "void __fastcall SetPredictionData(void *services, void *cmd)", ..Pattern::DEFAULT},
-    Pattern { name: "CPlayerMovementServices_ResetPredictionData", module: "client.dll", needle: "48 83 EC ? B9 ? ? ? ? E8 ? ? ? ? 48 C7 05", resolve: NONE, extra_off: 0, prototype: "void __fastcall ResetPredictionData(void *services)", ..Pattern::DEFAULT},
-    Pattern { name: "C_BaseEntity_CalculateShootPosition", module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 56 48 83 EC ? 44 8B 92", resolve: NONE, extra_off: 0, prototype: "void *__fastcall CalculateShootPosition(void *out, void *ent, void *info, void *a4, void *a5)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSPlayerPawn_GetInterpolationTiming", module: "client.dll", needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 49 63 D8 48 8B F1", resolve: NONE, extra_off: 0, prototype: "float __fastcall GetInterpolationTiming(void *pawn, int a, int b)", ..Pattern::DEFAULT},
-    Pattern { name: "C_CSPlayerPawn_HitboxToWorldTransform", module: "client.dll", needle: "48 89 5C 24 ? 56 57 41 54 41 56 41 57 48 83 EC ? 41 8B F1", resolve: NONE, extra_off: 0, prototype: "int __fastcall HitboxToWorldTransform(void *pawn, void *set, void *transforms, int max_transforms)", ..Pattern::DEFAULT},
-    Pattern { name: "pUserCmdArray", module: "client.dll", needle: "48 8B 0D ? ? ? ? E8 ? ? ? ? 48 8B CF 4C 8B F8", resolve: RIPREL_3, extra_off: 0, prototype: "", ..Pattern::DEFAULT},
-    Pattern { name: "CreateEntityByName_Client", module: "client.dll", needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 49 8B F8", resolve: NONE, extra_off: 0, prototype: "void *__fastcall CreateEntityByName(void *es, int a2, const char *name, int a4, int a5, int a6, char a7)", ..Pattern::DEFAULT},
+    Pattern {
+        name: "CCvar_GetFirstConvarIndex",
+        module: "tier0.dll",
+        needle: "48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 48 8B F2 48 8D B9",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall GetFirstConvarIndex(void *cvar, uint64_t *index)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCvar_GetNextConvarIndex",
+        module: "tier0.dll",
+        needle: "40 53 55 56 41 56 41 57 48 83 EC ? 49 8B D8 48 8D B1 ? ? ? ? 4C 8B F2 48 8B E9 FF 15 ? ? ? ? 8B D0 39 46 ? 75 ? 66 FF 46 ? EB ? 8B 06 90 85 C0 75 ? B9 ? ? ? ? F0 0F B1 0E 75 ? 66 C7 46 ? ? ? 89 56 ? EB ? 48 8B CE E8 ? ? ? ? 41 BF ? ? ? ? 48 89 7C 24 ? 4C 89 6C 24 ? 66 41 3B DF 74 ? 41 BD ? ? ? ? 66 44 85 6D",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "uint64_t *__fastcall GetNextConvarIndex(void *cvar, uint64_t *index, uint16_t cur)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCvar_GetConvarByIndex",
+        module: "tier0.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B DA 48 8D B9 ? ? ? ? 48 8B F1 FF 15 ? ? ? ? 8B D0 39 47 ? 75 ? 66 FF 47 ? EB ? 8B 07 90 85 C0 75 ? B9 ? ? ? ? F0 0F B1 0F 75 ? 66 C7 47 ? ? ? 89 57 ? EB ? 48 8B CF E8 ? ? ? ? BA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall GetConvarByIndex(void *cvar, uint64_t index)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSchemaSystem_FindTypeScopeForModule",
+        module: "schemasystem.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 48 8B DA",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall FindTypeScopeForModule(void *schema_system, const char *module, void *unk)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CSchemaSystem_GlobalTypeScope",
+        module: "schemasystem.dll",
+        needle: "48 8D 05 ? ? ? ? C3 CC CC CC CC CC CC CC CC 48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall GlobalTypeScope(void *schema_system)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CCSGOInput_ThirdPersonOffset",
+        module: "client.dll",
+        needle: "41 C6 80 ? ? ? ? ? F3 41 0F 11 80",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSWeaponBase_WeaponVDataOffset",
+        module: "client.dll",
+        needle: "48 8B 81 ? ? ? ? 48 8B 88 ? ? ? ? 48 8D 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPlayerMovementServices_SetPredictionData",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 57 48 83 EC ? 48 8B DA E8 ? ? ? ? 48 8B F8 48 85 C0 74",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall SetPredictionData(void *services, void *cmd)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CPlayerMovementServices_ResetPredictionData",
+        module: "client.dll",
+        needle: "48 83 EC ? B9 ? ? ? ? E8 ? ? ? ? 48 C7 05",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall ResetPredictionData(void *services)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_BaseEntity_CalculateShootPosition",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 56 48 83 EC ? 44 8B 92",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall CalculateShootPosition(void *out, void *ent, void *info, void *a4, void *a5)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSPlayerPawn_GetInterpolationTiming",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC ? 49 63 D8 48 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "float __fastcall GetInterpolationTiming(void *pawn, int a, int b)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "C_CSPlayerPawn_HitboxToWorldTransform",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 56 57 41 54 41 56 41 57 48 83 EC ? 41 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "int __fastcall HitboxToWorldTransform(void *pawn, void *set, void *transforms, int max_transforms)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "pUserCmdArray",
+        module: "client.dll",
+        needle: "48 8B 0D ? ? ? ? E8 ? ? ? ? 48 8B CF 4C 8B F8",
+        resolve: RIPREL_3,
+        extra_off: 0,
+        prototype: "",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CreateEntityByName_Client",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 49 8B F8",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void *__fastcall CreateEntityByName(void *es, int a2, const char *name, int a4, int a5, int a6, char a7)",
+        ..Pattern::DEFAULT
+    },
 ];

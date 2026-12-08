@@ -14,12 +14,12 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use memflow::prelude::v1::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::analysis::OffsetMap;
 use crate::analysis::ProtobufMap;
 use crate::events::DumpEvent;
-use crate::patterns::{display_name, PatternHit, PatternReport};
+use crate::patterns::{PatternHit, PatternReport, display_name};
 
 struct ProtoField {
     name: &'static str,
@@ -39,122 +39,344 @@ const PROTO_STRUCTS: &[ProtoStruct] = &[
         name: "CCSGOUserCmdPB",
         size: 0x48,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "cached_size", offset: 0x14 },
-            ProtoField { name: "input_history", offset: 0x18 },
-            ProtoField { name: "base", offset: 0x30 },
-            ProtoField { name: "left_hand_desired", offset: 0x38 },
-            ProtoField { name: "is_predicting_body_shot_fx", offset: 0x39 },
-            ProtoField { name: "is_predicting_head_shot_fx", offset: 0x3A },
-            ProtoField { name: "is_predicting_kill_ragdolls", offset: 0x3B },
-            ProtoField { name: "attack1_start_history_index", offset: 0x3C },
-            ProtoField { name: "attack2_start_history_index", offset: 0x40 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "cached_size",
+                offset: 0x14,
+            },
+            ProtoField {
+                name: "input_history",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "base",
+                offset: 0x30,
+            },
+            ProtoField {
+                name: "left_hand_desired",
+                offset: 0x38,
+            },
+            ProtoField {
+                name: "is_predicting_body_shot_fx",
+                offset: 0x39,
+            },
+            ProtoField {
+                name: "is_predicting_head_shot_fx",
+                offset: 0x3A,
+            },
+            ProtoField {
+                name: "is_predicting_kill_ragdolls",
+                offset: 0x3B,
+            },
+            ProtoField {
+                name: "attack1_start_history_index",
+                offset: 0x3C,
+            },
+            ProtoField {
+                name: "attack2_start_history_index",
+                offset: 0x40,
+            },
         ],
     },
     ProtoStruct {
         name: "CBaseUserCmdPB",
         size: 0x88,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "cached_size", offset: 0x14 },
-            ProtoField { name: "subtick_moves", offset: 0x18 },
-            ProtoField { name: "move_crc", offset: 0x30 },
-            ProtoField { name: "buttons_pb", offset: 0x38 },
-            ProtoField { name: "viewangles", offset: 0x40 },
-            ProtoField { name: "legacy_command_number", offset: 0x50 },
-            ProtoField { name: "client_tick", offset: 0x54 },
-            ProtoField { name: "forwardmove", offset: 0x58 },
-            ProtoField { name: "leftmove", offset: 0x5C },
-            ProtoField { name: "upmove", offset: 0x60 },
-            ProtoField { name: "impulse", offset: 0x64 },
-            ProtoField { name: "weaponselect", offset: 0x68 },
-            ProtoField { name: "random_seed", offset: 0x6C },
-            ProtoField { name: "mousedx", offset: 0x70 },
-            ProtoField { name: "mousedy", offset: 0x74 },
-            ProtoField { name: "prediction_offset_ticks_x256", offset: 0x78 },
-            ProtoField { name: "consumed_server_angle_changes", offset: 0x7C },
-            ProtoField { name: "cmd_flags", offset: 0x80 },
-            ProtoField { name: "pawn_entity_handle", offset: 0x84 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "cached_size",
+                offset: 0x14,
+            },
+            ProtoField {
+                name: "subtick_moves",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "move_crc",
+                offset: 0x30,
+            },
+            ProtoField {
+                name: "buttons_pb",
+                offset: 0x38,
+            },
+            ProtoField {
+                name: "viewangles",
+                offset: 0x40,
+            },
+            ProtoField {
+                name: "legacy_command_number",
+                offset: 0x50,
+            },
+            ProtoField {
+                name: "client_tick",
+                offset: 0x54,
+            },
+            ProtoField {
+                name: "forwardmove",
+                offset: 0x58,
+            },
+            ProtoField {
+                name: "leftmove",
+                offset: 0x5C,
+            },
+            ProtoField {
+                name: "upmove",
+                offset: 0x60,
+            },
+            ProtoField {
+                name: "impulse",
+                offset: 0x64,
+            },
+            ProtoField {
+                name: "weaponselect",
+                offset: 0x68,
+            },
+            ProtoField {
+                name: "random_seed",
+                offset: 0x6C,
+            },
+            ProtoField {
+                name: "mousedx",
+                offset: 0x70,
+            },
+            ProtoField {
+                name: "mousedy",
+                offset: 0x74,
+            },
+            ProtoField {
+                name: "prediction_offset_ticks_x256",
+                offset: 0x78,
+            },
+            ProtoField {
+                name: "consumed_server_angle_changes",
+                offset: 0x7C,
+            },
+            ProtoField {
+                name: "cmd_flags",
+                offset: 0x80,
+            },
+            ProtoField {
+                name: "pawn_entity_handle",
+                offset: 0x84,
+            },
         ],
     },
     ProtoStruct {
         name: "CSubtickMoveStep",
         size: 0x38,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "cached_size", offset: 0x14 },
-            ProtoField { name: "button", offset: 0x18 },
-            ProtoField { name: "pressed", offset: 0x20 },
-            ProtoField { name: "when", offset: 0x24 },
-            ProtoField { name: "analog_forward_delta", offset: 0x28 },
-            ProtoField { name: "analog_left_delta", offset: 0x2C },
-            ProtoField { name: "pitch_delta", offset: 0x30 },
-            ProtoField { name: "yaw_delta", offset: 0x34 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "cached_size",
+                offset: 0x14,
+            },
+            ProtoField {
+                name: "button",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "pressed",
+                offset: 0x20,
+            },
+            ProtoField {
+                name: "when",
+                offset: 0x24,
+            },
+            ProtoField {
+                name: "analog_forward_delta",
+                offset: 0x28,
+            },
+            ProtoField {
+                name: "analog_left_delta",
+                offset: 0x2C,
+            },
+            ProtoField {
+                name: "pitch_delta",
+                offset: 0x30,
+            },
+            ProtoField {
+                name: "yaw_delta",
+                offset: 0x34,
+            },
         ],
     },
     ProtoStruct {
         name: "CInButtonStatePB",
         size: 0x30,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "cached_size", offset: 0x14 },
-            ProtoField { name: "buttonstate1", offset: 0x18 },
-            ProtoField { name: "buttonstate2", offset: 0x20 },
-            ProtoField { name: "buttonstate3", offset: 0x28 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "cached_size",
+                offset: 0x14,
+            },
+            ProtoField {
+                name: "buttonstate1",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "buttonstate2",
+                offset: 0x20,
+            },
+            ProtoField {
+                name: "buttonstate3",
+                offset: 0x28,
+            },
         ],
     },
     ProtoStruct {
         name: "CCSGOInputHistoryEntryPB",
         size: 0x78,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "cached_size", offset: 0x14 },
-            ProtoField { name: "view_angles", offset: 0x18 },
-            ProtoField { name: "cl_interp", offset: 0x20 },
-            ProtoField { name: "sv_interp0", offset: 0x28 },
-            ProtoField { name: "sv_interp1", offset: 0x30 },
-            ProtoField { name: "player_interp", offset: 0x38 },
-            ProtoField { name: "shoot_position", offset: 0x40 },
-            ProtoField { name: "target_head_pos_check", offset: 0x48 },
-            ProtoField { name: "target_abs_pos_check", offset: 0x50 },
-            ProtoField { name: "target_abs_ang_check", offset: 0x58 },
-            ProtoField { name: "render_tick_count", offset: 0x60 },
-            ProtoField { name: "render_tick_fraction", offset: 0x64 },
-            ProtoField { name: "player_tick_count", offset: 0x68 },
-            ProtoField { name: "player_tick_fraction", offset: 0x6C },
-            ProtoField { name: "frame_number", offset: 0x70 },
-            ProtoField { name: "target_ent_index", offset: 0x74 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "cached_size",
+                offset: 0x14,
+            },
+            ProtoField {
+                name: "view_angles",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "cl_interp",
+                offset: 0x20,
+            },
+            ProtoField {
+                name: "sv_interp0",
+                offset: 0x28,
+            },
+            ProtoField {
+                name: "sv_interp1",
+                offset: 0x30,
+            },
+            ProtoField {
+                name: "player_interp",
+                offset: 0x38,
+            },
+            ProtoField {
+                name: "shoot_position",
+                offset: 0x40,
+            },
+            ProtoField {
+                name: "target_head_pos_check",
+                offset: 0x48,
+            },
+            ProtoField {
+                name: "target_abs_pos_check",
+                offset: 0x50,
+            },
+            ProtoField {
+                name: "target_abs_ang_check",
+                offset: 0x58,
+            },
+            ProtoField {
+                name: "render_tick_count",
+                offset: 0x60,
+            },
+            ProtoField {
+                name: "render_tick_fraction",
+                offset: 0x64,
+            },
+            ProtoField {
+                name: "player_tick_count",
+                offset: 0x68,
+            },
+            ProtoField {
+                name: "player_tick_fraction",
+                offset: 0x6C,
+            },
+            ProtoField {
+                name: "frame_number",
+                offset: 0x70,
+            },
+            ProtoField {
+                name: "target_ent_index",
+                offset: 0x74,
+            },
         ],
     },
     ProtoStruct {
         name: "CSGOInterpolationInfoPB",
         size: 0x28,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "frac", offset: 0x18 },
-            ProtoField { name: "src_tick", offset: 0x1C },
-            ProtoField { name: "dst_tick", offset: 0x20 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "frac",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "src_tick",
+                offset: 0x1C,
+            },
+            ProtoField {
+                name: "dst_tick",
+                offset: 0x20,
+            },
         ],
     },
     ProtoStruct {
         name: "CMsgQAngle",
         size: 0x28,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "x", offset: 0x18 },
-            ProtoField { name: "y", offset: 0x1C },
-            ProtoField { name: "z", offset: 0x20 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "x",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "y",
+                offset: 0x1C,
+            },
+            ProtoField {
+                name: "z",
+                offset: 0x20,
+            },
         ],
     },
     ProtoStruct {
         name: "CMsgVector",
         size: 0x28,
         fields: &[
-            ProtoField { name: "has_bits", offset: 0x10 },
-            ProtoField { name: "x", offset: 0x18 },
-            ProtoField { name: "y", offset: 0x1C },
-            ProtoField { name: "z", offset: 0x20 },
-            ProtoField { name: "w", offset: 0x24 },
+            ProtoField {
+                name: "has_bits",
+                offset: 0x10,
+            },
+            ProtoField {
+                name: "x",
+                offset: 0x18,
+            },
+            ProtoField {
+                name: "y",
+                offset: 0x1C,
+            },
+            ProtoField {
+                name: "z",
+                offset: 0x20,
+            },
+            ProtoField {
+                name: "w",
+                offset: 0x24,
+            },
         ],
     },
 ];
@@ -167,8 +389,18 @@ pub struct Check {
 }
 
 impl Check {
-    fn new(name: &'static str, status: &'static str, detail: impl Into<String>, items: Vec<Value>) -> Self {
-        Self { name, status, detail: detail.into(), items }
+    fn new(
+        name: &'static str,
+        status: &'static str,
+        detail: impl Into<String>,
+        items: Vec<Value>,
+    ) -> Self {
+        Self {
+            name,
+            status,
+            detail: detail.into(),
+            items,
+        }
     }
 }
 
@@ -180,7 +412,11 @@ const TWINS: &[(&str, &str, &str)] = &[
     ("client.dll", "dwSensitivity", "pSensitivity"),
     ("client.dll", "dwPrediction", "pPrediction"),
     ("client.dll", "dwGlowManager", "pGlowManager"),
-    ("client.dll", "dwLocalPlayerController", "pLocalPlayerController"),
+    (
+        "client.dll",
+        "dwLocalPlayerController",
+        "pLocalPlayerController",
+    ),
     ("client.dll", "dwCSGOInput", "pCSGOInputInstance"),
     ("engine2.dll", "dwBuildNumber", "pBuildNumber"),
     ("engine2.dll", "dwNetworkGameClient", "pNetworkGameClient"),
@@ -219,9 +455,13 @@ struct Sections {
 
 impl Sections {
     fn load<P: Process + MemoryView>(process: &mut P, module: &str) -> Result<Self> {
-        let info = process.module_by_name(module).with_context(|| format!("{} not loaded", module))?;
-        let base = info.base.to_umem() as u64;
-        let hdr = process.read_raw(info.base, 0x1000).context("PE header read")?;
+        let info = process
+            .module_by_name(module)
+            .with_context(|| format!("{} not loaded", module))?;
+        let base = info.base.to_umem();
+        let hdr = process
+            .read_raw(info.base, 0x1000)
+            .context("PE header read")?;
         let rd32 = |o: usize| u32::from_le_bytes([hdr[o], hdr[o + 1], hdr[o + 2], hdr[o + 3]]);
         let rd16 = |o: usize| u16::from_le_bytes([hdr[o], hdr[o + 1]]);
         let pe = rd32(0x3C) as usize;
@@ -233,7 +473,9 @@ impl Sections {
             if so + 40 > hdr.len() {
                 break;
             }
-            let name = String::from_utf8_lossy(&hdr[so..so + 8]).trim_end_matches('\0').to_string();
+            let name = String::from_utf8_lossy(&hdr[so..so + 8])
+                .trim_end_matches('\0')
+                .to_string();
             secs.push((name, rd32(so + 12), rd32(so + 8)));
             so += 40;
         }
@@ -254,6 +496,7 @@ fn hex(v: u64) -> String {
 
 /// Run every check, print them, write `status.json`. Returns `true` when no
 /// check failed (warnings do not fail the run).
+#[allow(clippy::too_many_arguments)]
 pub fn run<P: Process + MemoryView>(
     process: &mut P,
     out_dir: &Path,
@@ -287,12 +530,22 @@ pub fn run<P: Process + MemoryView>(
             .map(|h| json!({ "name": h.name, "module": h.module }))
             .collect();
         checks.push(if missing.is_empty() {
-            Check::new("signatures_resolve", "pass", format!("{} of {} entries resolve", r.found, r.total), vec![])
+            Check::new(
+                "signatures_resolve",
+                "pass",
+                format!("{} of {} entries resolve", r.found, r.total),
+                vec![],
+            )
         } else {
             Check::new(
                 "signatures_resolve",
                 "warn",
-                format!("{} of {} entries resolve; {} need re-anchoring", r.found, r.total, missing.len()),
+                format!(
+                    "{} of {} entries resolve; {} need re-anchoring",
+                    r.found,
+                    r.total,
+                    missing.len()
+                ),
                 missing,
             )
         });
@@ -303,9 +556,19 @@ pub fn run<P: Process + MemoryView>(
             .map(|h| json!({ "name": h.name, "module": h.module, "matches": h.matches }))
             .collect();
         checks.push(if ambiguous.is_empty() {
-            Check::new("patterns_unique", "pass", "every pattern matches exactly once in its module", vec![])
+            Check::new(
+                "patterns_unique",
+                "pass",
+                "every pattern matches exactly once in its module",
+                vec![],
+            )
         } else {
-            Check::new("patterns_unique", "fail", format!("{} pattern(s) match more than once", ambiguous.len()), ambiguous)
+            Check::new(
+                "patterns_unique",
+                "fail",
+                format!("{} pattern(s) match more than once", ambiguous.len()),
+                ambiguous,
+            )
         });
         let healed: Vec<Value> = r
             .hits
@@ -331,7 +594,11 @@ pub fn run<P: Process + MemoryView>(
             let dn = display_name(name);
             r.hits
                 .iter()
-                .find(|h| h.found && h.module.eq_ignore_ascii_case(module) && (h.name == name || h.name == dn || h.aliases.iter().any(|a| a == name)))
+                .find(|h| {
+                    h.found
+                        && h.module.eq_ignore_ascii_case(module)
+                        && (h.name == name || h.name == dn || h.aliases.iter().any(|a| a == name))
+                })
                 .and_then(|h| h.rva)
         };
         let mut items = Vec::new();
@@ -356,7 +623,13 @@ pub fn run<P: Process + MemoryView>(
                 "ok": ok,
             }));
         }
-        let status = if bad > 0 { "fail" } else if half > 0 { "warn" } else { "pass" };
+        let status = if bad > 0 {
+            "fail"
+        } else if half > 0 {
+            "warn"
+        } else {
+            "pass"
+        };
         checks.push(Check::new(
             "global_twins",
             status,
@@ -374,7 +647,9 @@ pub fn run<P: Process + MemoryView>(
         let mut items = Vec::new();
         let mut bad = 0usize;
         for (module, map) in off {
-            let Some(s) = secs_for(process, &mut sections, module) else { continue };
+            let Some(s) = secs_for(process, &mut sections, module) else {
+                continue;
+            };
             for (name, rva) in map {
                 // dwOwner_member entries are struct member offsets, not RVAs.
                 if name.len() > 2 && name[2..].contains('_') {
@@ -389,9 +664,19 @@ pub fn run<P: Process + MemoryView>(
             }
         }
         checks.push(if bad == 0 {
-            Check::new("globals_in_data", "pass", "every module-relative global lands in a data section", vec![])
+            Check::new(
+                "globals_in_data",
+                "pass",
+                "every module-relative global lands in a data section",
+                vec![],
+            )
         } else {
-            Check::new("globals_in_data", "fail", format!("{} global(s) resolve outside .data", bad), items)
+            Check::new(
+                "globals_in_data",
+                "fail",
+                format!("{} global(s) resolve outside .data", bad),
+                items,
+            )
         });
     }
 
@@ -403,7 +688,9 @@ pub fn run<P: Process + MemoryView>(
         let mut checked = 0usize;
         for h in r.hits.iter().filter(|h| h.found) {
             let Some(rva) = h.rva else { continue };
-            let Some(s) = secs_for(process, &mut sections, &h.module) else { continue };
+            let Some(s) = secs_for(process, &mut sections, &h.module) else {
+                continue;
+            };
             let base = s.base;
             let sec = s.section_of(rva).unwrap_or("?").to_string();
             // `riprel` entries named pXxx are globals (`mov rax,[rip+g]`); the
@@ -411,10 +698,15 @@ pub fn run<P: Process + MemoryView>(
             // checked like any function below.
             let is_global = h.resolve == "riprel"
                 && h.name.starts_with('p')
-                && h.name.chars().nth(1).map(|c| c.is_ascii_uppercase()).unwrap_or(false);
+                && h.name
+                    .chars()
+                    .nth(1)
+                    .map(|c| c.is_ascii_uppercase())
+                    .unwrap_or(false);
             if is_global {
                 if sec == ".text" {
-                    data_in_text.push(json!({ "name": h.name, "module": h.module, "rva": hex(rva) }));
+                    data_in_text
+                        .push(json!({ "name": h.name, "module": h.module, "rva": hex(rva) }));
                 }
                 continue;
             }
@@ -424,7 +716,7 @@ pub fn run<P: Process + MemoryView>(
             if h.resolve == "riprel" && sec != ".text" {
                 continue;
             }
-            if site_names.iter().any(|n| *n == h.name) || SITES.iter().any(|n| *n == h.name) {
+            if site_names.contains(&h.name) || SITES.iter().any(|n| *n == h.name) {
                 continue;
             }
             checked += 1;
@@ -443,14 +735,41 @@ pub fn run<P: Process + MemoryView>(
             }
         }
         checks.push(if odd.is_empty() {
-            Check::new("function_prologues", "pass", format!("{} function targets start after padding", checked), vec![])
+            Check::new(
+                "function_prologues",
+                "pass",
+                format!("{} function targets start after padding", checked),
+                vec![],
+            )
         } else {
-            Check::new("function_prologues", "warn", format!("{} of {} function targets do not follow padding (review)", odd.len(), checked), odd)
+            Check::new(
+                "function_prologues",
+                "warn",
+                format!(
+                    "{} of {} function targets do not follow padding (review)",
+                    odd.len(),
+                    checked
+                ),
+                odd,
+            )
         });
         checks.push(if data_in_text.is_empty() {
-            Check::new("globals_not_code", "pass", "no signature global resolves into .text", vec![])
+            Check::new(
+                "globals_not_code",
+                "pass",
+                "no signature global resolves into .text",
+                vec![],
+            )
         } else {
-            Check::new("globals_not_code", "fail", format!("{} signature global(s) resolve into .text", data_in_text.len()), data_in_text)
+            Check::new(
+                "globals_not_code",
+                "fail",
+                format!(
+                    "{} signature global(s) resolve into .text",
+                    data_in_text.len()
+                ),
+                data_in_text,
+            )
         });
     }
 
@@ -462,16 +781,17 @@ pub fn run<P: Process + MemoryView>(
         let mut bad = 0usize;
         if let Some(msgs) = client {
             for es in PROTO_STRUCTS {
-                let Some(pm) = msgs.iter().find(|m| m.name == proto_name_of(es.name)) else { continue };
+                let Some(pm) = msgs.iter().find(|m| m.name == proto_name_of(es.name)) else {
+                    continue;
+                };
                 if es.size != pm.size {
                     bad += 1;
                     items.push(json!({ "struct": es.name, "field": "(size)", "engine": hex(es.size as u64), "protobuf": hex(pm.size as u64) }));
                 }
                 for f in es.fields {
-                    let pf = pm
-                        .fields
-                        .iter()
-                        .find(|p| p.name == f.name || Some(p.name.as_str()) == f.name.strip_prefix("m_"));
+                    let pf = pm.fields.iter().find(|p| {
+                        p.name == f.name || Some(p.name.as_str()) == f.name.strip_prefix("m_")
+                    });
                     let Some(pf) = pf else { continue };
                     compared += 1;
                     if pf.offset != f.offset {
@@ -482,11 +802,32 @@ pub fn run<P: Process + MemoryView>(
             }
         }
         checks.push(if client.is_none() {
-            Check::new("protobufs_vs_engine", "warn", "no client.dll protobuf tables read", vec![])
+            Check::new(
+                "protobufs_vs_engine",
+                "warn",
+                "no client.dll protobuf tables read",
+                vec![],
+            )
         } else if bad == 0 {
-            Check::new("protobufs_vs_engine", "pass", format!("{} fields agree with the hand-verified engine structs", compared), vec![])
+            Check::new(
+                "protobufs_vs_engine",
+                "pass",
+                format!(
+                    "{} fields agree with the hand-verified engine structs",
+                    compared
+                ),
+                vec![],
+            )
         } else {
-            Check::new("protobufs_vs_engine", "fail", format!("{} field(s) disagree with the hand-verified engine structs", bad), items)
+            Check::new(
+                "protobufs_vs_engine",
+                "fail",
+                format!(
+                    "{} field(s) disagree with the hand-verified engine structs",
+                    bad
+                ),
+                items,
+            )
         });
     }
 
@@ -496,15 +837,15 @@ pub fn run<P: Process + MemoryView>(
     if let Ok(info) = process.module_by_name("client.dll") {
         let p: &str = info.path.as_ref();
         // .../game/csgo/bin/win64/client.dll -> .../game/csgo/steam.inf
-        if let Some(csgo) = Path::new(p).ancestors().nth(3) {
-            if let Ok(inf) = fs::read_to_string(csgo.join("steam.inf")) {
-                for line in inf.lines() {
-                    if let Some(v) = line.strip_prefix("ClientVersion=") {
-                        client_version = Some(v.trim().to_string());
-                    }
-                    if let Some(v) = line.strip_prefix("PatchVersion=") {
-                        patch_version = Some(v.trim().to_string());
-                    }
+        if let Some(csgo) = Path::new(p).ancestors().nth(3)
+            && let Ok(inf) = fs::read_to_string(csgo.join("steam.inf"))
+        {
+            for line in inf.lines() {
+                if let Some(v) = line.strip_prefix("ClientVersion=") {
+                    client_version = Some(v.trim().to_string());
+                }
+                if let Some(v) = line.strip_prefix("PatchVersion=") {
+                    patch_version = Some(v.trim().to_string());
                 }
             }
         }

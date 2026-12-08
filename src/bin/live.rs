@@ -60,11 +60,25 @@ const PROC_NAME: &str = "cs2.exe";
 
 /// Modules we resolve up-front for name -> base and for pointer attribution.
 const MODULES: &[&str] = &[
-    "client.dll", "engine2.dll", "server.dll", "schemasystem.dll",
-    "animationsystem.dll", "materialsystem2.dll", "particles.dll",
-    "scenesystem.dll", "soundsystem.dll", "tier0.dll", "vphysics2.dll",
-    "networksystem.dll", "host.dll", "panorama.dll", "rendersystemdx11.dll",
-    "resourcesystem.dll", "vstdlib.dll", "pulse_system.dll", "inputsystem.dll",
+    "client.dll",
+    "engine2.dll",
+    "server.dll",
+    "schemasystem.dll",
+    "animationsystem.dll",
+    "materialsystem2.dll",
+    "particles.dll",
+    "scenesystem.dll",
+    "soundsystem.dll",
+    "tier0.dll",
+    "vphysics2.dll",
+    "networksystem.dll",
+    "host.dll",
+    "panorama.dll",
+    "rendersystemdx11.dll",
+    "resourcesystem.dll",
+    "vstdlib.dll",
+    "pulse_system.dll",
+    "inputsystem.dll",
     "filesystem_stdio.dll",
 ];
 
@@ -120,7 +134,10 @@ impl ModuleImage {
 }
 
 fn build_os() -> Result<OsInstanceArcBox<'static>> {
-    Ok(memflow_native::create_os(&OsArgs::default(), LibArc::default())?)
+    Ok(memflow_native::create_os(
+        &OsArgs::default(),
+        LibArc::default(),
+    )?)
 }
 
 fn load_modules(process: &mut IntoProcessInstanceArcBox<'static>) -> Vec<Module> {
@@ -130,8 +147,8 @@ fn load_modules(process: &mut IntoProcessInstanceArcBox<'static>) -> Vec<Module>
             let m = process.module_by_name(name).ok()?;
             Some(Module {
                 name: (*name).to_string(),
-                base: m.base.to_umem() as u64,
-                size: m.size as u64,
+                base: m.base.to_umem(),
+                size: m.size,
             })
         })
         .collect()
@@ -154,7 +171,12 @@ fn attach(os: &mut OsInstanceArcBox<'static>, quiet: bool) -> Session {
                     thread::sleep(Duration::from_millis(500));
                     continue;
                 }
-                return Session { process, modules, pid, image_cache: std::collections::HashMap::new() };
+                return Session {
+                    process,
+                    modules,
+                    pid,
+                    image_cache: std::collections::HashMap::new(),
+                };
             }
             Err(_) => {
                 if !quiet {
@@ -239,7 +261,14 @@ impl Session {
 
         self.image_cache.insert(
             key,
-            ModuleImage { base: m.base, bytes, text_rva, text_size, rdata_rva, rdata_size },
+            ModuleImage {
+                base: m.base,
+                bytes,
+                text_rva,
+                text_size,
+                rdata_rva,
+                rdata_size,
+            },
         );
         Ok(())
     }
@@ -267,7 +296,10 @@ impl Session {
             base_rva = 0;
         }
 
-        Ok(hits.into_iter().map(|off| (base_rva + off as u32) as u64).collect())
+        Ok(hits
+            .into_iter()
+            .map(|off| (base_rva + off as u32) as u64)
+            .collect())
     }
 }
 
@@ -279,7 +311,9 @@ fn parse_ida_pattern(pattern: &str) -> Result<(Vec<u8>, Vec<bool>)> {
             bytes.push(0);
             mask.push(false);
         } else {
-            bytes.push(u8::from_str_radix(tok, 16).map_err(|e| anyhow!("bad hex byte '{tok}': {e}"))?);
+            bytes.push(
+                u8::from_str_radix(tok, 16).map_err(|e| anyhow!("bad hex byte '{tok}': {e}"))?,
+            );
             mask.push(true);
         }
     }
@@ -326,7 +360,10 @@ struct Expr<'a> {
 
 impl<'a> Expr<'a> {
     fn new(s: &'a str) -> Self {
-        Expr { b: s.as_bytes(), i: 0 }
+        Expr {
+            b: s.as_bytes(),
+            i: 0,
+        }
     }
 
     fn ws(&mut self) {
@@ -397,11 +434,12 @@ impl<'a> Expr<'a> {
     fn parse_number(&mut self) -> Result<u64> {
         self.ws();
         let start = self.i;
-        let (radix, skip) = if self.b[self.i..].starts_with(b"0x") || self.b[self.i..].starts_with(b"0X") {
-            (16, 2)
-        } else {
-            (10, 0)
-        };
+        let (radix, skip) =
+            if self.b[self.i..].starts_with(b"0x") || self.b[self.i..].starts_with(b"0X") {
+                (16, 2)
+            } else {
+                (10, 0)
+            };
         self.i += skip;
         let ds = self.i;
         while self.i < self.b.len() && (self.b[self.i] as char).is_digit(radix) {
@@ -477,16 +515,36 @@ fn interpret(sess: &mut Session, expr: &str, n: usize, ty: &str) -> Value {
                 }
             }
         }
-        "u8" => { typed!(u8); }
-        "u16" => { typed!(u16); }
-        "u32" => { typed!(u32); }
-        "u64" => { typed!(u64); }
-        "i8" => { typed!(i8); }
-        "i16" => { typed!(i16); }
-        "i32" => { typed!(i32); }
-        "i64" => { typed!(i64); }
-        "f32" => { typed!(f32); }
-        "f64" => { typed!(f64); }
+        "u8" => {
+            typed!(u8);
+        }
+        "u16" => {
+            typed!(u16);
+        }
+        "u32" => {
+            typed!(u32);
+        }
+        "u64" => {
+            typed!(u64);
+        }
+        "i8" => {
+            typed!(i8);
+        }
+        "i16" => {
+            typed!(i16);
+        }
+        "i32" => {
+            typed!(i32);
+        }
+        "i64" => {
+            typed!(i64);
+        }
+        "f32" => {
+            typed!(f32);
+        }
+        "f64" => {
+            typed!(f64);
+        }
         "ptr" => match sess.read_u64(addr) {
             Some(p) => {
                 o.insert("value".into(), json!(format!("0x{p:X}")));
@@ -500,7 +558,11 @@ fn interpret(sess: &mut Session, expr: &str, n: usize, ty: &str) -> Value {
         },
         "cstr" => {
             let len = if n == 0 { 256 } else { n };
-            match sess.process.read_utf8_lossy(Address::from(addr), len).data_part() {
+            match sess
+                .process
+                .read_utf8_lossy(Address::from(addr), len)
+                .data_part()
+            {
                 Ok(s) => {
                     // trim at first NUL
                     let s = s.split('\0').next().unwrap_or("").to_string();
@@ -669,8 +731,12 @@ fn handle(stream: &mut TcpStream, sess: &mut Session) -> Result<()> {
             let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
             let module = get("m").unwrap_or_default();
             let pattern = get("p").unwrap_or_default();
-            let limit = get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20);
-            let ctx = get("ctx").and_then(|s| s.parse::<usize>().ok()).unwrap_or(32);
+            let limit = get("limit")
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(20);
+            let ctx = get("ctx")
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(32);
 
             let result = match sess.scan(&module, &pattern, limit) {
                 Ok(rvas) => {
@@ -696,17 +762,33 @@ fn handle(stream: &mut TcpStream, sess: &mut Session) -> Result<()> {
         }
         ("POST", "/read") => {
             let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-            let reads = parsed.get("reads").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let reads = parsed
+                .get("reads")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
             let results: Vec<Value> = reads
                 .iter()
                 .map(|r| {
-                    let expr = r.get("e").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let expr = r
+                        .get("e")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let n = r.get("n").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                    let ty = r.get("t").and_then(|v| v.as_str()).unwrap_or("hex").to_string();
+                    let ty = r
+                        .get("t")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("hex")
+                        .to_string();
                     interpret(sess, &expr, n, &ty)
                 })
                 .collect();
-            respond(stream, "200 OK", &serde_json::to_string_pretty(&json!({ "results": results }))?);
+            respond(
+                stream,
+                "200 OK",
+                &serde_json::to_string_pretty(&json!({ "results": results }))?,
+            );
         }
         _ => respond(stream, "404 Not Found", "{\"error\":\"not found\"}"),
     }

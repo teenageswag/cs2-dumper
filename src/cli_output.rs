@@ -116,8 +116,12 @@ pub fn render_event(ev: DumpEvent) {
             let v = env!("CARGO_PKG_VERSION");
             println!();
             println!("    {FG_GOLD}{BOLD} ▄█▀▀▀█▄{RESET}");
-            println!("    {FG_GOLD}{BOLD}██      {RESET}   {BOLD}{FG_WHITE}cs2-sdk{RESET} {FG_GOLD}v{v}{RESET}");
-            println!("    {FG_GOLD}{BOLD}██      {RESET}   {FG_GRAY}CS2 C++23 SDK generator · https://cs2-sdk.com{RESET}");
+            println!(
+                "    {FG_GOLD}{BOLD}██      {RESET}   {BOLD}{FG_WHITE}cs2-sdk{RESET} {FG_GOLD}v{v}{RESET}"
+            );
+            println!(
+                "    {FG_GOLD}{BOLD}██      {RESET}   {FG_GRAY}CS2 C++23 SDK generator · https://cs2-sdk.com{RESET}"
+            );
             println!("    {FG_GOLD}{BOLD} ▀█▄▄▄█▀{RESET}");
         }
         DumpEvent::Section(title) => {
@@ -129,7 +133,9 @@ pub fn render_event(ev: DumpEvent) {
             );
         }
         DumpEvent::Kv { key, value } => {
-            println!("    {FG_GRAY}{BULLET}{RESET} {FG_SOFT}{key:<18}{RESET} {FG_WHITE}{value}{RESET}");
+            println!(
+                "    {FG_GRAY}{BULLET}{RESET} {FG_SOFT}{key:<18}{RESET} {FG_WHITE}{value}{RESET}"
+            );
         }
         DumpEvent::Ok(msg) => {
             println!("    {FG_GREEN}{CHECK}{RESET} {FG_WHITE}{msg}{RESET}");

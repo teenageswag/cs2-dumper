@@ -1,4 +1,4 @@
-﻿//! PE/section-aware IDA-style Pattern scanner for CS2 modules.
+//! PE/section-aware IDA-style Pattern scanner for CS2 modules.
 //!
 //! This module is the Rust port + evolution of the C++ `EnhancedScanner`
 //! from the standalone Pattern-dumper.  It supports:
@@ -9,9 +9,9 @@
 //!       - `Rel32`     : follow E8/E9 disp32 to call/jump target
 //!       - `RipRel`    : follow 48 8B/8D/89 05/0D disp32 to data/global
 //!       - `StringRef` : locate a unique string in `.rdata`, find the
-//!                       `.text` LEA that references it, walk back to the
-//!                       function prologue — the Ghidra "find by string"
-//!                       workflow, robust across CS2 patches.
+//!         `.text` LEA that references it, walk back to the
+//!         function prologue — the Ghidra "find by string"
+//!         workflow, robust across CS2 patches.
 
 use std::collections::BTreeMap;
 
@@ -160,7 +160,7 @@ pub struct PatternReport {
 }
 
 // ---------------------------------------------------------------------------
-/// Entry point
+// Entry point
 // ---------------------------------------------------------------------------
 
 /// What the previous dump knew about a published entry: its 24 prologue
@@ -183,9 +183,15 @@ pub fn load_previous(path: &std::path::Path) -> Option<PrevMap> {
             p.get("name").and_then(|x| x.as_str()),
             p.get("bytes").and_then(|x| x.as_str()),
             p.get("rva").and_then(|x| x.as_str()),
-        ) else { continue };
-        let Ok((b, _)) = parse_ida(bytes) else { continue };
-        let Ok(rva) = u64::from_str_radix(rva.trim_start_matches("0x"), 16) else { continue };
+        ) else {
+            continue;
+        };
+        let Ok((b, _)) = parse_ida(bytes) else {
+            continue;
+        };
+        let Ok(rva) = u64::from_str_radix(rva.trim_start_matches("0x"), 16) else {
+            continue;
+        };
         if b.len() < 16 {
             continue;
         }
@@ -194,7 +200,10 @@ pub fn load_previous(path: &std::path::Path) -> Option<PrevMap> {
             names.extend(al.iter().filter_map(|a| a.as_str().map(String::from)));
         }
         for n in names {
-            map.entry(n).or_insert_with(|| PrevHit { bytes: b.clone(), rva });
+            map.entry(n).or_insert_with(|| PrevHit {
+                bytes: b.clone(),
+                rva,
+            });
         }
     }
     Some(map)
@@ -212,7 +221,9 @@ fn heal(mc: &ModuleCache, sig: &Pattern, prev: &PrevMap) -> Option<PatternHit> {
     if matches!(sig.resolve, ResolveKind::RipRel { .. }) {
         return None;
     }
-    let ph = prev.get(&display_name(sig.name)).or_else(|| prev.get(sig.name))?;
+    let ph = prev
+        .get(&display_name(sig.name))
+        .or_else(|| prev.get(sig.name))?;
     let mask = vec![true; ph.bytes.len()];
     let hits = find_all_pattern(mc.text(), &ph.bytes, &mask);
     if hits.len() != 1 {
@@ -225,7 +236,11 @@ fn heal(mc: &ModuleCache, sig: &Pattern, prev: &PrevMap) -> Option<PatternHit> {
     }
     // Prefer the wildcarded synthesised pattern; fall back to the concrete
     // prologue when the synthesiser could not make a unique one.
-    let unique = |p: &str| parse_ida(p).map(|(b, m)| count_matches_capped(mc.text(), &b, &m, 2) == 1).unwrap_or(false);
+    let unique = |p: &str| {
+        parse_ida(p)
+            .map(|(b, m)| count_matches_capped(mc.text(), &b, &m, 2) == 1)
+            .unwrap_or(false)
+    };
     let pattern = match synthesize_pattern(mc, rva) {
         Some(p) if unique(&p) => p,
         _ => {
@@ -238,7 +253,10 @@ fn heal(mc: &ModuleCache, sig: &Pattern, prev: &PrevMap) -> Option<PatternHit> {
     };
     log::warn!(
         "{}: pattern re-anchored via previous prologue: {} -> 0x{:X} (was 0x{:X}); database needs the new pattern",
-        sig.name, sig.module, rva, ph.rva
+        sig.name,
+        sig.module,
+        rva,
+        ph.rva
     );
     Some(PatternHit {
         name: display_name(sig.name),
@@ -283,10 +301,14 @@ where
     for sig in sigs {
         cancel.check()?;
         let key = sig.module.to_ascii_lowercase();
-        if !module_cache.contains_key(&key) {
+        if let std::collections::btree_map::Entry::Vacant(e) = module_cache.entry(key) {
             match ModuleCache::load(process, sig.module) {
-                Ok(mc)  => { module_cache.insert(key, mc); }
-                Err(e)  => { log::warn!("module load failed for {}: {}", sig.module, e); }
+                Ok(mc) => {
+                    e.insert(mc);
+                }
+                Err(err) => {
+                    log::warn!("module load failed for {}: {}", sig.module, err);
+                }
             }
         }
     }
@@ -313,7 +335,7 @@ where
         let mc = module_cache.get(&sig.module.to_ascii_lowercase());
         let mut hit = match mc {
             Some(mc) => scan_one(mc, sig),
-            None     => PatternHit::fail(sig, "module not loaded"),
+            None => PatternHit::fail(sig, "module not loaded"),
         };
         // Stale or ambiguous pattern: try to re-find the function through
         // the previous dump's prologue bytes before giving up on it.
@@ -325,7 +347,9 @@ where
         }
 
         if hit.found {
-            if hit.matches > 1 { ambiguous += 1; }
+            if hit.matches > 1 {
+                ambiguous += 1;
+            }
             if hit.healed_from.is_some() {
                 emit(DumpEvent::Warn(format!(
                     "{} re-anchored via previous prologue -> 0x{:X} ({}); update the database",
@@ -386,24 +410,43 @@ where
 /// (`CClass_Method`), then the longest name, then alphabetical.
 fn fold_aliases(report: &mut PatternReport) {
     fn is_variant(n: &str) -> bool {
-        ["_v2", "_v3", "_raw", "_E8", "_caller", "_legacy", "_Client", "_inv"]
-            .iter()
-            .any(|s| n.ends_with(s))
+        [
+            "_v2", "_v3", "_raw", "_E8", "_caller", "_legacy", "_Client", "_inv",
+        ]
+        .iter()
+        .any(|s| n.ends_with(s))
     }
     fn class_qualified(n: &str) -> bool {
         let b = n.as_bytes();
         b.len() > 2
             && (b[0] == b'C' || b[0] == b'I')
             && (b[1].is_ascii_uppercase() || b[1] == b'_')
-            && n[1..].find('_').map(|i| n[i + 2..].chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false)).unwrap_or(false)
+            && n[1..]
+                .find('_')
+                .map(|i| {
+                    n[i + 2..]
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_uppercase())
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false)
     }
     fn rank(n: &str) -> (u8, u8, isize, String) {
-        (is_variant(n) as u8, (!class_qualified(n)) as u8, -(n.len() as isize), n.to_string())
+        (
+            is_variant(n) as u8,
+            (!class_qualified(n)) as u8,
+            -(n.len() as isize),
+            n.to_string(),
+        )
     }
     let mut groups: BTreeMap<(String, u64), Vec<usize>> = BTreeMap::new();
     for (i, h) in report.hits.iter().enumerate() {
         if let (true, Some(rva)) = (h.found, h.rva) {
-            groups.entry((h.module.to_ascii_lowercase(), rva)).or_default().push(i);
+            groups
+                .entry((h.module.to_ascii_lowercase(), rva))
+                .or_default()
+                .push(i);
         }
     }
     let mut drop = std::collections::BTreeSet::new();
@@ -414,31 +457,40 @@ fn fold_aliases(report: &mut PatternReport) {
         let mut order = idxs.clone();
         order.sort_by_key(|&i| rank(&report.hits[i].name));
         let primary = order[0];
-        let mut aliases: Vec<String> = order[1..].iter().map(|&i| report.hits[i].name.clone()).collect();
+        let mut aliases: Vec<String> = order[1..]
+            .iter()
+            .map(|&i| report.hits[i].name.clone())
+            .collect();
         aliases.sort();
         aliases.dedup();
         // keep a prototype or explicit SDK method annotation if only an alias entry carried it
-        if report.hits[primary].prototype.is_none() {
-            if let Some(p) = order[1..].iter().find_map(|&i| report.hits[i].prototype.clone()) {
-                report.hits[primary].prototype = Some(p);
-            }
+        if report.hits[primary].prototype.is_none()
+            && let Some(p) = order[1..]
+                .iter()
+                .find_map(|&i| report.hits[i].prototype.clone())
+        {
+            report.hits[primary].prototype = Some(p);
         }
-        if report.hits[primary].class.is_none() {
-            if let Some(&src) = order[1..].iter().find(|&&i| report.hits[i].class.is_some()) {
-                report.hits[primary].class = report.hits[src].class.clone();
-                report.hits[primary].method = report.hits[src].method.clone();
-                report.hits[primary].ret = report.hits[src].ret.clone();
-                report.hits[primary].args = report.hits[src].args.clone();
-                report.hits[primary].is_vfunc = report.hits[src].is_vfunc;
-                report.hits[primary].vfunc_interface = report.hits[src].vfunc_interface.clone();
-            }
+        if report.hits[primary].class.is_none()
+            && let Some(&src) = order[1..].iter().find(|&&i| report.hits[i].class.is_some())
+        {
+            report.hits[primary].class = report.hits[src].class.clone();
+            report.hits[primary].method = report.hits[src].method.clone();
+            report.hits[primary].ret = report.hits[src].ret.clone();
+            report.hits[primary].args = report.hits[src].args.clone();
+            report.hits[primary].is_vfunc = report.hits[src].is_vfunc;
+            report.hits[primary].vfunc_interface = report.hits[src].vfunc_interface.clone();
         }
         report.hits[primary].aliases = aliases;
         drop.extend(order[1..].iter().copied());
     }
     if !drop.is_empty() {
         let mut i = 0usize;
-        report.hits.retain(|_| { let keep = !drop.contains(&i); i += 1; keep });
+        report.hits.retain(|_| {
+            let keep = !drop.contains(&i);
+            i += 1;
+            keep
+        });
     }
     report.unique_functions = report.hits.iter().filter(|h| h.found).count();
 }
@@ -495,7 +547,7 @@ impl ModuleCache {
 
         Ok(Self {
             name: module.to_string(),
-            base: info.base.to_umem() as u64,
+            base: info.base.to_umem(),
             image,
             text_rva,
             text_size,
@@ -629,11 +681,11 @@ fn scan_pattern(mc: &ModuleCache, sig: &Pattern) -> PatternHit {
         matches = 1;
     }
 
-    if off.is_none() {
-        if let Some(o) = find_pattern(&mc.image, &bytes, &mask) {
-            off = Some(o as u32);
-            matches = 1;
-        }
+    if off.is_none()
+        && let Some(o) = find_pattern(&mc.image, &bytes, &mask)
+    {
+        off = Some(o as u32);
+        matches = 1;
     }
 
     let Some(match_rva) = off else {
@@ -763,19 +815,31 @@ impl PatternHit {
             return self.pattern_synth.as_deref();
         }
         match self.resolve_kind {
-            ResolveKind::Rel32 { .. } => self.pattern_synth.as_deref().or(Some(self.pattern.as_str())),
+            ResolveKind::Rel32 { .. } => self
+                .pattern_synth
+                .as_deref()
+                .or(Some(self.pattern.as_str())),
             ResolveKind::RipRel { .. } => {
                 // Globals have pattern_synth == None -> return the RIP-rel needle.
                 // Functions reached via LEA have pattern_synth == Some -> return entry pattern.
-                self.pattern_synth.as_deref().or(Some(self.pattern.as_str()))
+                self.pattern_synth
+                    .as_deref()
+                    .or(Some(self.pattern.as_str()))
             }
             ResolveKind::None => {
                 if self.extra_off != 0 {
-                    return self.pattern_synth.as_deref().or(Some(self.pattern.as_str()));
+                    return self
+                        .pattern_synth
+                        .as_deref()
+                        .or(Some(self.pattern.as_str()));
                 }
                 match self.pattern_synth.as_deref() {
                     Some(synth) => {
-                        let db_wild = self.pattern.split_ascii_whitespace().filter(|t| *t == "?" || *t == "??").count();
+                        let db_wild = self
+                            .pattern
+                            .split_ascii_whitespace()
+                            .filter(|t| *t == "?" || *t == "??")
+                            .count();
                         let db_clean = self.matches == 1
                             && db_wild > 0
                             && !pattern_has_unmasked_reloc(&self.pattern);
@@ -807,7 +871,7 @@ impl PatternHit {
             is_vfunc: sig.is_vfunc,
             vfunc_interface: sig.vfunc_interface.map(str::to_string),
             prototype: opt_proto(sig.name, sig.prototype),
-                bytes: None,
+            bytes: None,
             pattern_synth: None,
             healed_from: None,
             found: false,
@@ -817,7 +881,7 @@ impl PatternHit {
             rva: None,
             va: None,
             matches: 0,
-                error: Some(err.to_string()),
+            error: Some(err.to_string()),
         }
     }
 }
@@ -829,7 +893,12 @@ pub(crate) fn display_name(raw: &str) -> String {
     if let Some(idx) = raw.rfind("::") {
         return raw[idx + 2..].to_string();
     }
-    if raw.starts_with("m_") || raw.starts_with("dw") || raw.starts_with("g_") || raw.starts_with("C_") || raw.ends_with("_t") {
+    if raw.starts_with("m_")
+        || raw.starts_with("dw")
+        || raw.starts_with("g_")
+        || raw.starts_with("C_")
+        || raw.ends_with("_t")
+    {
         return raw.to_string();
     }
 
@@ -854,8 +923,17 @@ pub(crate) fn display_name(raw: &str) -> String {
             // ... and reads as a real method name: a single bare word
             // (`Get`, `New`, `Init`, `Think`) says nothing without its class,
             // so those keep the prefix (`CCSInventoryManager_Get`).
-            let multi_word = rest.chars().skip(1).any(|c| c.is_ascii_uppercase() || c == '_');
-            if rest.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false) && multi_word {
+            let multi_word = rest
+                .chars()
+                .skip(1)
+                .any(|c| c.is_ascii_uppercase() || c == '_');
+            if rest
+                .chars()
+                .next()
+                .map(|c| c.is_ascii_uppercase())
+                .unwrap_or(false)
+                && multi_word
+            {
                 return rest;
             }
         }
@@ -899,7 +977,7 @@ pub fn build_instruction_mask(bytes: &[u8], mask_fragile_disp: bool) -> (usize, 
         return (0, Vec::new());
     }
 
-    let mut decoder = Decoder::with_ip(64, bytes, 0x18000_0000, DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(64, bytes, 0x0001_8000_0000, DecoderOptions::NONE);
     let mut mask = vec![true; bytes.len()];
     let mut covered = 0usize;
 
@@ -987,7 +1065,7 @@ pub fn pattern_has_unmasked_reloc(pattern: &str) -> bool {
     if bytes.is_empty() {
         return false;
     }
-    let mut decoder = Decoder::with_ip(64, &bytes, 0x18000_0000, DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(64, &bytes, 0x0001_8000_0000, DecoderOptions::NONE);
     while decoder.can_decode() {
         let start = decoder.position();
         let instr = decoder.decode();
@@ -995,7 +1073,10 @@ pub fn pattern_has_unmasked_reloc(pattern: &str) -> bool {
         if instr.is_invalid() || end <= start {
             // Trailing partial instruction: check if remaining bytes start with a relocatable opcode
             let rem = &bytes[start..];
-            if rem.first().copied().is_some_and(|b| matches!(b, 0xE8 | 0xE9))
+            if rem
+                .first()
+                .copied()
+                .is_some_and(|b| matches!(b, 0xE8 | 0xE9))
                 || (rem.len() >= 3
                     && (rem[0] & 0xF0) == 0x40
                     && matches!(rem[1], 0x8B | 0x89 | 0x8D | 0x39 | 0x3B | 0x85)
@@ -1088,7 +1169,7 @@ fn synthesize_pattern(mc: &ModuleCache, rva: u64) -> Option<String> {
 }
 
 fn collect_instruction_boundaries(window: &[u8]) -> Vec<usize> {
-    let mut decoder = Decoder::with_ip(64, window, 0x18000_0000, DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(64, window, 0x0001_8000_0000, DecoderOptions::NONE);
     let mut out = Vec::new();
     while decoder.can_decode() {
         let start = decoder.position();
@@ -1161,11 +1242,7 @@ pub fn module_pascal_ident(module: &str) -> String {
                     s.extend(chars);
                 }
             }
-            if s.is_empty() {
-                "Unknown".into()
-            } else {
-                s
-            }
+            if s.is_empty() { "Unknown".into() } else { s }
         }
     }
 }
@@ -1227,20 +1304,14 @@ mod tests {
         // Real sequence from ActionAbandonOngoingMatch:
         // 40 57 | 48 83 EC 50 | 33 FF | F6 05 01 50 5F 01 01 | 0F 84 12 34 56 78
         let code: Vec<u8> = vec![
-            0x40, 0x57,
-            0x48, 0x83, 0xEC, 0x50,
-            0x33, 0xFF,
-            0xF6, 0x05, 0x01, 0x50, 0x5F, 0x01, 0x01,
-            0x0F, 0x84, 0x12, 0x34, 0x56, 0x78,
+            0x40, 0x57, 0x48, 0x83, 0xEC, 0x50, 0x33, 0xFF, 0xF6, 0x05, 0x01, 0x50, 0x5F, 0x01,
+            0x01, 0x0F, 0x84, 0x12, 0x34, 0x56, 0x78,
         ];
         let (covered, mask) = build_instruction_mask(&code, true);
         assert_eq!(covered, code.len());
         let ida = format_ida(&code[..covered], &mask);
         // F6 05 [? ? ? ?] 01 and 0F 84 [? ? ? ?] and 48 83 EC [?] must all be wildcarded!
-        assert_eq!(
-            ida,
-            "40 57 48 83 EC ? 33 FF F6 05 ? ? ? ? 01 0F 84 ? ? ? ?"
-        );
+        assert_eq!(ida, "40 57 48 83 EC ? 33 FF F6 05 ? ? ? ? 01 0F 84 ? ? ? ?");
         assert!(!pattern_has_unmasked_reloc(&ida));
     }
 
@@ -1261,10 +1332,8 @@ mod tests {
     fn masks_ff15_call_and_sse_rip_rel_and_stack_disp() {
         // 48 89 5C 24 08 | 48 81 EC 40 01 00 00 | F3 0F 10 05 AA BB CC DD | FF 15 11 22 33 44
         let code: Vec<u8> = vec![
-            0x48, 0x89, 0x5C, 0x24, 0x08,
-            0x48, 0x81, 0xEC, 0x40, 0x01, 0x00, 0x00,
-            0xF3, 0x0F, 0x10, 0x05, 0xAA, 0xBB, 0xCC, 0xDD,
-            0xFF, 0x15, 0x11, 0x22, 0x33, 0x44,
+            0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x81, 0xEC, 0x40, 0x01, 0x00, 0x00, 0xF3, 0x0F,
+            0x10, 0x05, 0xAA, 0xBB, 0xCC, 0xDD, 0xFF, 0x15, 0x11, 0x22, 0x33, 0x44,
         ];
         let (covered, mask) = build_instruction_mask(&code, true);
         assert_eq!(covered, code.len());
@@ -1278,8 +1347,14 @@ mod tests {
     #[test]
     fn formats_pattern_const_and_module_names() {
         assert_eq!(pattern_const_ident("TraceShape"), "TRACE_SHAPE");
-        assert_eq!(pattern_const_ident("pGameEntitySystem"), "P_GAME_ENTITY_SYSTEM");
-        assert_eq!(pattern_const_ident("CCSGOInput_ThirdPersonOffset"), "CCSGO_INPUT_THIRD_PERSON_OFFSET");
+        assert_eq!(
+            pattern_const_ident("pGameEntitySystem"),
+            "P_GAME_ENTITY_SYSTEM"
+        );
+        assert_eq!(
+            pattern_const_ident("CCSGOInput_ThirdPersonOffset"),
+            "CCSGO_INPUT_THIRD_PERSON_OFFSET"
+        );
         assert_eq!(module_pascal_ident("client.dll"), "Client");
         assert_eq!(module_pascal_ident("schemasystem.dll"), "SchemaSystem");
         assert_eq!(module_pascal_ident("engine2.dll"), "Engine2");

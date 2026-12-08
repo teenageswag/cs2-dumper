@@ -5,10 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use heck::ToSnakeCase;
 use log::warn;
 
-use crate::analysis::{
-    Class as RawClass, ClassMetadata, Enum as RawEnum, SchemaMap, VTableMap,
-};
 use crate::analysis::manual_iface::IfaceClass;
+use crate::analysis::{Class as RawClass, ClassMetadata, Enum as RawEnum, SchemaMap, VTableMap};
 use crate::patterns::{PatternHit, PatternReport, ResolveKind};
 
 use super::methods::{MethodsConfig, normalize_mod_key, resolve_methods};
@@ -84,17 +82,15 @@ pub fn build_model(
     let mut base_map: BTreeMap<(String, String), Option<BaseClassRef>> = BTreeMap::new();
     for ((mod_ns, raw_name), (mod_raw, _, raw_cls)) in &class_index {
         let resolved_base = match raw_cls.parent_name.as_deref() {
-            Some(parent_raw) if !parent_raw.is_empty() => {
-                resolve_base_strict(
-                    mod_ns,
-                    mod_raw,
-                    raw_name,
-                    parent_raw,
-                    raw_cls.parent_module.as_deref(),
-                    &class_index,
-                    &mut report,
-                )
-            }
+            Some(parent_raw) if !parent_raw.is_empty() => resolve_base_strict(
+                mod_ns,
+                mod_raw,
+                raw_name,
+                parent_raw,
+                raw_cls.parent_module.as_deref(),
+                &class_index,
+                &mut report,
+            ),
             _ => None,
         };
         base_map.insert((mod_ns.clone(), raw_name.clone()), resolved_base);
@@ -114,7 +110,11 @@ pub fn build_model(
         // Build enums deterministically, guarding against enum/class name collisions within the module.
         let class_cpp_names: BTreeSet<String> = mod_class_keys
             .iter()
-            .filter_map(|k| class_index.get(&(mod_ns.clone(), k.clone())).map(|v| v.1.clone()))
+            .filter_map(|k| {
+                class_index
+                    .get(&(mod_ns.clone(), k.clone()))
+                    .map(|v| v.1.clone())
+            })
             .collect();
 
         let enums = build_module_enums(mod_ns, raw_enums, &class_cpp_names, &mut report);
@@ -131,11 +131,7 @@ pub fn build_model(
                 .flatten();
 
             // Gather ancestor fields (raw_name -> set of offsets) along the resolved base chain.
-            let ancestor_fields = collect_ancestor_fields(
-                base.as_ref(),
-                &class_index,
-                &base_map,
-            );
+            let ancestor_fields = collect_ancestor_fields(base.as_ref(), &class_index, &base_map);
 
             // Filter own fields and validate offset < class.size.
             let mut own_raw_fields: Vec<(&crate::analysis::ClassField, u32)> = Vec::new();
@@ -336,14 +332,19 @@ fn resolve_base_strict(
     report: &mut BuildReport,
 ) -> Option<BaseClassRef> {
     if parent_raw == class_raw {
-        let msg = format!("{}::{} lists itself as base class; ignoring", mod_raw, class_raw);
+        let msg = format!(
+            "{}::{} lists itself as base class; ignoring",
+            mod_raw, class_raw
+        );
         warn!("{}", msg);
         report.warnings.push(msg);
         return None;
     }
 
     // 1. Same module.
-    if let Some((b_mod_raw, b_cpp, _)) = class_index.get(&(mod_ns.to_string(), parent_raw.to_string())) {
+    if let Some((b_mod_raw, b_cpp, _)) =
+        class_index.get(&(mod_ns.to_string(), parent_raw.to_string()))
+    {
         return Some(BaseClassRef {
             module_raw: b_mod_raw.clone(),
             module_ns: mod_ns.to_string(),
@@ -355,7 +356,9 @@ fn resolve_base_strict(
     // 2. Explicit parent module (from SchemaBaseClass::module_name or fixture).
     if let Some(p_mod_raw) = explicit_parent_mod {
         let p_mod_ns = normalize_mod_key(p_mod_raw);
-        if let Some((b_mod_raw, b_cpp, _)) = class_index.get(&(p_mod_ns.clone(), parent_raw.to_string())) {
+        if let Some((b_mod_raw, b_cpp, _)) =
+            class_index.get(&(p_mod_ns.clone(), parent_raw.to_string()))
+        {
             return Some(BaseClassRef {
                 module_raw: b_mod_raw.clone(),
                 module_ns: p_mod_ns,
@@ -611,37 +614,36 @@ fn build_interfaces(
             .entry((mod_ns.clone(), cpp_name.clone()))
             .or_insert_with(|| {
                 let mut used_mnames: BTreeSet<String> = BTreeSet::new();
-                let methods: Vec<InterfaceMethod> = ic
-                    .methods
-                    .iter()
-                    .map(|m| {
-                        let (name, ret, args, curated) =
-                            curated_iface_method(&ic.module, &cpp_name, m.index).unwrap_or_else(
-                                || {
-                                    let base = m
-                                        .name
-                                        .as_deref()
-                                        .map(sanitize_accessor_ident)
-                                        .unwrap_or_else(|| format!("method_{}", m.index));
-                                    (base, "void".to_string(), Vec::new(), false)
-                                },
-                            );
-                        let final_name = if used_mnames.insert(name.clone()) {
-                            name
-                        } else {
-                            let d = format!("{}_{}", name, m.index);
-                            used_mnames.insert(d.clone());
-                            d
-                        };
-                        InterfaceMethod {
-                            index: m.index,
-                            name: final_name,
-                            ret,
-                            args,
-                            curated,
-                        }
-                    })
-                    .collect();
+                let methods: Vec<InterfaceMethod> =
+                    ic.methods
+                        .iter()
+                        .map(|m| {
+                            let (name, ret, args, curated) =
+                                curated_iface_method(&ic.module, &cpp_name, m.index)
+                                    .unwrap_or_else(|| {
+                                        let base = m
+                                            .name
+                                            .as_deref()
+                                            .map(sanitize_accessor_ident)
+                                            .unwrap_or_else(|| format!("method_{}", m.index));
+                                        (base, "void".to_string(), Vec::new(), false)
+                                    });
+                            let final_name = if used_mnames.insert(name.clone()) {
+                                name
+                            } else {
+                                let d = format!("{}_{}", name, m.index);
+                                used_mnames.insert(d.clone());
+                                d
+                            };
+                            InterfaceMethod {
+                                index: m.index,
+                                name: final_name,
+                                ret,
+                                args,
+                                curated,
+                            }
+                        })
+                        .collect();
 
                 let helpers = curated_iface_helpers(&ic.module, &cpp_name, &methods, patterns);
                 let (default_field, required) = canonical_interface_field(&ic.module, &cpp_name)
@@ -686,7 +688,8 @@ fn build_interfaces(
                 };
             } else if let Some(report) = patterns {
                 for pat_name in &g.manual_patterns {
-                    if let Some(hit) = find_pattern_hit(report, pat_name, Some(&g.iface.module_raw)) {
+                    if let Some(hit) = find_pattern_hit(report, pat_name, Some(&g.iface.module_raw))
+                    {
                         let rel32 = match hit.resolve_kind {
                             ResolveKind::Rel32 { rel_off } | ResolveKind::RipRel { rel_off } => {
                                 Some((rel_off, hit.extra_off))
@@ -834,7 +837,10 @@ fn curated_iface_method(
         ("inputsystem.dll", "CInputSystem", 76) => Some((
             "SetRelativeMouseMode".into(),
             "void".into(),
-            vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+            vec![MethodArg {
+                ty: "bool".into(),
+                name: "enabled".into(),
+            }],
             true,
         )),
         ("panorama.dll", "CPanoramaUIEngine", 13) => {
@@ -843,7 +849,10 @@ fn curated_iface_method(
         ("engine2.dll", "CEnginePVSManager", 6) => Some((
             "SetPvsEnabled".into(),
             "void".into(),
-            vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+            vec![MethodArg {
+                ty: "bool".into(),
+                name: "enabled".into(),
+            }],
             true,
         )),
         _ => None,
@@ -867,7 +876,10 @@ fn curated_iface_helpers(
                 out.push(InterfaceHelper {
                     name: "set_relative_mouse_mode".into(),
                     ret: "void".into(),
-                    args: vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+                    args: vec![MethodArg {
+                        ty: "bool".into(),
+                        name: "enabled".into(),
+                    }],
                     is_const: false,
                     body: "SetRelativeMouseMode(enabled);".into(),
                 });
@@ -889,7 +901,10 @@ fn curated_iface_helpers(
                 out.push(InterfaceHelper {
                     name: "set_pvs_enabled".into(),
                     ret: "void".into(),
-                    args: vec![MethodArg { ty: "bool".into(), name: "enabled".into() }],
+                    args: vec![MethodArg {
+                        ty: "bool".into(),
+                        name: "enabled".into(),
+                    }],
                     is_const: false,
                     body: "SetPvsEnabled(enabled);".into(),
                 });
@@ -898,7 +913,8 @@ fn curated_iface_helpers(
         ("engine2.dll", "CEngineClient") => {
             if let Some(report) = patterns {
                 if let Some(hit) = find_pattern_hit(report, "IsInGame", Some("engine2.dll")) {
-                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    let pat =
+                        escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
                     out.push(InterfaceHelper {
                         name: "is_in_game".into(),
                         ret: "bool".into(),
@@ -910,8 +926,11 @@ fn curated_iface_helpers(
                         ),
                     });
                 }
-                if let Some(hit) = find_pattern_hit(report, "Engine_IsConnected", Some("engine2.dll")) {
-                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                if let Some(hit) =
+                    find_pattern_hit(report, "Engine_IsConnected", Some("engine2.dll"))
+                {
+                    let pat =
+                        escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
                     out.push(InterfaceHelper {
                         name: "is_connected".into(),
                         ret: "bool".into(),
@@ -928,7 +947,8 @@ fn curated_iface_helpers(
         ("client.dll", "CCSGOInput") => {
             if let Some(report) = patterns {
                 if let Some(hit) = find_pattern_hit(report, "GetViewAngles", Some("client.dll")) {
-                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    let pat =
+                        escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
                     out.push(InterfaceHelper {
                         name: "get_view_angles".into(),
                         ret: "::sdk::QAngle".into(),
@@ -941,7 +961,8 @@ fn curated_iface_helpers(
                     });
                 }
                 if let Some(hit) = find_pattern_hit(report, "SetViewAngles", Some("client.dll")) {
-                    let pat = escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
+                    let pat =
+                        escape_cpp_literal(hit.pattern_synth.as_deref().unwrap_or(&hit.pattern));
                     out.push(InterfaceHelper {
                         name: "set_view_angles".into(),
                         ret: "void".into(),
@@ -969,14 +990,20 @@ fn curated_iface_helpers(
             out.push(InterfaceHelper {
                 name: "get_convar".into(),
                 ret: "::sdk::CConVar*".into(),
-                args: vec![MethodArg { ty: "const char*".into(), name: "name".into() }],
+                args: vec![MethodArg {
+                    ty: "const char*".into(),
+                    name: "name".into(),
+                }],
                 is_const: false,
                 body: "return ::sdk::detail::ConVarCache::find(this, name);".into(),
             });
             out.push(InterfaceHelper {
                 name: "find_var".into(),
                 ret: "::sdk::CConVar*".into(),
-                args: vec![MethodArg { ty: "const char*".into(), name: "name".into() }],
+                args: vec![MethodArg {
+                    ty: "const char*".into(),
+                    name: "name".into(),
+                }],
                 is_const: false,
                 body: "return get_convar(name);".into(),
             });

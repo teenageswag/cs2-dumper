@@ -188,14 +188,16 @@ mod tests {
 
     #[test]
     fn roundtrips_default_and_custom_config() {
-        let mut cfg = AppConfig::default();
-        cfg.language = Language::Ru;
-        cfg.header_only = true;
-        cfg.per_class_headers = true;
-        cfg.output = PathBuf::from("out/my_sdk");
-        cfg.sound = false;
-        cfg.verbosity = LogVerbosity::Debug;
-        cfg.previous = Some(PathBuf::from("prev_state"));
+        let cfg = AppConfig {
+            language: Language::Ru,
+            header_only: true,
+            per_class_headers: true,
+            output: PathBuf::from("out/my_sdk"),
+            sound: false,
+            verbosity: LogVerbosity::Debug,
+            previous: Some(PathBuf::from("prev_state")),
+            ..Default::default()
+        };
 
         let serialized = toml::to_string_pretty(&cfg).expect("serialize");
         let parsed: AppConfig = toml::from_str(&serialized).expect("deserialize");

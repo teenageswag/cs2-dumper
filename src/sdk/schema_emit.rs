@@ -27,7 +27,10 @@ pub fn emit_schema_system(
     let find_scope_expr = pattern_data_expr(
         pat_map,
         "SchemaSystem",
-        &["CSchemaSystem_FindTypeScopeForModule", "FindTypeScopeForModule"],
+        &[
+            "CSchemaSystem_FindTypeScopeForModule",
+            "FindTypeScopeForModule",
+        ],
     );
     let global_scope_expr = pattern_data_expr(
         pat_map,
@@ -35,10 +38,8 @@ pub fn emit_schema_system(
         &["CSchemaSystem_GlobalTypeScope", "GlobalTypeScope"],
     );
 
-    let impl_body = render_schema_system_impl(
-        find_scope_expr.as_deref(),
-        global_scope_expr.as_deref(),
-    );
+    let impl_body =
+        render_schema_system_impl(find_scope_expr.as_deref(), global_scope_expr.as_deref());
 
     if header_only {
         let mut h = String::with_capacity(SCHEMA_SYSTEM_H_DECL.len() + impl_body.len() + 128);

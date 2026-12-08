@@ -159,11 +159,21 @@ pub fn run_dump(
     });
     emit(DumpEvent::Kv {
         key: "Offsets".into(),
-        value: if cfg.skip_offsets { "skipped" } else { "enabled" }.into(),
+        value: if cfg.skip_offsets {
+            "skipped"
+        } else {
+            "enabled"
+        }
+        .into(),
     });
     emit(DumpEvent::Kv {
         key: "Patterns".into(),
-        value: if cfg.skip_patterns { "skipped" } else { "enabled" }.into(),
+        value: if cfg.skip_patterns {
+            "skipped"
+        } else {
+            "enabled"
+        }
+        .into(),
     });
 
     cancel.check()?;
@@ -202,12 +212,15 @@ pub fn run_dump(
                     result.offsets.values().map(|v| v.len()).sum::<usize>(),
                     result.offsets.len()
                 )));
-                let (cc, ec) = result.schemas.values().fold((0, 0), |(c, e), (cv, ev)| {
-                    (c + cv.len(), e + ev.len())
-                });
+                let (cc, ec) = result
+                    .schemas
+                    .values()
+                    .fold((0, 0), |(c, e), (cv, ev)| (c + cv.len(), e + ev.len()));
                 emit(DumpEvent::Ok(format!(
                     "schemas: {} classes, {} enums across {} modules",
-                    cc, ec, result.schemas.len()
+                    cc,
+                    ec,
+                    result.schemas.len()
                 )));
 
                 build_number = result.offsets.iter().find_map(|(mname, offs)| {
@@ -263,7 +276,11 @@ pub fn run_dump(
         match &previous {
             Some(p) => emit(DumpEvent::Kv {
                 key: "Previous dump".into(),
-                value: format!("{} ({} entries with prologues)", prev_file.display(), p.len()),
+                value: format!(
+                    "{} ({} entries with prologues)",
+                    prev_file.display(),
+                    p.len()
+                ),
             }),
             None => emit(DumpEvent::Kv {
                 key: "Previous dump".into(),
@@ -398,7 +415,10 @@ pub fn run_dump(
     });
 
     let empty_schemas = analysis::SchemaMap::new();
-    let schema_map = analysis_result.as_ref().map(|r| &r.schemas).unwrap_or(&empty_schemas);
+    let schema_map = analysis_result
+        .as_ref()
+        .map(|r| &r.schemas)
+        .unwrap_or(&empty_schemas);
     let vtable_map = analysis_result.as_ref().map(|r| &r.vtables);
 
     let model = sdk::build_model(
@@ -584,7 +604,10 @@ pub fn run_dump(
         emit(DumpEvent::Cue(SoundCue::Success));
         emit(DumpEvent::Done {
             ok: true,
-            msg: format!("Dump complete for {build} — written to {}", out_dir.display()),
+            msg: format!(
+                "Dump complete for {build} — written to {}",
+                out_dir.display()
+            ),
         });
     } else {
         emit(DumpEvent::Cue(SoundCue::Failure));
@@ -669,7 +692,10 @@ fn build_os(cfg: &AppConfig) -> Result<OsInstanceArcBox<'static>> {
         None => {
             #[cfg(windows)]
             {
-                Ok(memflow_native::create_os(&OsArgs::default(), LibArc::default())?)
+                Ok(memflow_native::create_os(
+                    &OsArgs::default(),
+                    LibArc::default(),
+                )?)
             }
             #[cfg(not(windows))]
             {
@@ -700,12 +726,26 @@ fn init_logging(out_dir: &Path, term_level: LevelFilter, to_terminal: bool) -> R
 
 fn list_loaded_module_names<P: Process + MemoryView>(process: &mut P) -> Vec<&'static str> {
     const MODULES: &[&str] = &[
-        "client.dll", "engine2.dll", "server.dll", "schemasystem.dll",
-        "animationsystem.dll", "materialsystem2.dll", "particles.dll",
-        "scenesystem.dll", "soundsystem.dll", "tier0.dll", "vphysics2.dll",
-        "networksystem.dll", "host.dll", "panorama.dll",
-        "rendersystemdx11.dll", "resourcesystem.dll", "vstdlib.dll",
-        "pulse_system.dll", "inputsystem.dll", "filesystem_stdio.dll",
+        "client.dll",
+        "engine2.dll",
+        "server.dll",
+        "schemasystem.dll",
+        "animationsystem.dll",
+        "materialsystem2.dll",
+        "particles.dll",
+        "scenesystem.dll",
+        "soundsystem.dll",
+        "tier0.dll",
+        "vphysics2.dll",
+        "networksystem.dll",
+        "host.dll",
+        "panorama.dll",
+        "rendersystemdx11.dll",
+        "resourcesystem.dll",
+        "vstdlib.dll",
+        "pulse_system.dll",
+        "inputsystem.dll",
+        "filesystem_stdio.dll",
     ];
     MODULES
         .iter()
@@ -741,8 +781,14 @@ fn format_found_patterns(report: &patterns::PatternReport) -> String {
     s.push_str("{\n");
     s.push_str(&format!("  \"total_scanned\":  {},\n", report.total));
     s.push_str(&format!("  \"found\":          {},\n", report.found));
-    s.push_str(&format!("  \"unique_functions\": {},\n", report.unique_functions));
-    s.push_str(&format!("  \"missing\":        {},\n", report.total - report.found));
+    s.push_str(&format!(
+        "  \"unique_functions\": {},\n",
+        report.unique_functions
+    ));
+    s.push_str(&format!(
+        "  \"missing\":        {},\n",
+        report.total - report.found
+    ));
 
     s.push_str(&format!(
         "  \"modules\":        [{}],\n",
@@ -756,10 +802,9 @@ fn format_found_patterns(report: &patterns::PatternReport) -> String {
     s.push_str("  \"patterns\": [\n");
     for (i, h) in found.iter().enumerate() {
         let comma = if i + 1 == found.len() { "" } else { "," };
-        let va = h
-            .va
-            .map(|v| format!("\"0x{:X}\"", v))
-            .unwrap_or_else(|| "null".into());
+        let va =
+            h.va.map(|v| format!("\"0x{:X}\"", v))
+                .unwrap_or_else(|| "null".into());
         let rva = h
             .rva
             .map(|v| format!("\"0x{:X}\"", v))
@@ -845,7 +890,8 @@ mod tests {
         let cancel = CancelToken::new();
         cancel.cancel();
         let mut events = Vec::new();
-        let err = run_diagnose_schemas(&cfg, false, &cancel, &mut |ev| events.push(ev)).unwrap_err();
+        let err =
+            run_diagnose_schemas(&cfg, false, &cancel, &mut |ev| events.push(ev)).unwrap_err();
         assert!(crate::events::is_cancelled_error(&err));
         assert!(events.is_empty());
     }

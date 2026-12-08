@@ -14,6 +14,7 @@ pub mod schema_class_info_data;
 pub mod schema_enum_info_data;
 pub mod schema_enumerator_info_data;
 pub mod schema_metadata_entry_data;
+#[allow(clippy::module_inception)]
 pub mod schema_system;
 pub mod schema_system_type_scope;
 pub mod schema_type;

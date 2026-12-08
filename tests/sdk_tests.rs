@@ -82,7 +82,11 @@ fn make_hit(
         rva,
         va: rva,
         matches: if found { 1 } else { 0 },
-        error: if found { None } else { Some("pattern not found".into()) },
+        error: if found {
+            None
+        } else {
+            Some("pattern not found".into())
+        },
         aliases: Vec::new(),
     }
 }
@@ -163,8 +167,16 @@ fn build_comprehensive_fixture() -> (
         min_value: 0,
         max_value: 2,
         members: vec![
-            RawEnumMember { name: "FLAG_NONE".into(), value: 0, metadata: Vec::new() },
-            RawEnumMember { name: "FLAG_ACTIVE".into(), value: 2, metadata: Vec::new() },
+            RawEnumMember {
+                name: "FLAG_NONE".into(),
+                value: 0,
+                metadata: Vec::new(),
+            },
+            RawEnumMember {
+                name: "FLAG_ACTIVE".into(),
+                value: 2,
+                metadata: Vec::new(),
+            },
         ],
     }];
     schemas.insert("server.dll".to_string(), (server_classes, server_enums));
@@ -196,8 +208,16 @@ fn build_comprehensive_fixture() -> (
                 // Same name as parent but DIFFERENT offset -> must be kept + BuildReport warning
                 raw_field("m_vecAbsOrigin", "Vector", 0x500),
                 raw_field("m_hActiveWeapon", "CHandle<C_BaseEntity>", 0x520),
-                raw_field("m_nestedHandles", "CNetworkUtlVectorBase<CHandle<C_BaseEntity>>", 0x530),
-                raw_field("m_entityLookup", "CUtlHashtable<CHandle<C_BaseEntity>, int32>", 0x550),
+                raw_field(
+                    "m_nestedHandles",
+                    "CNetworkUtlVectorBase<CHandle<C_BaseEntity>>",
+                    0x530,
+                ),
+                raw_field(
+                    "m_entityLookup",
+                    "CUtlHashtable<CHandle<C_BaseEntity>, int32>",
+                    0x550,
+                ),
             ],
         ),
         raw_class(
@@ -285,9 +305,21 @@ fn build_comprehensive_fixture() -> (
             min_value: -1,
             max_value: 3,
             members: vec![
-                RawEnumMember { name: "TEAM_INVALID".into(), value: -1, metadata: Vec::new() },
-                RawEnumMember { name: "TEAM_T".into(), value: 2, metadata: Vec::new() },
-                RawEnumMember { name: "TEAM_CT".into(), value: 3, metadata: Vec::new() },
+                RawEnumMember {
+                    name: "TEAM_INVALID".into(),
+                    value: -1,
+                    metadata: Vec::new(),
+                },
+                RawEnumMember {
+                    name: "TEAM_T".into(),
+                    value: 2,
+                    metadata: Vec::new(),
+                },
+                RawEnumMember {
+                    name: "TEAM_CT".into(),
+                    value: 3,
+                    metadata: Vec::new(),
+                },
             ],
         },
         RawEnum {
@@ -298,8 +330,16 @@ fn build_comprehensive_fixture() -> (
             min_value: 0,
             max_value: 1,
             members: vec![
-                RawEnumMember { name: "RENDER_NONE".into(), value: 0, metadata: Vec::new() },
-                RawEnumMember { name: "RENDER_VISIBLE".into(), value: 1, metadata: Vec::new() },
+                RawEnumMember {
+                    name: "RENDER_NONE".into(),
+                    value: 0,
+                    metadata: Vec::new(),
+                },
+                RawEnumMember {
+                    name: "RENDER_VISIBLE".into(),
+                    value: 1,
+                    metadata: Vec::new(),
+                },
             ],
         },
     ];
@@ -334,7 +374,13 @@ fn build_comprehensive_fixture() -> (
                 Some("48 89 5C 24 08"),
             ),
             // Missing pattern — must NOT emit method, recorded in BuildReport::skipped_methods
-            make_hit("C_CSPlayerPawn_BrokenPattern", "client.dll", false, None, None),
+            make_hit(
+                "C_CSPlayerPawn_BrokenPattern",
+                "client.dll",
+                false,
+                None,
+                None,
+            ),
             make_hit(
                 "IsInGame",
                 "engine2.dll",
@@ -367,7 +413,13 @@ fn build_comprehensive_fixture() -> (
                 resolve: "rip_rel",
                 resolve_kind: ResolveKind::RipRel { rel_off: 3 },
                 pattern: "48 89 05 ? ? ? ? 0F 57 C0 0F 11 05".into(),
-                ..make_hit("pCSGOInputInstance", "client.dll", true, Some(0x2574560), None)
+                ..make_hit(
+                    "pCSGOInputInstance",
+                    "client.dll",
+                    true,
+                    Some(0x2574560),
+                    None,
+                )
             },
             PatternHit {
                 resolve: "rip_rel",
@@ -379,13 +431,25 @@ fn build_comprehensive_fixture() -> (
                 resolve: "rip_rel",
                 resolve_kind: ResolveKind::RipRel { rel_off: 3 },
                 pattern: "48 8B 1D ? ? ? ? 48 89 1D ? ? ? ?".into(),
-                ..make_hit("pGameEntitySystem", "client.dll", true, Some(0x27145B0), None)
+                ..make_hit(
+                    "pGameEntitySystem",
+                    "client.dll",
+                    true,
+                    Some(0x27145B0),
+                    None,
+                )
             },
             PatternHit {
                 resolve: "rip_rel",
                 resolve_kind: ResolveKind::RipRel { rel_off: 3 },
                 pattern: "48 8B 05 ? ? ? ? 41 89 BE".into(),
-                ..make_hit("pLocalPlayerController", "client.dll", true, Some(0x2536300), None)
+                ..make_hit(
+                    "pLocalPlayerController",
+                    "client.dll",
+                    true,
+                    Some(0x2536300),
+                    None,
+                )
             },
         ],
     };
@@ -399,8 +463,16 @@ fn build_comprehensive_fixture() -> (
             vtable_module: "client.dll".into(),
             rtti_class: Some("C_CSPlayerPawn".into()),
             methods: vec![
-                VTableMethod { module: "client.dll".into(), rva: 0x1000, name: None },
-                VTableMethod { module: "client.dll".into(), rva: 0x1500, name: None },
+                VTableMethod {
+                    module: "client.dll".into(),
+                    rva: 0x1000,
+                    name: None,
+                },
+                VTableMethod {
+                    module: "client.dll".into(),
+                    rva: 0x1500,
+                    name: None,
+                },
                 VTableMethod {
                     module: "client.dll".into(),
                     rva: 0x2020,
@@ -417,8 +489,14 @@ fn build_comprehensive_fixture() -> (
             iface_name: "InputSystemVersion001".into(),
             rtti_class: Some("CInputSystem".into()),
             methods: vec![
-                IfaceMethod { index: 0, name: Some("Connect".into()) },
-                IfaceMethod { index: 76, name: None },
+                IfaceMethod {
+                    index: 0,
+                    name: Some("Connect".into()),
+                },
+                IfaceMethod {
+                    index: 76,
+                    name: None,
+                },
             ],
             manual: false,
         },
@@ -426,28 +504,40 @@ fn build_comprehensive_fixture() -> (
             module: "engine2.dll".into(),
             iface_name: "Source2EngineToClient001".into(),
             rtti_class: Some("CEngineClient".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: false,
         },
         IfaceClass {
             module: "tier0.dll".into(),
             iface_name: "VEngineCvar007".into(),
             rtti_class: Some("CCvar".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: false,
         },
         IfaceClass {
             module: "schemasystem.dll".into(),
             iface_name: "SchemaSystem_001".into(),
             rtti_class: Some("CSchemaSystem".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: false,
         },
         IfaceClass {
             module: "client.dll".into(),
             iface_name: "pCSGOInputInstance".into(),
             rtti_class: Some("CCSGOInput".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: true,
         },
         IfaceClass {
@@ -455,8 +545,14 @@ fn build_comprehensive_fixture() -> (
             iface_name: "pPVSManager".into(),
             rtti_class: Some("CEnginePVSManager".into()),
             methods: vec![
-                IfaceMethod { index: 0, name: None },
-                IfaceMethod { index: 6, name: None },
+                IfaceMethod {
+                    index: 0,
+                    name: None,
+                },
+                IfaceMethod {
+                    index: 6,
+                    name: None,
+                },
             ],
             manual: true,
         },
@@ -464,22 +560,26 @@ fn build_comprehensive_fixture() -> (
             module: "client.dll".into(),
             iface_name: "EmptyWorldService001_Client".into(),
             rtti_class: Some("CEmptyWorldService".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: false,
         },
         IfaceClass {
             module: "server.dll".into(),
             iface_name: "EmptyWorldService001_Server".into(),
             rtti_class: Some("CEmptyWorldService".into()),
-            methods: vec![IfaceMethod { index: 0, name: None }],
+            methods: vec![IfaceMethod {
+                index: 0,
+                name: None,
+            }],
             manual: false,
         },
     ];
 
-    let overrides = NameOverrides::load_toml_str(
-        r#""C_CSPlayerPawn::m_ArmorValue" = "get_armor""#,
-    )
-    .expect("valid overrides toml");
+    let overrides = NameOverrides::load_toml_str(r#""C_CSPlayerPawn::m_ArmorValue" = "get_armor""#)
+        .expect("valid overrides toml");
 
     let methods_cfg = MethodsConfig::load_toml_str(
         r#"
@@ -511,12 +611,20 @@ fn build_comprehensive_fixture() -> (
     )
     .expect("valid methods toml");
 
-    (schemas, patterns, vtables, iface_classes, overrides, methods_cfg)
+    (
+        schemas,
+        patterns,
+        vtables,
+        iface_classes,
+        overrides,
+        methods_cfg,
+    )
 }
 
 #[test]
 fn client_and_server_same_named_classes_use_distinct_modules_in_schema_in() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
         &schemas,
@@ -553,7 +661,8 @@ fn client_and_server_same_named_classes_use_distinct_modules_in_schema_in() {
 
 #[test]
 fn per_class_headers_mode_emits_individual_headers() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
         &schemas,
@@ -585,7 +694,8 @@ fn per_class_headers_mode_emits_individual_headers() {
 
 #[test]
 fn split_and_header_only_modes_emit_expected_file_sets() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
         &schemas,
@@ -625,10 +735,7 @@ fn split_and_header_only_modes_emit_expected_file_sets() {
     assert!(!ho_files.contains_key("sdk.cpp"));
     assert!(ho_files.contains_key("functions/view_math_impl.h"));
     // No .cpp files anywhere in header-only mode (including bundled vendor logger!).
-    let cpp_files: Vec<&String> = ho_files
-        .keys()
-        .filter(|k| k.ends_with(".cpp"))
-        .collect();
+    let cpp_files: Vec<&String> = ho_files.keys().filter(|k| k.ends_with(".cpp")).collect();
     assert!(
         cpp_files.is_empty(),
         "header-only mode must not emit any .cpp files, found: {:?}",
@@ -649,7 +756,9 @@ fn split_and_header_only_modes_emit_expected_file_sets() {
         !no_log_files.keys().any(|k| k.starts_with("vendor/logger/")),
         "include_logger=false must omit all vendor/logger/ files"
     );
-    let log_h = no_log_files.get("core/log.h").expect("core/log.h must exist");
+    let log_h = no_log_files
+        .get("core/log.h")
+        .expect("core/log.h must exist");
     assert!(log_h.contains("#define SDK_LOG_ERROR(...) ((void)0)"));
     assert!(!log_h.contains("vendor/logger/logger.h"));
 
@@ -662,15 +771,22 @@ fn split_and_header_only_modes_emit_expected_file_sets() {
             ..EmitOptions::default()
         },
     );
-    assert!(!ext_log_files.keys().any(|k| k.starts_with("vendor/logger/")));
-    let ext_log_h = ext_log_files.get("core/log.h").expect("core/log.h must exist");
+    assert!(
+        !ext_log_files
+            .keys()
+            .any(|k| k.starts_with("vendor/logger/"))
+    );
+    let ext_log_h = ext_log_files
+        .get("core/log.h")
+        .expect("core/log.h must exist");
     assert!(ext_log_h.contains("#include <logger/logger.h>"));
     assert!(!ext_log_h.contains("../vendor/logger/logger.h"));
 }
 
 #[test]
 fn fixture_enforces_build_report_rules_and_determinism() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock1 = NamesLock::empty();
     let model1 = build_model(
         &schemas,
@@ -707,10 +823,16 @@ fn fixture_enforces_build_report_rules_and_determinism() {
     assert_eq!(model1.report.unresolved_bases[0].class, "C_OrphanDerived");
 
     assert_eq!(model1.report.shadowed_fields_diff_offset.len(), 1);
-    assert_eq!(model1.report.shadowed_fields_diff_offset[0].field, "m_vecAbsOrigin");
+    assert_eq!(
+        model1.report.shadowed_fields_diff_offset[0].field,
+        "m_vecAbsOrigin"
+    );
 
     assert_eq!(model1.report.out_of_bounds_fields.len(), 1);
-    assert_eq!(model1.report.out_of_bounds_fields[0].field, "m_iOutOfBounds");
+    assert_eq!(
+        model1.report.out_of_bounds_fields[0].field,
+        "m_iOutOfBounds"
+    );
 
     let err_msg = layout_mode_error().to_string();
     assert!(err_msg.contains("--layout") && err_msg.contains("SchemaType"));
@@ -718,7 +840,8 @@ fn fixture_enforces_build_report_rules_and_determinism() {
 
 #[test]
 fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
         &schemas,
@@ -733,7 +856,9 @@ fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
     let files = render_sdk(&model, EmitOptions::default());
 
     // Patterns::* namespace
-    let pat_h = files.get("patterns/patterns.h").expect("patterns/patterns.h must exist");
+    let pat_h = files
+        .get("patterns/patterns.h")
+        .expect("patterns/patterns.h must exist");
     assert!(pat_h.contains("namespace sdk::Patterns"));
     assert!(pat_h.contains("namespace Client"));
     assert!(pat_h.contains("namespace Engine2"));
@@ -741,8 +866,12 @@ fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
     assert!(pat_h.contains("inline constexpr std::string_view IS_IN_GAME"));
 
     // Interfaces
-    let ifc_h = files.get("interfaces/interfaces.h").expect("interfaces/interfaces.h must exist");
-    let ifc_cpp = files.get("interfaces/interfaces.cpp").expect("interfaces/interfaces.cpp must exist");
+    let ifc_h = files
+        .get("interfaces/interfaces.h")
+        .expect("interfaces/interfaces.h must exist");
+    let ifc_cpp = files
+        .get("interfaces/interfaces.cpp")
+        .expect("interfaces/interfaces.cpp must exist");
     assert!(ifc_h.contains("class Interfaces"));
     assert!(ifc_h.contains("static inline CEngineClient* engine_client = nullptr;"));
     assert!(ifc_h.contains("static inline CInputSystem* input_system = nullptr;"));
@@ -753,9 +882,13 @@ fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
     assert!(ifc_cpp.contains("Memory::get_interface<CEngineClient>"));
 
     // Classes facades with short aliases
-    let entities_h = files.get("classes/entities.h").expect("classes/entities.h must exist");
+    let entities_h = files
+        .get("classes/entities.h")
+        .expect("classes/entities.h must exist");
     assert!(entities_h.contains("using CBaseEntity = ::sdk::client::C_BaseEntity;"));
-    let players_h = files.get("classes/players.h").expect("classes/players.h must exist");
+    let players_h = files
+        .get("classes/players.h")
+        .expect("classes/players.h must exist");
     assert!(players_h.contains("using CCSPlayerPawn = ::sdk::client::C_CSPlayerPawn;"));
 
     // Top-level sdk.h + sdk.cpp
@@ -771,7 +904,8 @@ fn patterns_interfaces_and_subsystems_are_generated_cleanly() {
 
 #[test]
 fn golden_fixture_matches_expected_tree() {
-    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) = build_comprehensive_fixture();
+    let (schemas, patterns, vtables, ifaces, overrides, methods_cfg) =
+        build_comprehensive_fixture();
     let mut lock = NamesLock::empty();
     let model = build_model(
         &schemas,
@@ -789,9 +923,8 @@ fn golden_fixture_matches_expected_tree() {
         .join("tests")
         .join("golden");
 
-    let is_excluded_from_golden = |rel: &str| {
-        rel == "README.md" || rel.starts_with("vendor/logger/")
-    };
+    let is_excluded_from_golden =
+        |rel: &str| rel == "README.md" || rel.starts_with("vendor/logger/");
 
     if std::env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
         if golden_root.exists() {
@@ -825,15 +958,14 @@ fn golden_fixture_matches_expected_tree() {
 
     let golden_keys: Vec<&String> = golden_files.keys().collect();
     let gen_keys: Vec<&String> = generated_for_golden.keys().collect();
-    assert_eq!(gen_keys, golden_keys, "generated file set differs from tests/golden/");
+    assert_eq!(
+        gen_keys, golden_keys,
+        "generated file set differs from tests/golden/"
+    );
 
     for (rel, expected) in &golden_files {
         let actual = generated_for_golden.get(rel).expect("present in generated");
-        assert_eq!(
-            actual, expected,
-            "golden mismatch for tests/golden/{}",
-            rel
-        );
+        assert_eq!(actual, expected, "golden mismatch for tests/golden/{}", rel);
     }
 }
 
@@ -856,15 +988,27 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
         let mut classes = Vec::new();
         if let Some(arr) = mod_val.get("classes").and_then(|x| x.as_array()) {
             for c in arr {
-                let name = c.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let name = c
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let parent = c.get("parent").and_then(|x| x.as_str()).map(str::to_string);
                 let size = c.get("size").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
                 let mut fields = Vec::new();
                 if let Some(farr) = c.get("fields").and_then(|x| x.as_array()) {
                     for f in farr {
                         fields.push(RawField {
-                            name: f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                            type_name: f.get("type").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                            name: f
+                                .get("name")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("")
+                                .to_string(),
+                            type_name: f
+                                .get("type")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("")
+                                .to_string(),
                             offset: f.get("offset").and_then(|x| x.as_i64()).unwrap_or(0) as i32,
                             metadata: Vec::new(),
                         });
@@ -886,13 +1030,21 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
         let mut enums = Vec::new();
         if let Some(arr) = mod_val.get("enums").and_then(|x| x.as_array()) {
             for e in arr {
-                let name = e.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let name = e
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let alignment = e.get("alignment").and_then(|x| x.as_u64()).unwrap_or(4) as u8;
                 let mut members = Vec::new();
                 if let Some(marr) = e.get("members").and_then(|x| x.as_array()) {
                     for m in marr {
                         members.push(RawEnumMember {
-                            name: m.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                            name: m
+                                .get("name")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("")
+                                .to_string(),
                             value: m.get("value").and_then(|x| x.as_i64()).unwrap_or(0),
                             metadata: Vec::new(),
                         });
@@ -952,14 +1104,27 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
         total: db_hits.len(),
         found: db_hits.len(),
         unique_functions: db_hits.len(),
-        modules: vec!["client.dll".into(), "engine2.dll".into(), "tier0.dll".into(), "schemasystem.dll".into()],
+        modules: vec![
+            "client.dll".into(),
+            "engine2.dll".into(),
+            "tier0.dll".into(),
+            "schemasystem.dll".into(),
+        ],
         hits: db_hits,
     };
 
-    let overrides = NameOverrides::load_file(Path::new(env!("CARGO_MANIFEST_DIR")).join("overrides.toml").as_path())
-        .unwrap_or_else(|_| NameOverrides::empty());
-    let methods_cfg = MethodsConfig::load_file(Path::new(env!("CARGO_MANIFEST_DIR")).join("methods.toml").as_path())
-        .unwrap_or_else(|_| MethodsConfig::empty());
+    let overrides = NameOverrides::load_file(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("overrides.toml")
+            .as_path(),
+    )
+    .unwrap_or_else(|_| NameOverrides::empty());
+    let methods_cfg = MethodsConfig::load_file(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("methods.toml")
+            .as_path(),
+    )
+    .unwrap_or_else(|_| MethodsConfig::empty());
 
     let mut lock1 = NamesLock::empty();
     let model1 = build_model(
@@ -992,10 +1157,21 @@ fn real_include_schemas_json_parses_and_emits_deterministically() {
     assert!(files1.contains_key("classes/modules/server.h"));
     assert!(files1["classes/modules/client.h"].contains(r#"SCHEMA_IN("client.dll","#));
     assert!(files1["classes/modules/server.h"].contains(r#"SCHEMA_IN("server.dll","#));
-    assert!(files1["classes/players.h"].contains("using CCSPlayerPawn = ::sdk::client::C_CSPlayerPawn;"));
-    assert!(files1["classes/players.h"].contains("using CCSPlayerController = ::sdk::client::CCSPlayerController;"));
-    assert!(files1["classes/entities.h"].contains("using CCSWeapon = ::sdk::client::C_CSWeaponBase;"));
-    assert_eq!(files1.get("README.md").map(String::as_str), Some(STATIC_README_MD));
+    assert!(
+        files1["classes/players.h"]
+            .contains("using CCSPlayerPawn = ::sdk::client::C_CSPlayerPawn;")
+    );
+    assert!(
+        files1["classes/players.h"]
+            .contains("using CCSPlayerController = ::sdk::client::CCSPlayerController;")
+    );
+    assert!(
+        files1["classes/entities.h"].contains("using CCSWeapon = ::sdk::client::C_CSWeaponBase;")
+    );
+    assert_eq!(
+        files1.get("README.md").map(String::as_str),
+        Some(STATIC_README_MD)
+    );
 
     // Optionally dump to temp dirs when CS2_SYNTAX_CHECK_DIR is set so clang++ can compile all modes.
     if let Ok(out_dir) = std::env::var("CS2_SYNTAX_CHECK_DIR") {

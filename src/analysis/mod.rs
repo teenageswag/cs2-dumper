@@ -1,4 +1,4 @@
-﻿//! Offset / interface / schema / button extraction pipeline.
+//! Offset / interface / schema / button extraction pipeline.
 //!
 //! Ports the pelite-based scanners from [a2x's `cs2-dumper`] and exposes a
 //! single [`analyze_all`] entry point that the binary's main loop calls.
@@ -58,7 +58,10 @@ pub fn analyze_all<P: Process + MemoryView>(
     let interfaces = analyze(process, interfaces);
     info!(
         "found {} interfaces across {} modules",
-        interfaces.iter().map(|(_, ifaces)| ifaces.len()).sum::<usize>(),
+        interfaces
+            .values()
+            .map(|ifaces| ifaces.len())
+            .sum::<usize>(),
         interfaces.len(),
     );
 
@@ -66,7 +69,7 @@ pub fn analyze_all<P: Process + MemoryView>(
     let offsets = analyze(process, offsets);
     info!(
         "found {} offsets across {} modules",
-        offsets.iter().map(|(_, offsets)| offsets.len()).sum::<usize>(),
+        offsets.values().map(|offsets| offsets.len()).sum::<usize>(),
         offsets.len(),
     );
 
@@ -93,7 +96,11 @@ pub fn analyze_all<P: Process + MemoryView>(
     let vtables = match vtables::vtables(process, &interfaces) {
         Ok(v) => {
             let total: usize = v.values().map(|m| m.len()).sum();
-            let methods: usize = v.values().flat_map(|m| m.values()).map(|i| i.methods.len()).sum();
+            let methods: usize = v
+                .values()
+                .flat_map(|m| m.values())
+                .map(|i| i.methods.len())
+                .sum();
             let rtti: usize = v
                 .values()
                 .flat_map(|m| m.values())
@@ -101,7 +108,10 @@ pub fn analyze_all<P: Process + MemoryView>(
                 .count();
             info!(
                 "dumped {} interface vtables ({} method slots, {} class names recovered via RTTI) across {} modules",
-                total, methods, rtti, v.len()
+                total,
+                methods,
+                rtti,
+                v.len()
             );
             v
         }
