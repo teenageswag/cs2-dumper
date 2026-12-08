@@ -1,13 +1,7 @@
 # FAQ
 
 **Why didn't the dump start automatically when I opened `cs2-sdk.exe`?**
-Since v4.1.0, `cs2-sdk.exe` opens an interactive TUI so you can check the live `cs2.exe`
-status, adjust settings (saved automatically to `cs2-sdk.toml`), and press **`D`** or
-**`Enter`** to start a dump on demand. To run immediately in a script or CI, pass `--run`.
-
-**Can I change the TUI language?**
-Yes — open the **`[2] Settings`** tab and toggle **`Language`** (`English` ↔ `Русский`).
-The change applies immediately and is auto-saved to `cs2-sdk.toml`.
+Without command-line arguments, `cs2-sdk.exe` opens the Native Shell desktop GUI so you can inspect the live `cs2.exe` status, configure CLI parameters (auto-saved to `cs2-sdk.toml`), and press `Ctrl+R` or `[RUN DUMP ^R]` to start a dump. To run immediately in a script or CI, pass `--run`.
 
 **Which C++ standard does the generated SDK require?**
 **C++23** (`/std:c++23` in MSVC or `-std=c++23` in Clang), primarily because of the bundled

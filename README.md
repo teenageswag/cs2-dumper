@@ -1,215 +1,166 @@
 # cs2-sdk
 
-External Counter-Strike 2 **C++23 SDK generator** with an interactive terminal UI (**TUI**).
-Attaches to a running `cs2.exe` in read-only mode via [`memflow`](https://github.com/memflow/memflow)
-and emits a clean, modular, update-resilient `sdk/` directly from live Source 2 memory:
-schemas (`!GlobalTypes` included), `iced-x86` instruction-aware signatures, interfaces/vtables,
-protobuf verification tables, and real engine structs.
+External Counter-Strike 2 C++23 SDK generator for Windows with a desktop GUI (Native Shell) and CLI mode in a single executable.
 
-- **Interactive TUI by default** (dump runs **on demand**, never unexpectedly on launch; edit all
-  15 settings live with auto-save to `cs2-sdk.toml`; English / Russian UI).
-- **Zero hardcoded RVAs**: runtime `SchemaManager`, `CreateInterface`, and `sdk::Patterns::*`
-  survive routine CS2 patches without recompilation.
-- **Two build styles**: modular `.h` + `.cpp` pairs by default, or `--header-only` for zero build
-  configuration.
-- **Self-contained C++23**: includes math, PE-section-aware memory scanner, FNV-1a, real engine
-  structs with `static_assert`, and a bundled C++23 logger (`vendor/logger/`, overridable via
-  `SDK_EXTERNAL_LOGGER`).
+Attaches to a running `cs2.exe` in read-only mode via `memflow` and emits `sdk/` from live Source 2 memory: schemas (`!GlobalTypes` included), `iced-x86` synthesized patterns, interfaces/vtables, protobuf verification tables, and engine structs.
 
-> Full project documentation lives in [`docs/`](docs/README.md). Every generated `sdk/` directory
-> also includes a complete, self-contained [`sdk/README.md`](src/sdk/README.md) with copy-paste
-> C++23 recipes.
+## Installation
 
----
+Download `release.zip` from Releases and extract `cs2-sdk.exe` to any directory.
 
-## Interactive TUI Preview (`v4.1.0`)
+Runtime requirements:
+- Windows 10 (1809+) or Windows 11 (x64)
+- No external runtimes required (uses Win32, Direct2D, DirectWrite)
+- Administrator privileges for native Windows process reading (`memflow-native`), or a custom `memflow` connector (`-c`)
 
-```text
-╭──────────────────────────────────────────────────────────────────────────────────────╮
-│ cs2-sdk v4.1.0  [1] Dashboard  [2] Settings  [3] Diagnostics  [4] Report  ● cs2.exe  │
-╰──────────────────────────────────────────────────────────────────────────────────────╯
-╭─── Hero ──────────────────────────────╮╭─── Active Configuration ────────────────────╮
-│  ▄█▀▀▀█▄   cs2-sdk  v4.1.0            ││ • Output mode      Split (.h + .cpp)        │
-│ ██         CS2 · C++23 SDK Generator  ││ • Class layout     Compact per-module       │
-│ ██         Config: cs2-sdk.toml       ││ • Output directory sdk                      │
-│  ▀█▄▄▄█▀   iced-x86 · SchemaManager   ││ • Target process   cs2.exe                  │
-╰───────────────────────────────────────╯│ • Pipeline         Offsets: on · Patterns:on│
-╭─── Actions ───────────────────────────╮│ • UI & Sound       English · Sound: on      │
-│  ▸ ▶ Start SDK Dump               [D] │╰─────────────────────────────────────────────╯
-│    ◎ Run Schema Diagnostics       [3] │╭─── Last Dump Summary ───────────────────────╮
-│    ⚙ Configure Settings           [2] ││ • CS2 build        build 14201              │
-│    ▣ Open Output Folder           [O] ││ • SDK output       62 files (split .h/.cpp) │
-│    ✕ Exit                         [Q] ││ • Schemas          5108 classes · 1101 enums│
-╰───────────────────────────────────────╯│ • Self-checks      8 pass · 0 warn · 0 fail │
-                                         ╰─────────────────────────────────────────────╯
- ↑↓ Navigate · Enter Run · D Dump · 1-4 / Tab Switch · O Open Dir · Q Quit
-```
+## Launching GUI
 
-See the full walkthrough in [`docs/TUI-Guide.md`](docs/TUI-Guide.md).
-
----
-
-## Quick Start
-
-### 1. Build (Windows, Rust 2024 edition)
+Run `cs2-sdk.exe` without command-line arguments:
 
 ```powershell
-cargo build --release
+.\cs2-sdk.exe
 ```
 
-Produces:
-- `target/release/cs2-sdk.exe` — main SDK generator (interactive TUI + `--run` headless CLI)
-- `target/release/live.exe` — non-intrusive loopback HTTP memory inspector (`127.0.0.1:13380`)
+- Launches the desktop window directly without flashing a console window.
+- All CLI parameters are exposed in the `[ PARAMS ]` panel and auto-saved to `cs2-sdk.toml`.
+- Dumps and schema diagnostics run in a background thread with live progress, log filtering, and cancellation.
+- Keyboard controls:
+  - `Tab` / `Shift+Tab` — move focus across controls
+  - `Enter` / `Space` — toggle flag or activate focused button
+  - `Ctrl+R` — run SDK dump
+  - `Ctrl+D` — run schema diagnostics (`--diagnose-schemas`)
+  - `Ctrl+L` — clear log
+  - `Esc` — blur focused text field, or cancel active run
 
-### 2. Generate `sdk/`
-
-Launch CS2, then run `cs2-sdk.exe`:
-
-```powershell
-# Interactive TUI (default): auto-elevates via UAC, waits for you to press [D] / [Enter]
-.\target\release\cs2-sdk.exe
-
-# Headless / CI / script mode (runs dump immediately)
-.\target\release\cs2-sdk.exe --run
-.\target\release\cs2-sdk.exe --run --header-only -o my_sdk
-.\target\release\cs2-sdk.exe --run --per-class-headers
-```
-
-### 3. Integrate `sdk/` into your C++23 project
-
-#### Split mode (default `.h` + `.cpp`, CMake)
-
-```cmake
-file(GLOB_RECURSE CS2_SDK_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sdk/*.cpp")
-list(FILTER CS2_SDK_SOURCES EXCLUDE REGEX ".*/vendor/logger/.*")
-
-target_sources(my_module PRIVATE ${CS2_SDK_SOURCES})
-target_include_directories(my_module PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sdk")
-target_compile_features(my_module PRIVATE cxx_std_23)
-```
-
-> Using **`--header-only`**? Skip adding any `.cpp` files — just add `sdk/` to your C++23 include
-> directories and `#include <sdk.h>`.
-
-#### Minimal C++23 usage
-
-```cpp
-#include <sdk.h>
-
-bool on_attach() {
-    // Resolves Interfaces, SchemaManager, ConVars, and Functions in one call
-    return sdk::SDK::setup();
-}
-
-void on_frame(bool menu_open) {
-    using namespace sdk;
-
-    SDK::update_local_state();
-    if (Interfaces::input_system) {
-        Interfaces::input_system->set_relative_mouse_mode(!menu_open);
-    }
-    if (!Interfaces::engine_client || !Interfaces::engine_client->is_in_game()) return;
-
-    if (auto* pawn = EntitySystem::get_local_pawn()) {
-        int hp      = pawn->get_health();
-        bool scoped = pawn->is_scoped();
-        Vector3 eye = pawn->get_eye_position();
-        if (auto head = HitboxSystem::get_hitbox_position(pawn, HITBOX_HEAD)) {
-            auto vis = TraceManager::is_visible(eye, *head, pawn, pawn);
-            (void)vis;
-        }
-        (void)hp; (void)scoped;
-    }
-
-    if (auto* sv_cheats = Interfaces::convar->get_convar("sv_cheats")) {
-        bool cheats = sv_cheats->value.bool_val;
-        (void)cheats;
-    }
-}
-```
-
-More complete recipes (ESP loop, autowall/penetration, `CUserCmd`, `CCSGOInput`, DX11 swap chain,
-custom `methods.toml`) are in [`docs/SDK-Usage-Guide.md`](docs/SDK-Usage-Guide.md).
-
----
-
-## Generated `sdk/` Tree
-
-```text
-sdk/
-├── sdk.h / sdk.cpp                 # Single-include entry point + SDK::setup() / update_local_state()
-├── README.md                       # Complete Russian C++23 developer guide
-├── manifest.json                   # Build number, mode flags, SDK counts, BuildReport
-├── core/                           # Self-contained core: log.h, macros.h, fnv1a.h, math.h, types.h, memory.{h,cpp}
-├── vendor/logger/                  # Bundled C++23 logger (or #define SDK_EXTERNAL_LOGGER)
-├── patterns/patterns.h             # sdk::Patterns::<PascalModule>::<SCREAMING_SNAKE_CASE>
-├── schema/schema.{h,cpp}           # SchemaManager + SCHEMA / SCHEMA_IN (mutable + const overloads)
-├── interfaces/                     # Interfaces::*, CEngineClient, CInputSystem, ISchemaSystem, all_interfaces.h
-├── convars/convars.{h,cpp}         # CConVar + IEngineCvar (pattern-resolved + linked-list fallback)
-├── structs/                        # Real C++ structs with static_assert: CUtlVector, RepeatedPtrField,
-│                                   #   CUserCmd (+ PB types), CCSGOInput, CViewSetup, CSwapChainDx11
-├── classes/
-│   ├── entities.{h,cpp}            # Entity facade, short aliases, built-in helpers
-│   ├── players.{h,cpp}             # Player facade, short aliases, built-in helpers
-│   └── modules/<mod>{,_enums}.h    # Per-module schema classes & enums (namespace sdk::<module>)
-├── functions/                      # Pattern-driven subsystems: Functions, EntitySystem, HitboxSystem, TraceManager
-└── .state/                         # Internal state: patterns.json (self-healing), status.json (self-checks)
-```
-
----
+See [`docs/GUI-Guide.md`](docs/GUI-Guide.md) for details.
 
 ## CLI Reference
 
-Every flag can be used directly with `--run` or to pre-populate the TUI on startup. Settings
-edited inside the TUI are persisted automatically to `cs2-sdk.toml`.
+Passing any argument runs `cs2-sdk.exe` in CLI mode attached to the parent console (pipes and file redirection are supported).
 
-| Flag | Default | Description |
-|---|---|---|
-| `--run` | off | Run dump immediately in headless mode (skip interactive TUI) |
-| `--config <PATH>` | `cs2-sdk.toml` | Path to persistent configuration file |
-| `-o, --output <DIR>` | `sdk` | Output directory for the generated SDK |
-| `--header-only` | off | Emit inline header-only `.h` files instead of `.h` + `.cpp` pairs |
-| `--per-class-headers` | off | Emit one `.h` file per schema class instead of compact per-module headers |
-| `--no-vendor-logger` | off | Do not copy bundled `vendor/logger/` files into `sdk/` (use your own `<logger/logger.h>` or disable logging) |
-| `--no-logging` | off | Strip all internal SDK log calls to no-ops (zero logger dependency; allows compiling as C++20) |
-| `--diagnose-schemas` | off | Dump `type_scopes`, `!GlobalTypes`, and base-class diagnostics to `.state/schema_diagnostics.json` |
-| `--overrides <PATH>` | `overrides.toml` | Manual accessor name overrides (`"Class::m_field" = "new_name"`) |
-| `--names-lock <PATH>` | `names.lock.toml` | Persistent lockfile keeping assigned accessor names stable across updates |
-| `--methods <PATH>` | `methods.toml` | Explicit class method specs (`ret`, `args`, `signature`, `is_static`, `is_const`, `is_vfunc`) |
-| `-p, --process-name <NAME>` | `cs2.exe` | Target process executable name |
-| `--previous <DIR>` | `<out>/.state` | Previous dump/state directory for prologue self-healing |
-| `--skip-offsets` / `--skip-patterns` | off | Skip individual analysis stages |
-| `--no-sound` | off | Disable UI audio cues |
-| `-v / -vv / -vvv` | warn | Log verbosity (`Info`, `Debug`, `Trace`) |
-| `-c / -a` | native | Optional custom `memflow` connector and arguments |
+```text
+Usage: cs2-sdk.exe [OPTIONS]
 
----
+Options:
+      --run                                  Run dump immediately in non-interactive (headless) mode instead of opening the GUI
+      --config <CONFIG>                      Path to persistent configuration file (`cs2-sdk.toml`)
+  -c, --connector <CONNECTOR>                Custom memflow connector name
+  -a, --connector-args <CONNECTOR_ARGS>      Arguments for the custom memflow connector
+  -o, --output <OUTPUT>                      Output directory for the generated SDK (defaults to `sdk` or `cs2-sdk.toml`)
+      --header-only                          Emit header-only inline `.h` files instead of `.h` + `.cpp` pairs
+      --per-class-headers                    Emit one `.h` file per schema class instead of compact per-module headers
+      --no-vendor-logger                     Do not copy bundled `vendor/logger/` files into the generated SDK
+      --no-logging                           Disable internal logging calls inside the generated SDK
+      --layout                               Struct layout mode (currently a documented stub)
+      --diagnose-schemas                     Dump `SchemaSystem::type_scopes`, `global_scope` (`!GlobalTypes`), and cross-module/multi-inheritance base_classes, then exit
+      --overrides <OVERRIDES>                Path to manual accessor overrides (`overrides.toml`)
+      --names-lock <NAMES_LOCK>              Path to persistent accessor name lockfile (`names.lock.toml`)
+      --methods <METHODS>                    Path to manual method specifications (`methods.toml`)
+  -p, --process-name <PROCESS_NAME>          Target process executable name (default: `cs2.exe`)
+  -v, --verbose...                           Increase log verbosity (`-v` Info, `-vv` Debug, `-vvv` Trace)
+      --skip-offsets                         Skip offsets, interfaces, schemas, and vtables stage
+      --skip-patterns                        Skip pattern scan stage
+      --no-sound                             Disable audio cues
+      --previous <PREVIOUS>                  Previous dump/state directory for signature self-healing
+  -h, --help                                 Print help
+  -V, --version                              Print version
+```
 
-## Documentation Map
+Examples:
 
-| Guide | Description |
-|---|---|
-| [`docs/Getting-Started.md`](docs/Getting-Started.md) | Build, first run, CMake & Visual Studio setup, troubleshooting |
-| [`docs/TUI-Guide.md`](docs/TUI-Guide.md) | Interactive TUI walkthrough, all 4 tabs, 15 settings, keybindings, `cs2-sdk.toml` |
-| [`docs/SDK-Usage-Guide.md`](docs/SDK-Usage-Guide.md) | Practical C++23 SDK recipes (ESP, hitboxes, traces, `CUserCmd`, `CCSGOInput`, DX11) |
-| [`docs/Output-Layout.md`](docs/Output-Layout.md) | Full file tree, split vs `--header-only` vs `--per-class-headers`, namespaces |
-| [`docs/Schemas.md`](docs/Schemas.md) | `SCHEMA`/`SCHEMA_IN`, short aliases, built-in helpers, `overrides.toml`, `methods.toml`, `names.lock.toml` |
-| [`docs/Interfaces-and-Vtables.md`](docs/Interfaces-and-Vtables.md) | Modular `sdk::Interfaces`, dynamic vtable slots, `all_interfaces.h` |
-| [`docs/SIGNATURES.md`](docs/SIGNATURES.md) | `iced-x86` pattern synthesizer, `sdk::Patterns::*`, resolve kinds |
-| [`docs/Engine-Structs.md`](docs/Engine-Structs.md) | Real C++ engine structs with `static_assert` and live protobuf verification |
-| [`docs/Status-and-Self-Healing.md`](docs/Status-and-Self-Healing.md) | `.state/status.json` self-checks and prologue-based signature re-anchoring |
-| [`docs/Contributing.md`](docs/Contributing.md) | Codebase architecture, verification gates, and tests |
-| [`docs/FAQ.md`](docs/FAQ.md) | Frequently asked questions |
-| [`CHANGELOG.md`](CHANGELOG.md) | Version history and breaking changes |
+```powershell
+.\cs2-sdk.exe --run
+.\cs2-sdk.exe --run --header-only -o my_sdk
+.\cs2-sdk.exe --run --per-class-headers --no-vendor-logger --no-logging
+.\cs2-sdk.exe --diagnose-schemas
+```
 
-## Tests & Verification
+Exit codes: `0` on success, `1` on runtime or self-check failure, `2` on invalid CLI arguments.
+
+## Building from Source
+
+Build requirements (Windows):
+- Windows 10 (1809+) or Windows 11 (x64)
+- Rust toolchain `1.97+` (edition 2024, required by `nsh-core 0.8.1`)
+- Visual Studio Build Tools with "Desktop development with C++" and Windows SDK
+
+Optional Native Shell CLI installation (not required for `cargo build --release`, since `cs2-sdk` builds as a pure Rust binary with `nsh-platform-windows` `default-features = false` and no QuickJS):
+
+```powershell
+irm https://nsh.dev/install.ps1 | iex
+```
+
+Build and test:
 
 ```powershell
 cargo test
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 cargo build --release
 ```
 
+Outputs:
+- `target/release/cs2-sdk.exe` — desktop GUI and CLI binary
+- `target/release/live.exe` — loopback HTTP memory inspector (`127.0.0.1:13380`)
+
+## Project Structure
+
+```text
+src/
+├── main.rs                 # Unified GUI/CLI entry point (#![windows_subsystem = "windows"])
+├── lib.rs                  # Crate root
+├── events.rs               # UI-agnostic DumpEvent, SoundCue, CancelToken
+├── config.rs               # AppConfig and cs2-sdk.toml persistence
+├── pipeline.rs             # Core dump and schema-diagnostics pipeline
+├── checks.rs               # Post-dump self-checks (.state/status.json)
+├── process_probe.rs        # WinAPI CreateToolhelp32Snapshot process probe
+├── console.rs              # AttachConsole(ATTACH_PARENT_PROCESS) and UAC helpers
+├── cli.rs                  # clap argument parser and CLI runner
+├── cli_output.rs           # ANSI stdout renderer and audio cues for CLI
+├── gui/
+│   ├── mod.rs              # Native Shell root App component and ASCII layout
+│   ├── state.rs            # Reactive NSH signals and background task orchestration
+│   └── theme.rs            # 11-color palette, embedded JetBrains Mono font, NSH Theme tokens
+├── analysis/               # Live memory walkers (offsets, schemas, interfaces, vtables, rtti, protobufs, buttons)
+├── patterns/               # PE-section-aware scanner, iced-x86 synthesizer, pattern database
+├── sdk/                    # C++23 SDK model, builder, naming, emitters, bundled vendor/logger
+├── source2/                # Source 2 SchemaSystem and interface memory layouts
+├── memory/                 # memflow helpers
+└── bin/live.rs             # Standalone loopback HTTP memory inspector
+assets/
+├── icon.ico                # Windows executable icon
+└── JetBrainsMono-Regular.woff2  # Embedded monospace font (SIL OFL 1.1)
+tests/
+├── sdk_tests.rs            # SDK model, emitter, and golden snapshot tests
+└── gui_tests.rs            # Headless Native Shell GUI tests (nsh-testing)
+```
+
+## Output Format
+
+Default split mode (`.h` + `.cpp`) writes the following tree into `<output>` (default `sdk/`). With `--header-only`, all `.cpp` files are omitted and implementations are emitted inline.
+
+```text
+sdk/
+├── sdk.h / sdk.cpp                 # Single-include entry point, SDK::setup(), SDK::update_local_state()
+├── README.md                       # Bundled Russian C++23 usage guide
+├── manifest.json                   # Build number, flags, module list, counts, build_report
+├── cs2-sdk.log                     # Dump log file
+├── core/                           # log.h, macros.h, fnv1a.h, math.h, types.h, memory.{h,cpp}
+├── vendor/logger/                  # Bundled C++23 logger (omitted with --no-vendor-logger)
+├── patterns/patterns.h             # sdk::Patterns::<Module>::<CONST>
+├── schema/schema.{h,cpp}           # Runtime SchemaManager, SCHEMA / SCHEMA_IN macros
+├── interfaces/                     # sdk::Interfaces, CEngineClient, CInputSystem, ISchemaSystem, all_interfaces.h
+├── convars/convars.{h,cpp}         # CConVar, IEngineCvar
+├── structs/                        # Engine structs with static_assert (CUtlVector, CUserCmd, CCSGOInput, etc.)
+├── classes/
+│   ├── entities.{h,cpp}            # Entity facade and short aliases
+│   ├── players.{h,cpp}             # Player facade and short aliases
+│   └── modules/<mod>{,_enums}.h    # Per-module schema headers (or per-class with --per-class-headers)
+├── functions/                      # Functions, EntitySystem, HitboxSystem, TraceManager, view_math
+└── .state/                         # patterns.json (self-healing), status.json (self-checks), schema_diagnostics.json
+```
+
+Additional documentation is indexed in [`docs/README.md`](docs/README.md).
+
 ## License
 
-MIT.
+MIT License. See [`LICENSE`](LICENSE). Embedded font `assets/JetBrainsMono-Regular.woff2` is licensed under SIL Open Font License 1.1.

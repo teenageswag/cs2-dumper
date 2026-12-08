@@ -15,7 +15,7 @@ writing new output, while preserving `<output>/.state/` and `<output>/cs2-sdk.lo
 | Build system setup | Add `sdk/*.cpp` (excluding `vendor/logger/`) | Include path only (`#include <sdk.h>`) | Same as Split / Header-only |
 | Best for | Fast incremental C++23 builds | Zero-setup projects / prototypes | Projects including single classes individually |
 
-> `--header-only` and `--per-class-headers` can be combined freely (in TUI `[2] Settings` or via CLI flags).
+> `--header-only` and `--per-class-headers` can be combined freely (in the GUI `[ PARAMS ]` panel or via CLI flags).
 
 ---
 
@@ -68,8 +68,8 @@ sdk/
 │   └── view_math.{h,cpp}           # Math::world_to_screen, calc_entity_box, calc_player_box, get_view_matrix
 └── .state/                         # Internal state (never needed by C++ consumers)
     ├── patterns.json               # Prologue snapshots for signature self-healing (--previous)
-    ├── status.json                 # Self-check results (viewed in TUI [4] Report)
-    └── schema_diagnostics.json     # Written by Diagnostics tab / --diagnose-schemas
+    ├── status.json                 # Self-check results
+    └── schema_diagnostics.json     # Written by GUI [DIAGNOSE ^D] / --diagnose-schemas
 ```
 
 ---

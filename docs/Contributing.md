@@ -36,12 +36,15 @@ with explicit `class`, `module`, `method`, `ret`, `args`, and optional `is_stati
 
 | Path | Responsibility |
 |---|---|
-| `src/main.rs` | Thin entry point: `clap` CLI parsing, UAC elevation, launches interactive TUI by default or headless `--run` |
-| `src/config.rs` | `AppConfig`, `Language` (`En`/`Ru`), `LogVerbosity`, auto-saved `cs2-sdk.toml` persistence |
-| `src/pipeline.rs` | Reusable `run_dump` and `run_diagnose_schemas` pipeline shared by TUI background thread and `--run` |
-| `src/process_probe.rs` | Non-intrusive WinAPI `CreateToolhelp32Snapshot` live `cs2.exe` PID probe for TUI header |
-| `src/ui.rs` | Dual-mode UI output: structured `UiEvent` sink for TUI + ANSI stdout renderer for `--run` |
-| `src/tui/` | Interactive `ratatui` + `crossterm` TUI (`mod.rs`, `theme.rs`, `i18n.rs`, `state.rs`, `dashboard.rs`, `runner.rs`, `settings.rs`, `diagnostics.rs`, `report.rs`) |
+| `src/main.rs` | Unified entry point (`#![windows_subsystem = "windows"]`): launches Native Shell GUI with no arguments or attaches to parent console in CLI mode |
+| `src/events.rs` | UI-agnostic `DumpEvent`, `SoundCue`, and cooperative `CancelToken` |
+| `src/config.rs` | `AppConfig`, `LogVerbosity`, auto-saved `cs2-sdk.toml` persistence |
+| `src/pipeline.rs` | Reusable `run_dump` and `run_diagnose_schemas` pipeline independent of CLI/GUI |
+| `src/process_probe.rs` | Non-intrusive WinAPI `CreateToolhelp32Snapshot` live `cs2.exe` PID probe for the GUI header |
+| `src/console.rs` | `AttachConsole(ATTACH_PARENT_PROCESS)` (preserving pipes/redirects) and UAC helpers |
+| `src/cli.rs` | `clap` CLI argument parser and headless runner |
+| `src/cli_output.rs` | ANSI stdout renderer and audio cues for CLI mode |
+| `src/gui/` | Native Shell desktop GUI (`mod.rs`, `state.rs`, `theme.rs`) |
 | `src/bin/live.rs` | Non-intrusive loopback HTTP memory inspector (`127.0.0.1:13380`) |
 | `src/patterns/mod.rs` | PE-section-aware scanner, `iced-x86` instruction-aware pattern synthesizer, self-healing, alias folding |
 | `src/patterns/database.rs` | Master signature database |
@@ -51,7 +54,7 @@ with explicit `class`, `module`, `method`, `ret`, `args`, and optional `is_stati
 | `src/sdk/` | C++23 SDK pipeline: `model.rs`, `builder.rs`, `naming.rs`, `type_parser.rs`, `methods.rs`, `emitter.rs`, `core_emit.rs`, `vendor_logger.rs`, `schema_emit.rs`, `interfaces_emit.rs`, `convars_emit.rs`, `structs_emit.rs`, `classes_emit.rs`, `functions_emit.rs`, `README.md`, `vendor/logger/` |
 | `src/source2/` | Read-only memory models of Source 2's schema system, containers, and `CreateInterface` |
 | `src/memory/` | `memflow` process and module memory helpers |
-| `tests/sdk_tests.rs` & `tests/golden/` | Integration tests, determinism checks, and golden tree snapshots |
+| `tests/sdk_tests.rs`, `tests/gui_tests.rs`, `tests/golden/` | SDK integration tests, headless Native Shell GUI tests, determinism checks, and golden snapshots |
 
 ## Running tests & C++23 verification
 

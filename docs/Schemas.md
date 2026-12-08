@@ -155,4 +155,4 @@ CS2 patch adds a second field whose stripped name would otherwise collide.
 - Base classes resolve strictly within the same module, via explicit `parent_module`, or in `global_types` (`!GlobalTypes`) — never via cross-module guesswork.
 - Inherited fields are deduplicated **only** when both `raw_name` and `offset` match the ancestor; differing offsets are kept and reported in `manifest.json` (`build_report.shadowed_fields_diff_offset`).
 - Every field is verified for `offset < k_size` (`build_report.out_of_bounds_fields`).
-- Use the **`[3] Diagnostics`** tab in the TUI (or `cs2-sdk.exe --diagnose-schemas` / `GET /diagnose-schemas` on `live.exe`) to inspect raw `type_scopes`, `!GlobalTypes`, and cross-module bases live.
+- Use `[DIAGNOSE ^D]` in the GUI (or `cs2-sdk.exe --diagnose-schemas` / `GET /diagnose-schemas` on `live.exe`) to inspect raw `type_scopes`, `!GlobalTypes`, and cross-module bases live.
