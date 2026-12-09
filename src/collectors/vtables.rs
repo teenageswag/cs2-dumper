@@ -708,19 +708,17 @@ fn parse_proto_parts(proto: &str) -> (Option<String>, Vec<String>) {
 fn scan_patterns_for_vtable_lookup(
     ctx: &mut CollectorContext,
 ) -> Vec<((String, u64), (String, Option<String>))> {
+    let cached = ctx.get_static_pattern_hits();
     let mut out = Vec::new();
-    for sig in crate::patterns::database::CS2_PATTERNS {
-        let Ok(pe) = ctx.load_pe(sig.module) else {
-            continue;
-        };
-        if let Some(rva) = crate::collectors::static_scan_pattern(&pe, sig) {
+    for (sig, hit) in crate::patterns::database::CS2_PATTERNS.iter().zip(cached.iter()) {
+        if let Some((rva, _)) = hit {
             let name = crate::patterns::display_name(sig.name);
             let proto = if sig.prototype.is_empty() {
                 None
             } else {
                 Some(sig.prototype.to_string())
             };
-            out.push(((sig.module.to_ascii_lowercase(), rva), (name, proto)));
+            out.push(((sig.module.to_ascii_lowercase(), *rva), (name, proto)));
         }
     }
     out

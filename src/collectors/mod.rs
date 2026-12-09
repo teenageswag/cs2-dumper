@@ -25,15 +25,21 @@ use crate::patterns::PatternReport;
 use crate::provenance::VersionedOverrides;
 
 pub mod class_layouts;
+pub mod functions;
+pub mod globals;
 pub mod interfaces;
 pub mod metadata;
 pub mod rtti;
+pub mod schemas;
 pub mod vtables;
 
 pub use class_layouts::{ClassLayoutCollector, ClassLayoutsDump};
+pub use functions::{FunctionCatalogEntry, FunctionCollector, FunctionsDump};
+pub use globals::{GlobalObjectRecord, GlobalObjectsCollector, GlobalsDump};
 pub use interfaces::{DiscoveredInterface, InterfaceCollector, InterfacesDump};
 pub use metadata::{BuildMetadata, BuildMetadataCollector, ModuleMetadata};
 pub use rtti::{RTTICollector, RttiClass, RttiDump};
+pub use schemas::{SchemaCollector, SchemasDump};
 pub use vtables::{InterfaceVTableRecord, VTableCollector, VTableMethodEntry, VTablesDump};
 
 /// Execution mode for the dumper pipeline.
@@ -196,13 +202,18 @@ pub struct CollectorContext {
     pub baseline_dir: Option<PathBuf>,
     /// Lazily loaded & shared PE64 images (lowercase dll name -> Arc<PeImage>).
     pe_cache: BTreeMap<String, Arc<PeImage>>,
+    /// Cached static scan of `CS2_PATTERNS` `(index -> Option<(rva, matches)>)` shared across collectors.
+    static_pattern_hits: Option<Vec<Option<(u64, u32)>>>,
 
     // Collector outputs (populated sequentially by each collector)
     pub build_metadata: Option<BuildMetadata>,
     pub interfaces_dump: Option<InterfacesDump>,
     pub rtti_dump: Option<RttiDump>,
     pub vtables_dump: Option<VTablesDump>,
+    pub schemas_dump: Option<SchemasDump>,
     pub class_layouts_dump: Option<ClassLayoutsDump>,
+    pub globals_dump: Option<GlobalsDump>,
+    pub functions_dump: Option<FunctionsDump>,
     /// Set of known Schema System class names (populated by SchemaCollector or live analysis).
     pub known_schema_classes: BTreeSet<String>,
 }
@@ -229,11 +240,15 @@ impl CollectorContext {
             live_protobufs: None,
             baseline_dir: None,
             pe_cache: BTreeMap::new(),
+            static_pattern_hits: None,
             build_metadata: None,
             interfaces_dump: None,
             rtti_dump: None,
             vtables_dump: None,
+            schemas_dump: None,
             class_layouts_dump: None,
+            globals_dump: None,
+            functions_dump: None,
             known_schema_classes: BTreeSet::new(),
         }
     }
@@ -272,6 +287,23 @@ impl CollectorContext {
             .as_ref()
             .map(|i| i.dll_paths.keys().cloned().collect())
             .unwrap_or_default()
+    }
+
+    /// Scan `CS2_PATTERNS` statically once and cache `(resolved_rva, match_count)` per index.
+    pub fn get_static_pattern_hits(&mut self) -> Vec<Option<(u64, u32)>> {
+        if let Some(ref cached) = self.static_pattern_hits {
+            return cached.clone();
+        }
+        let mut results = Vec::with_capacity(crate::patterns::database::CS2_PATTERNS.len());
+        for sig in crate::patterns::database::CS2_PATTERNS {
+            let hit = self
+                .load_pe(sig.module)
+                .ok()
+                .and_then(|pe| static_scan_pattern_detailed(&pe, sig));
+            results.push(hit);
+        }
+        self.static_pattern_hits = Some(results.clone());
+        results
     }
 }
 
@@ -325,8 +357,11 @@ impl CollectorRunner {
                 Box::new(BuildMetadataCollector),
                 Box::new(InterfaceCollector),
                 Box::new(RTTICollector),
+                Box::new(SchemaCollector),
                 Box::new(VTableCollector),
                 Box::new(ClassLayoutCollector),
+                Box::new(GlobalObjectsCollector),
+                Box::new(FunctionCollector),
             ],
         }
     }
