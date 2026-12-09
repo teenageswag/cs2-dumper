@@ -232,75 +232,79 @@ impl Collector for ResourceCollector {
         Ok(count)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.resources_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("resources");
-        fs::create_dir_all(&dir)?;
-
         let mut written = Vec::new();
 
-        // 1. VPK inventory summary
-        fs::write(
-            dir.join("vpk_inventory.json"),
-            serde_json::to_string_pretty(dump)?,
-        )?;
-        written.push("resources/vpk_inventory.json".to_string());
+        // C++ header (`resources/items_game.h`) with ItemDefIndex & PaintKitId enums
+        let cpp_dir = out_dir.join("resources");
+        fs::create_dir_all(&cpp_dir)?;
+        fs::write(cpp_dir.join("items_game.h"), render_items_game_hpp(dump))?;
+        written.push("resources/items_game.h".to_string());
 
-        // 2. Full items_game JSON (items, rarities, sticker_kits, music_kits)
-        let ig_payload = serde_json::json!({
-            "build_version": dump.build_version,
-            "confidence": dump.confidence,
-            "source": dump.source,
-            "counts": {
-                "items": dump.total_items,
-                "weapons": dump.total_weapons,
-                "paint_kits": dump.total_paint_kits,
-                "sticker_kits": dump.total_sticker_kits,
-                "music_kits": dump.total_music_kits,
-                "rarities": dump.total_rarities,
-                "prefabs": dump.total_prefabs,
-                "attributes": dump.total_attributes,
-            },
-            "rarities": dump.rarities,
-            "items": dump.items,
-            "sticker_kits": dump.sticker_kits,
-            "music_kits": dump.music_kits,
-        });
-        fs::write(
-            dir.join("items_game.json"),
-            serde_json::to_string_pretty(&ig_payload)?,
-        )?;
-        written.push("resources/items_game.json".to_string());
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("resources");
+            fs::create_dir_all(&json_dir)?;
 
-        // 3. Dedicated weapons.json
-        let weapons_payload = serde_json::json!({
-            "build_version": dump.build_version,
-            "count": dump.weapons.len(),
-            "weapons": dump.weapons,
-        });
-        fs::write(
-            dir.join("weapons.json"),
-            serde_json::to_string_pretty(&weapons_payload)?,
-        )?;
-        written.push("resources/weapons.json".to_string());
+            // 1. VPK inventory summary
+            fs::write(
+                json_dir.join("vpk_inventory.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/resources/vpk_inventory.json".to_string());
 
-        // 4. Dedicated paint_kits.json
-        let pk_payload = serde_json::json!({
-            "build_version": dump.build_version,
-            "count": dump.paint_kits.len(),
-            "paint_kits": dump.paint_kits,
-        });
-        fs::write(
-            dir.join("paint_kits.json"),
-            serde_json::to_string_pretty(&pk_payload)?,
-        )?;
-        written.push("resources/paint_kits.json".to_string());
+            // 2. Full items_game JSON (items, rarities, sticker_kits, music_kits)
+            let ig_payload = serde_json::json!({
+                "build_version": dump.build_version,
+                "confidence": dump.confidence,
+                "source": dump.source,
+                "counts": {
+                    "items": dump.total_items,
+                    "weapons": dump.total_weapons,
+                    "paint_kits": dump.total_paint_kits,
+                    "sticker_kits": dump.total_sticker_kits,
+                    "music_kits": dump.total_music_kits,
+                    "rarities": dump.total_rarities,
+                    "prefabs": dump.total_prefabs,
+                    "attributes": dump.total_attributes,
+                },
+                "rarities": dump.rarities,
+                "items": dump.items,
+                "sticker_kits": dump.sticker_kits,
+                "music_kits": dump.music_kits,
+            });
+            fs::write(
+                json_dir.join("items_game.json"),
+                serde_json::to_string_pretty(&ig_payload)?,
+            )?;
+            written.push("data/resources/items_game.json".to_string());
 
-        // 5. C++ header (`items_game.hpp`) with ItemDefIndex & PaintKitId enums
-        fs::write(dir.join("items_game.hpp"), render_items_game_hpp(dump))?;
-        written.push("resources/items_game.hpp".to_string());
+            // 3. Dedicated weapons.json
+            let weapons_payload = serde_json::json!({
+                "build_version": dump.build_version,
+                "count": dump.weapons.len(),
+                "weapons": dump.weapons,
+            });
+            fs::write(
+                json_dir.join("weapons.json"),
+                serde_json::to_string_pretty(&weapons_payload)?,
+            )?;
+            written.push("data/resources/weapons.json".to_string());
+
+            // 4. Dedicated paint_kits.json
+            let pk_payload = serde_json::json!({
+                "build_version": dump.build_version,
+                "count": dump.paint_kits.len(),
+                "paint_kits": dump.paint_kits,
+            });
+            fs::write(
+                json_dir.join("paint_kits.json"),
+                serde_json::to_string_pretty(&pk_payload)?,
+            )?;
+            written.push("data/resources/paint_kits.json".to_string());
+        }
 
         Ok(written)
     }

@@ -214,48 +214,17 @@ impl Collector for NetworkCollector {
         Ok(count)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.network_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("network");
+        let dir = out_dir.join("network");
         let proto_dir = dir.join("proto");
         fs::create_dir_all(&proto_dir)?;
 
         let mut written = Vec::new();
 
-        // 1. protobufs.json
-        fs::write(
-            dir.join("protobufs.json"),
-            serde_json::to_string_pretty(dump)?,
-        )?;
-        written.push("network/protobufs.json".to_string());
-
-        // 2. net_messages.json
-        let nm_payload = serde_json::json!({
-            "build_version": dump.build_version,
-            "count": dump.net_messages.len(),
-            "messages": dump.net_messages,
-        });
-        fs::write(
-            dir.join("net_messages.json"),
-            serde_json::to_string_pretty(&nm_payload)?,
-        )?;
-        written.push("network/net_messages.json".to_string());
-
-        // 3. gameevents.json
-        let ge_payload = serde_json::json!({
-            "build_version": dump.build_version,
-            "count": dump.game_events.len(),
-            "events": dump.game_events,
-        });
-        fs::write(
-            dir.join("gameevents.json"),
-            serde_json::to_string_pretty(&ge_payload)?,
-        )?;
-        written.push("network/gameevents.json".to_string());
-
-        // 4. Generated `.proto` files (one per FileDescriptorProto!)
+        // 1. Generated `.proto` files (one per FileDescriptorProto!)
         for pf in &dump.files {
             let safe_rel = sanitize_proto_rel_path(&pf.filename);
             let out_path = proto_dir.join(&safe_rel);
@@ -266,9 +235,43 @@ impl Collector for NetworkCollector {
             written.push(format!("network/proto/{}", safe_rel.replace('\\', "/")));
         }
 
-        // 5. C++ layout header (`protobufs.hpp`) for DescriptorTable-verified messages
-        fs::write(dir.join("protobufs.hpp"), render_protobufs_hpp(dump))?;
-        written.push("network/protobufs.hpp".to_string());
+        // 2. C++ layout header (`network/protobufs.h`) for DescriptorTable-verified messages
+        fs::write(dir.join("protobufs.h"), render_protobufs_hpp(dump))?;
+        written.push("network/protobufs.h".to_string());
+
+        // 3. Optional JSON exports under `data/network/`
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("network");
+            fs::create_dir_all(&json_dir)?;
+
+            fs::write(
+                json_dir.join("protobufs.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/network/protobufs.json".to_string());
+
+            let nm_payload = serde_json::json!({
+                "build_version": dump.build_version,
+                "count": dump.net_messages.len(),
+                "messages": dump.net_messages,
+            });
+            fs::write(
+                json_dir.join("net_messages.json"),
+                serde_json::to_string_pretty(&nm_payload)?,
+            )?;
+            written.push("data/network/net_messages.json".to_string());
+
+            let ge_payload = serde_json::json!({
+                "build_version": dump.build_version,
+                "count": dump.game_events.len(),
+                "events": dump.game_events,
+            });
+            fs::write(
+                json_dir.join("gameevents.json"),
+                serde_json::to_string_pretty(&ge_payload)?,
+            )?;
+            written.push("data/network/gameevents.json".to_string());
+        }
 
         Ok(written)
     }

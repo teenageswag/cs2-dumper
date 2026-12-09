@@ -65,10 +65,11 @@ Options:
       --mode <MODE>                          Dump mode: `auto` (live if running, else static), `static`, or `live`
       --game-dir <GAME_DIR>                  Explicit path to CS2 `game/` directory for static/hybrid collectors
       --overrides-dir <OVERRIDES_DIR>        Directory for versioned TOML overrides (default: `overrides`)
-      --research-out <RESEARCH_OUT>          Output directory for structured research JSON/HPP/PROTO dumps
+      --research-out <RESEARCH_OUT>          Optional override directory for collector exports (default: merged into `<output>`)
+      --json                                 Also emit machine-readable JSON files under `<output>/data/` (off by default)
       --collectors <COLLECTORS>              Run only specified collectors (comma-separated)
       --skip-collector <SKIP_COLLECTORS>     Skip specific collectors (comma-separated)
-      --no-research                          Disable the modular research collector export pass
+      --no-research                          Disable the extended collector pass
   -h, --help                                 Print help
   -V, --version                              Print version
 ```
@@ -80,6 +81,7 @@ Examples:
 .\cs2-sdk.exe --run --header-only -o my_sdk
 .\cs2-sdk.exe --run --per-class-headers --no-vendor-logger --no-logging
 .\cs2-sdk.exe --run --mode static -o sdk --no-sound
+.\cs2-sdk.exe --run --mode static --json -o sdk --no-sound
 .\cs2-sdk.exe --run --mode static --collectors metadata,interfaces,vtables,rtti,class_layouts -o sdk
 .\cs2-sdk.exe --diagnose-schemas
 ```

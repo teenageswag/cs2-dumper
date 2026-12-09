@@ -181,39 +181,43 @@ impl Collector for RTTICollector {
         Ok(total)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.rtti_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("rtti");
-        let mod_dir = dir.join("modules");
-        fs::create_dir_all(&mod_dir)?;
-
         let mut written = Vec::new();
 
-        // 1. Summary JSON
-        let summary_path = dir.join("rtti_summary.json");
-        fs::write(&summary_path, serde_json::to_string_pretty(dump)?)?;
-        written.push("rtti/rtti_summary.json".to_string());
-
-        // 2. Per-module detailed RTTI JSON
-        for (mod_name, classes) in &dump.by_module {
-            let safe = mod_name.replace('.', "_").to_ascii_lowercase();
-            let rel = format!("rtti/modules/{safe}.json");
-            let payload = serde_json::json!({
-                "build_version": dump.build_version,
-                "module": mod_name,
-                "class_count": classes.len(),
-                "classes": classes,
-            });
-            fs::write(research_dir.join(&rel), serde_json::to_string_pretty(&payload)?)?;
-            written.push(rel);
-        }
-
-        // 3. C++ forward-declaration & hierarchy overview header (`rtti/hierarchy.hpp`)
+        // C++ forward-declaration & hierarchy overview header (`rtti/hierarchy.h`)
+        let cpp_dir = out_dir.join("rtti");
+        fs::create_dir_all(&cpp_dir)?;
         let hpp = render_rtti_hierarchy_hpp(dump);
-        fs::write(dir.join("hierarchy.hpp"), hpp)?;
-        written.push("rtti/hierarchy.hpp".to_string());
+        fs::write(cpp_dir.join("hierarchy.h"), hpp)?;
+        written.push("rtti/hierarchy.h".to_string());
+
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("rtti");
+            let mod_dir = json_dir.join("modules");
+            fs::create_dir_all(&mod_dir)?;
+
+            fs::write(
+                json_dir.join("rtti_summary.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/rtti/rtti_summary.json".to_string());
+
+            for (mod_name, classes) in &dump.by_module {
+                let safe = mod_name.replace('.', "_").to_ascii_lowercase();
+                let rel = format!("data/rtti/modules/{safe}.json");
+                let payload = serde_json::json!({
+                    "build_version": dump.build_version,
+                    "module": mod_name,
+                    "class_count": classes.len(),
+                    "classes": classes,
+                });
+                fs::write(out_dir.join(&rel), serde_json::to_string_pretty(&payload)?)?;
+                written.push(rel);
+            }
+        }
 
         Ok(written)
     }

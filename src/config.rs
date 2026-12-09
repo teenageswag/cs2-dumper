@@ -119,8 +119,10 @@ pub struct AppConfig {
     pub game_dir: Option<PathBuf>,
     /// Explicit directory for versioned override TOML files (default: `overrides`).
     pub overrides_dir: PathBuf,
-    /// Optional explicit output directory for research dumps (defaults to `<output>/research`).
+    /// Optional explicit output directory for collector exports (defaults to `<output>` itself).
     pub research_output: Option<PathBuf>,
+    /// Also emit machine-readable JSON files under `<output>/data/` (default: false — pure C++ SDK).
+    pub emit_json: bool,
     /// If non-empty, only run these collectors (comma-separated or repeated).
     pub collectors: Vec<String>,
     /// Collectors to skip (comma-separated or repeated).
@@ -153,6 +155,7 @@ impl Default for AppConfig {
             game_dir: None,
             overrides_dir: PathBuf::from("overrides"),
             research_output: None,
+            emit_json: false,
             collectors: Vec::new(),
             skip_collectors: Vec::new(),
             no_research: false,

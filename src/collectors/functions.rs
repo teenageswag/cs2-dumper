@@ -274,23 +274,28 @@ impl Collector for FunctionCollector {
         Ok(count)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.functions_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("functions");
-        fs::create_dir_all(&dir)?;
+        let mut written = Vec::new();
 
-        fs::write(
-            dir.join("functions.json"),
-            serde_json::to_string_pretty(dump)?,
-        )?;
-        fs::write(dir.join("functions.hpp"), render_functions_hpp(dump))?;
+        let cpp_dir = out_dir.join("functions");
+        fs::create_dir_all(&cpp_dir)?;
+        fs::write(cpp_dir.join("catalog.h"), render_functions_hpp(dump))?;
+        written.push("functions/catalog.h".to_string());
 
-        Ok(vec![
-            "functions/functions.json".to_string(),
-            "functions/functions.hpp".to_string(),
-        ])
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("functions");
+            fs::create_dir_all(&json_dir)?;
+            fs::write(
+                json_dir.join("functions.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/functions/functions.json".to_string());
+        }
+
+        Ok(written)
     }
 }
 

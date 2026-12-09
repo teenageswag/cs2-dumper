@@ -531,15 +531,15 @@ pub fn run_dump(
         }
     };
 
-    // --- modular research collectors (optional static+live enrichment) -----
+    // --- modular collectors (direct unified SDK enrichment) ----------------
     let mut research_summary_json = json!(null);
     if !cfg.no_research {
         cancel.check()?;
-        emit(DumpEvent::Section("Research Collectors".into()));
-        let research_dir = cfg
+        emit(DumpEvent::Section("Extended SDK Collectors".into()));
+        let collector_dir = cfg
             .research_output
             .clone()
-            .unwrap_or_else(|| out_dir.join("research"));
+            .unwrap_or_else(|| out_dir.clone());
         let install = GameInstall::discover(cfg.game_dir.as_deref()).ok();
         let build_tag = install
             .as_ref()
@@ -550,6 +550,7 @@ pub fn run_dump(
             VersionedOverrides::load_for_build(&cfg.overrides_dir, build_tag.as_deref())
                 .unwrap_or_default();
         let mut rctx = CollectorContext::new(DumpMode::Live, install, ver_overrides);
+        rctx.emit_json = cfg.emit_json;
         rctx.live_build_number = build_number;
         if let Ok(mlist) = process.module_list() {
             for m in mlist {
@@ -563,55 +564,63 @@ pub fn run_dump(
         let selection = CollectorSelection::from_lists(&cfg.collectors, &cfg.skip_collectors)
             .unwrap_or_default();
         let runner = CollectorRunner::new();
-        match runner.run(&mut rctx, &selection, &research_dir, cancel, emit) {
+        match runner.run(&mut rctx, &selection, &collector_dir, cancel, emit) {
             Ok(summary) => {
+                files_emitted += summary.total_files_exported;
+                if collector_dir == out_dir {
+                    let _ = emit_sdk_extended_header(&out_dir);
+                }
                 research_summary_json = serde_json::to_value(&summary).unwrap_or(json!(null));
             }
             Err(e) if crate::events::is_cancelled_error(&e) => return Err(e),
             Err(e) => {
                 emit(DumpEvent::Warn(format!(
-                    "research collector pass failed: {}",
+                    "extended collector pass failed: {}",
                     e
                 )));
             }
         }
     }
 
-    // --- manifest.json -----------------------------------------------------
+    // --- optional manifest.json (only when `--json` is enabled) ------------
     let (patterns_found, patterns_total) = sig_report
         .as_ref()
         .map(|r| (r.found, r.total))
         .unwrap_or((0, 0));
-    let sig_counts = sig_report
-        .as_ref()
-        .map(|r| json!({ "found": r.found, "total": r.total }))
-        .unwrap_or(json!(null));
+    if cfg.emit_json {
+        let sig_counts = sig_report
+            .as_ref()
+            .map(|r| json!({ "found": r.found, "total": r.total }))
+            .unwrap_or(json!(null));
 
-    let module_names = list_loaded_module_names(&mut process);
+        let module_names = list_loaded_module_names(&mut process);
 
-    let manifest = json!({
-        "generated_at": now.to_rfc3339(),
-        "mode": "live",
-        "process": cfg.process_name,
-        "header_only": emit_opts.header_only,
-        "per_class_headers": emit_opts.per_class_headers,
-        "include_logger": emit_opts.include_logger,
-        "enable_logging": emit_opts.enable_logging,
-        "build_number": build_number,
-        "modules": module_names,
-        "offsets_ok": offsets_ok,
-        "signatures_ok": sigs_ok,
-        "sdk_ok": sdk_ok,
-        "checks_ok": checks_ok,
-        "signature_counts": sig_counts,
-        "sdk_counts": sdk_summary,
-        "build_report": build_report_json,
-        "research": research_summary_json,
-    });
-    fs::write(
-        out_dir.join("manifest.json"),
-        serde_json::to_string_pretty(&manifest)?,
-    )?;
+        let manifest = json!({
+            "generated_at": now.to_rfc3339(),
+            "mode": "live",
+            "process": cfg.process_name,
+            "header_only": emit_opts.header_only,
+            "per_class_headers": emit_opts.per_class_headers,
+            "include_logger": emit_opts.include_logger,
+            "enable_logging": emit_opts.enable_logging,
+            "build_number": build_number,
+            "modules": module_names,
+            "offsets_ok": offsets_ok,
+            "signatures_ok": sigs_ok,
+            "sdk_ok": sdk_ok,
+            "checks_ok": checks_ok,
+            "signature_counts": sig_counts,
+            "sdk_counts": sdk_summary,
+            "build_report": build_report_json,
+            "collectors": research_summary_json,
+        });
+        let data_dir = out_dir.join("data");
+        fs::create_dir_all(&data_dir)?;
+        fs::write(
+            data_dir.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest)?,
+        )?;
+    }
 
     // --- summary -----------------------------------------------------------
     emit(DumpEvent::Section("Summary".into()));
@@ -751,39 +760,136 @@ fn run_static_dump(
             });
 
     let mut ctx = CollectorContext::new(DumpMode::Static, Some(install.clone()), ver_overrides);
+    ctx.emit_json = cfg.emit_json;
     let baseline = PathBuf::from("include");
     if baseline.is_dir() {
         ctx.baseline_dir = Some(baseline);
     }
 
-    let research_dir = cfg
+    clean_generated_sdk_dir(out_dir);
+
+    let collector_dir = cfg
         .research_output
         .clone()
-        .unwrap_or_else(|| out_dir.join("research"));
+        .unwrap_or_else(|| out_dir.to_path_buf());
     let selection = CollectorSelection::from_lists(&cfg.collectors, &cfg.skip_collectors)?;
 
-    emit(DumpEvent::Section("Static Research Collectors".into()));
+    emit(DumpEvent::Section("Static Collectors".into()));
     emit(DumpEvent::Cue(SoundCue::Step));
     let runner = CollectorRunner::new();
-    let summary = runner.run(&mut ctx, &selection, &research_dir, cancel, emit)?;
+    let summary = runner.run(&mut ctx, &selection, &collector_dir, cancel, emit)?;
 
-    let any_error = summary.collectors.iter().any(|c| c.status == "error");
-    let module_names: Vec<String> = install.dll_paths.keys().cloned().collect();
+    // Build and emit the unified C++23 SDK (`sdk.h`, `core/`, `patterns/`, `interfaces/`,
+    // `structs/`, `classes/modules/`, `functions/`, `convars/`) directly into `out_dir`!
+    emit(DumpEvent::Section("C++23 SDK generation (static)".into()));
+    emit(DumpEvent::Cue(SoundCue::Step));
 
-    let manifest = json!({
-        "generated_at": now.to_rfc3339(),
-        "mode": "static",
-        "game_dir": install.game_dir.display().to_string(),
-        "build_version": summary.build_version,
-        "build_number": summary.build_number,
-        "modules": module_names,
-        "research": summary,
-    });
-    fs::write(
-        out_dir.join("manifest.json"),
-        serde_json::to_string_pretty(&manifest)?,
-    )?;
+    let overrides = sdk::NameOverrides::load_file(&cfg.overrides).unwrap_or_else(|_| sdk::NameOverrides::empty());
+    let mut names_lock = sdk::NamesLock::load_file(&cfg.names_lock).unwrap_or_else(|_| sdk::NamesLock::empty());
+    let methods_cfg = sdk::MethodsConfig::load_file(&cfg.methods).unwrap_or_else(|_| sdk::MethodsConfig::empty());
 
+    let schema_map = ctx
+        .schemas_dump
+        .as_ref()
+        .map(|s| s.to_schema_map())
+        .unwrap_or_default();
+    let vtable_map = ctx.vtables_dump.as_ref().map(|v| v.to_vtable_map());
+    let iface_classes = ctx
+        .vtables_dump
+        .as_ref()
+        .map(|v| v.to_iface_classes())
+        .unwrap_or_default();
+    let sig_report = if cfg.skip_patterns {
+        None
+    } else {
+        Some(ctx.build_static_pattern_report())
+    };
+    let effective_build = summary.build_number.or(build_number);
+
+    let model = sdk::build_model(
+        &schema_map,
+        sig_report.as_ref(),
+        vtable_map.as_ref(),
+        &iface_classes,
+        &overrides,
+        &mut names_lock,
+        &methods_cfg,
+        effective_build,
+    );
+
+    let mut sdk_files_emitted = 0usize;
+    let mut classes_count = 0usize;
+    let mut enums_count = 0usize;
+    let mut methods_count = 0usize;
+    let mut interfaces_count = 0usize;
+    let mut sdk_ok = true;
+
+    let emit_opts = cfg.emit_options();
+    match sdk::write_sdk(out_dir, &model, emit_opts) {
+        Ok(file_count) => {
+            sdk_files_emitted = file_count;
+            classes_count = model.modules.values().map(|m| m.classes.len()).sum();
+            enums_count = model.modules.values().map(|m| m.enums.len()).sum();
+            methods_count = model
+                .modules
+                .values()
+                .flat_map(|m| m.classes.iter())
+                .map(|c| c.methods.len())
+                .sum();
+            interfaces_count = model.interfaces.len();
+            if collector_dir.as_path() == out_dir {
+                let _ = emit_sdk_extended_header(out_dir);
+            }
+            emit(DumpEvent::Ok(format!(
+                "SDK emitted: {} files ({} modules, {} classes, {} enums, {} methods, {} interfaces)",
+                file_count,
+                model.modules.len(),
+                classes_count,
+                enums_count,
+                methods_count,
+                interfaces_count
+            )));
+        }
+        Err(e) => {
+            sdk_ok = false;
+            emit(DumpEvent::Err(format!("SDK emitter failed: {}", e)));
+        }
+    }
+
+    let any_error = !sdk_ok || summary.collectors.iter().any(|c| c.status == "error");
+    let (patterns_found, patterns_total) = sig_report
+        .as_ref()
+        .map(|r| (r.found, r.total))
+        .unwrap_or((0, 0));
+
+    if cfg.emit_json {
+        let module_names: Vec<String> = install.dll_paths.keys().cloned().collect();
+        let manifest = json!({
+            "generated_at": now.to_rfc3339(),
+            "mode": "static",
+            "game_dir": install.game_dir.display().to_string(),
+            "build_version": summary.build_version,
+            "build_number": effective_build,
+            "modules": module_names,
+            "patterns": { "found": patterns_found, "total": patterns_total },
+            "sdk_counts": {
+                "files": sdk_files_emitted,
+                "classes": classes_count,
+                "enums": enums_count,
+                "methods": methods_count,
+                "interfaces": interfaces_count,
+            },
+            "collectors": summary,
+        });
+        let data_dir = out_dir.join("data");
+        fs::create_dir_all(&data_dir)?;
+        fs::write(
+            data_dir.join("manifest.json"),
+            serde_json::to_string_pretty(&manifest)?,
+        )?;
+    }
+
+    let total_files = sdk_files_emitted + summary.total_files_exported;
     let ok = !any_error;
     emit(DumpEvent::Divider);
     emit(DumpEvent::Cue(if ok {
@@ -794,27 +900,90 @@ fn run_static_dump(
     emit(DumpEvent::Done {
         ok,
         msg: format!(
-            "Static dump complete for build {} — {} file(s) written to {}",
+            "Unified static SDK complete for build {} — {} file(s) written to {}",
             summary.build_version,
-            summary.total_files_exported,
-            research_dir.display()
+            total_files,
+            out_dir.display()
         ),
     });
 
     Ok(DumpOutcome {
         exit_code: if ok { 0 } else { 1 },
         all_ok: ok,
-        build_number: summary.build_number.or(build_number),
+        build_number: effective_build,
         output_dir: out_dir.to_path_buf(),
-        files_emitted: summary.total_files_exported,
-        patterns_found: 0,
-        patterns_total: 0,
-        classes_count: 0,
-        enums_count: 0,
-        methods_count: 0,
-        interfaces_count: 0,
+        files_emitted: total_files,
+        patterns_found,
+        patterns_total,
+        classes_count,
+        enums_count,
+        methods_count,
+        interfaces_count,
         checks_ok: ok,
     })
+}
+
+/// Emit `<out>/sdk_extended.h` indexing all extended collector headers present in `out_dir`
+/// and include it cleanly from `<out>/sdk.h`.
+fn emit_sdk_extended_header(out_dir: &Path) -> Result<()> {
+    let mut ext = String::with_capacity(1024);
+    ext.push_str("// Generated by cs2-sdk (do not edit)\n");
+    ext.push_str("// Extended Source 2 SDK subsystems integrated into the unified sdk/ tree.\n");
+    ext.push_str("#pragma once\n\n");
+
+    let direct_headers = [
+        "metadata/build_info.h",
+        "globals/globals.h",
+        "interfaces/vtables.h",
+        "functions/catalog.h",
+        "convars/convars_dump.h",
+        "resources/items_game.h",
+        "network/protobufs.h",
+    ];
+    let mut any = false;
+    for rel in direct_headers {
+        if out_dir.join(rel).is_file() {
+            ext.push_str(&format!("#include \"{rel}\"\n"));
+            any = true;
+        }
+    }
+
+    if out_dir.join("structs/engine/all.h").is_file() {
+        ext.push_str("\n// Opt-in full non-Schema engine class layouts (~6400 structs across 16 subsystems).\n");
+        ext.push_str("// You can also #include individual headers directly, e.g. \"structs/engine/client.h\".\n");
+        ext.push_str("#ifdef CS2_SDK_INCLUDE_ENGINE_STRUCTS\n");
+        ext.push_str("#include \"structs/engine/all.h\"\n");
+        ext.push_str("#endif\n");
+        any = true;
+    }
+
+    if out_dir.join("rtti/hierarchy.h").is_file() {
+        ext.push_str("\n// Opt-in full MSVC RTTI class hierarchy overview.\n");
+        ext.push_str("#ifdef CS2_SDK_INCLUDE_RTTI\n");
+        ext.push_str("#include \"rtti/hierarchy.h\"\n");
+        ext.push_str("#endif\n");
+        any = true;
+    }
+
+    if !any {
+        return Ok(());
+    }
+
+    fs::write(out_dir.join("sdk_extended.h"), &ext)?;
+
+    let sdk_h_path = out_dir.join("sdk.h");
+    if sdk_h_path.is_file() {
+        let mut sdk_h = fs::read_to_string(&sdk_h_path)?;
+        if !sdk_h.contains("#include \"sdk_extended.h\"") {
+            if !sdk_h.ends_with('\n') {
+                sdk_h.push('\n');
+            }
+            sdk_h.push_str("\n// Extended Source 2 subsystems (globals, vtables, catalog, convars, items_game, protobufs, engine structs)\n");
+            sdk_h.push_str("#include \"sdk_extended.h\"\n");
+            fs::write(&sdk_h_path, sdk_h)?;
+        }
+    }
+    Ok(())
 }
 
 /// Remove previously generated SDK files/folders inside `out_dir` while

@@ -292,20 +292,28 @@ impl Collector for VTableCollector {
         Ok(count)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.vtables_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("vtables");
-        fs::create_dir_all(&dir)?;
+        let mut written = Vec::new();
 
-        fs::write(dir.join("vtables.json"), serde_json::to_string_pretty(dump)?)?;
-        fs::write(dir.join("vtables.hpp"), render_vtables_hpp(dump))?;
+        let iface_dir = out_dir.join("interfaces");
+        fs::create_dir_all(&iface_dir)?;
+        fs::write(iface_dir.join("vtables.h"), render_vtables_hpp(dump))?;
+        written.push("interfaces/vtables.h".to_string());
 
-        Ok(vec![
-            "vtables/vtables.json".to_string(),
-            "vtables/vtables.hpp".to_string(),
-        ])
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("vtables");
+            fs::create_dir_all(&json_dir)?;
+            fs::write(
+                json_dir.join("vtables.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/vtables/vtables.json".to_string());
+        }
+
+        Ok(written)
     }
 }
 
@@ -979,4 +987,88 @@ fn render_vtables_hpp(dump: &VTablesDump) -> String {
 
     let _ = writeln!(out, "}} // namespace cs2_research::vtables");
     out
+}
+
+impl VTablesDump {
+    /// Convert all resolved interface vtables (with confirmed/Hex-Rays names) into
+    /// the [`crate::analysis::VTableMap`] consumed by [`crate::sdk::build_model`]
+    /// so `interfaces/all_interfaces.h` includes all 135+ bound interfaces.
+    pub fn to_vtable_map(&self) -> crate::analysis::VTableMap {
+        let mut map = crate::analysis::VTableMap::new();
+        self.merge_into_vtable_map(&mut map);
+        map
+    }
+
+    /// Convert all resolved interface vtables into [`crate::analysis::IfaceClass`] entries
+    /// so `sdk::build_model` emits `interfaces/all_interfaces.h` and `interfaces/interfaces.{h,cpp}`
+    /// with all 135+ discovered interfaces and confirmed method names even in static mode.
+    pub fn to_iface_classes(&self) -> Vec<crate::analysis::IfaceClass> {
+        let mut out = Vec::new();
+        for (mod_name, ifaces) in &self.by_module {
+            for rec in ifaces {
+                let methods = rec
+                    .methods
+                    .iter()
+                    .map(|m| crate::analysis::IfaceMethod {
+                        index: m.index,
+                        name: if m.name != "unknown" {
+                            Some(m.name.clone())
+                        } else {
+                            None
+                        },
+                    })
+                    .collect();
+                out.push(crate::analysis::IfaceClass {
+                    module: mod_name.clone(),
+                    iface_name: rec.interface_name.clone(),
+                    rtti_class: rec.rtti_class.clone(),
+                    methods,
+                    manual: false,
+                });
+            }
+        }
+        out
+    }
+
+    /// Merge resolved vtables & confirmed method names into an existing [`VTableMap`]
+    /// (enriching live dumps with static/IDA interface bindings and method names).
+    pub fn merge_into_vtable_map(&self, target: &mut crate::analysis::VTableMap) {
+        for (mod_name, ifaces) in &self.by_module {
+            let mod_entry = target.entry(mod_name.clone()).or_default();
+            for rec in ifaces {
+                let methods: Vec<crate::analysis::VTableMethod> = rec
+                    .methods
+                    .iter()
+                    .map(|m| crate::analysis::VTableMethod {
+                        module: m.module.clone(),
+                        rva: m.rva_num,
+                        name: if m.name != "unknown" {
+                            Some(m.name.clone())
+                        } else {
+                            None
+                        },
+                    })
+                    .collect();
+
+                mod_entry
+                    .entry(rec.interface_name.clone())
+                    .and_modify(|existing| {
+                        if existing.rtti_class.is_none() {
+                            existing.rtti_class = rec.rtti_class.clone();
+                        }
+                        for (dst, src) in existing.methods.iter_mut().zip(methods.iter()) {
+                            if dst.name.is_none() && src.name.is_some() {
+                                dst.name = src.name.clone();
+                            }
+                        }
+                    })
+                    .or_insert_with(|| crate::analysis::VTableInfo {
+                        vtable_rva: rec.vtable_rva_num,
+                        vtable_module: rec.vtable_module.clone(),
+                        rtti_class: rec.rtti_class.clone(),
+                        methods,
+                    });
+            }
+        }
+    }
 }

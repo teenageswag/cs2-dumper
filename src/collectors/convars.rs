@@ -123,20 +123,28 @@ impl Collector for ConVarCollector {
         Ok(total)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.convars_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("convars");
-        fs::create_dir_all(&dir)?;
+        let mut written = Vec::new();
 
-        fs::write(dir.join("convars.json"), serde_json::to_string_pretty(dump)?)?;
-        fs::write(dir.join("convars.hpp"), render_convars_hpp(dump))?;
+        let cpp_dir = out_dir.join("convars");
+        fs::create_dir_all(&cpp_dir)?;
+        fs::write(cpp_dir.join("convars_dump.h"), render_convars_hpp(dump))?;
+        written.push("convars/convars_dump.h".to_string());
 
-        Ok(vec![
-            "convars/convars.json".to_string(),
-            "convars/convars.hpp".to_string(),
-        ])
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("convars");
+            fs::create_dir_all(&json_dir)?;
+            fs::write(
+                json_dir.join("convars.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/convars/convars.json".to_string());
+        }
+
+        Ok(written)
     }
 }
 

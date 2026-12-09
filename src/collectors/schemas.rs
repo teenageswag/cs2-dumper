@@ -242,36 +242,33 @@ impl Collector for SchemaCollector {
         Ok(count)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.schemas_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("schemas");
-        let mod_dir = dir.join("modules");
-        fs::create_dir_all(&mod_dir)?;
-
         let mut written = Vec::new();
-        fs::write(
-            dir.join("schemas_summary.json"),
-            serde_json::to_string_pretty(dump)?,
-        )?;
-        written.push("schemas/schemas_summary.json".to_string());
+        // C++23 schema headers are emitted directly into `classes/modules/*.h` by `sdk::write_sdk`
+        // (both live and static modes) so there are zero duplicate schema headers.
+        if ctx.emit_json {
+            let dir = out_dir.join("data").join("schemas");
+            let mod_dir = dir.join("modules");
+            fs::create_dir_all(&mod_dir)?;
 
-        for (mod_name, scope) in &dump.scopes {
-            let safe = sanitize_scope_filename(mod_name);
-            let json_rel = format!("schemas/modules/{safe}.json");
             fs::write(
-                research_dir.join(&json_rel),
-                serde_json::to_string_pretty(scope)?,
+                dir.join("schemas_summary.json"),
+                serde_json::to_string_pretty(dump)?,
             )?;
-            written.push(json_rel);
+            written.push("data/schemas/schemas_summary.json".to_string());
 
-            let hpp_rel = format!("schemas/modules/{safe}.hpp");
-            fs::write(
-                research_dir.join(&hpp_rel),
-                render_scope_hpp(&dump.build_version, scope),
-            )?;
-            written.push(hpp_rel);
+            for (mod_name, scope) in &dump.scopes {
+                let safe = sanitize_scope_filename(mod_name);
+                let json_rel = format!("data/schemas/modules/{safe}.json");
+                fs::write(
+                    out_dir.join(&json_rel),
+                    serde_json::to_string_pretty(scope)?,
+                )?;
+                written.push(json_rel);
+            }
         }
 
         Ok(written)
@@ -869,7 +866,7 @@ fn sanitize_scope_filename(name: &str) -> String {
         .to_string()
 }
 
-fn render_scope_hpp(build_version: &str, scope: &SchemaScopeRecord) -> String {
+pub fn render_scope_hpp(build_version: &str, scope: &SchemaScopeRecord) -> String {
     let mut out = String::new();
     let ns = sanitize_scope_filename(&scope.module);
     let _ = writeln!(
@@ -972,5 +969,90 @@ fn sanitize_cpp_ident_simple(raw: &str) -> String {
         format!("_{s}")
     } else {
         s
+    }
+}
+
+impl SchemasDump {
+    /// Convert collected schemas (live or static) into the canonical [`SchemaMap`]
+    /// consumed by [`crate::sdk::build_model`] to emit unified `classes/modules/*.h`.
+    pub fn to_schema_map(&self) -> SchemaMap {
+        let mut out: SchemaMap = BTreeMap::new();
+        for (mod_name, scope) in &self.scopes {
+            let classes: Vec<crate::analysis::Class> = scope
+                .classes
+                .iter()
+                .map(|c| {
+                    let primary_base = c.base_classes.first();
+                    crate::analysis::Class {
+                        name: c.name.clone(),
+                        module_name: c.module.clone(),
+                        parent_name: primary_base.map(|b| b.name.clone()),
+                        parent_module: primary_base.and_then(|b| b.module.clone()),
+                        base_classes: c
+                            .base_classes
+                            .iter()
+                            .map(|b| crate::analysis::BaseClassInfo {
+                                name: b.name.clone(),
+                                module: b.module.clone(),
+                                offset: b.offset,
+                            })
+                            .collect(),
+                        size: c.size,
+                        alignment: c.alignment,
+                        metadata: c
+                            .metadata
+                            .iter()
+                            .map(|m| {
+                                if let (Some(vn), Some(vt)) = (&m.var_name, &m.var_type) {
+                                    ClassMetadata::NetworkVarNames {
+                                        name: vn.clone(),
+                                        type_name: vt.clone(),
+                                    }
+                                } else {
+                                    ClassMetadata::Unknown {
+                                        name: m.name.clone(),
+                                    }
+                                }
+                            })
+                            .collect(),
+                        fields: c
+                            .fields
+                            .iter()
+                            .map(|f| crate::analysis::ClassField {
+                                name: f.name.clone(),
+                                type_name: f.type_name.clone(),
+                                offset: f.offset as i32,
+                                metadata: f.metadata.clone(),
+                            })
+                            .collect(),
+                    }
+                })
+                .collect();
+
+            let enums: Vec<crate::analysis::Enum> = scope
+                .enums
+                .iter()
+                .map(|e| crate::analysis::Enum {
+                    name: e.name.clone(),
+                    alignment: e.alignment,
+                    size: e.size,
+                    enumerator_count: e.members.len() as u16,
+                    min_value: e.min_value,
+                    max_value: e.max_value,
+                    members: e
+                        .members
+                        .iter()
+                        .map(|m| crate::analysis::EnumMember {
+                            name: m.name.clone(),
+                            value: m.value,
+                            metadata: m.metadata.clone(),
+                        })
+                        .collect(),
+                })
+                .collect();
+
+            out.insert(mod_name.clone(), (classes, enums));
+        }
+        out
     }
 }

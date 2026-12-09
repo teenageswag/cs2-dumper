@@ -103,9 +103,13 @@ pub struct Args {
     #[arg(long)]
     pub overrides_dir: Option<PathBuf>,
 
-    /// Explicit output directory for structured research JSON/HPP/PROTO dumps (default: `<output>/research`).
+    /// Explicit output directory for collector exports (default: merged directly into `<output>`).
     #[arg(long)]
     pub research_out: Option<PathBuf>,
+
+    /// Also emit machine-readable JSON files into `<output>/data/` (off by default for a clean C++ SDK).
+    #[arg(long = "json")]
+    pub emit_json: bool,
 
     /// Run only the specified collectors (comma-separated: metadata,interfaces,vtables,rtti,class_layouts,schemas,globals,functions,convars,network,resources).
     #[arg(long = "collectors", value_delimiter = ',')]
@@ -191,6 +195,9 @@ impl Args {
         }
         if let Some(v) = &self.research_out {
             cfg.research_output = Some(v.clone());
+        }
+        if self.emit_json {
+            cfg.emit_json = true;
         }
         if !self.collectors.is_empty() {
             cfg.collectors = self.collectors.clone();

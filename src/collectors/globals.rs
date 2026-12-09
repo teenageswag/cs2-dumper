@@ -247,20 +247,28 @@ impl Collector for GlobalObjectsCollector {
         Ok(total)
     }
 
-    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>> {
+    fn export(&self, ctx: &CollectorContext, out_dir: &Path) -> Result<Vec<String>> {
         let Some(ref dump) = ctx.globals_dump else {
             return Ok(Vec::new());
         };
-        let dir = research_dir.join("globals");
-        fs::create_dir_all(&dir)?;
+        let mut written = Vec::new();
 
-        fs::write(dir.join("globals.json"), serde_json::to_string_pretty(dump)?)?;
-        fs::write(dir.join("globals.hpp"), render_globals_hpp(dump))?;
+        let cpp_dir = out_dir.join("globals");
+        fs::create_dir_all(&cpp_dir)?;
+        fs::write(cpp_dir.join("globals.h"), render_globals_hpp(dump))?;
+        written.push("globals/globals.h".to_string());
 
-        Ok(vec![
-            "globals/globals.json".to_string(),
-            "globals/globals.hpp".to_string(),
-        ])
+        if ctx.emit_json {
+            let json_dir = out_dir.join("data").join("globals");
+            fs::create_dir_all(&json_dir)?;
+            fs::write(
+                json_dir.join("globals.json"),
+                serde_json::to_string_pretty(dump)?,
+            )?;
+            written.push("data/globals/globals.json".to_string());
+        }
+
+        Ok(written)
     }
 }
 

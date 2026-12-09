@@ -206,6 +206,8 @@ pub struct CollectorContext {
     pub live_protobufs: Option<ProtobufMap>,
     /// Optional path to a previous/baseline `include/` dump for cross-referencing.
     pub baseline_dir: Option<PathBuf>,
+    /// When true, collectors also write machine-readable JSON artifacts under `<out>/data/`.
+    pub emit_json: bool,
     /// Lazily loaded & shared PE64 images (lowercase dll name -> Arc<PeImage>).
     pe_cache: BTreeMap<String, Arc<PeImage>>,
     /// Cached static scan of `CS2_PATTERNS` `(index -> Option<(rva, matches)>)` shared across collectors.
@@ -250,6 +252,7 @@ impl CollectorContext {
             live_patterns: None,
             live_protobufs: None,
             baseline_dir: None,
+            emit_json: false,
             pe_cache: BTreeMap::new(),
             static_pattern_hits: None,
             build_metadata: None,
@@ -319,6 +322,73 @@ impl CollectorContext {
         }
         self.static_pattern_hits = Some(results.clone());
         results
+    }
+
+    /// Build a full [`PatternReport`] from statically scanned `CS2_PATTERNS` so
+    /// `--mode static` can emit the real unified `patterns/patterns.h` and `sdk.h`.
+    pub fn build_static_pattern_report(&mut self) -> PatternReport {
+        use crate::patterns::{PatternHit, ResolveKind, database::CS2_PATTERNS, display_name};
+        let cached = self.get_static_pattern_hits();
+        let mut hits = Vec::with_capacity(CS2_PATTERNS.len());
+        let mut modules = BTreeSet::new();
+        let mut found_count = 0usize;
+        let mut unique_addrs: BTreeSet<(String, u64)> = BTreeSet::new();
+
+        for (sig, res) in CS2_PATTERNS.iter().zip(cached.iter()) {
+            modules.insert(sig.module.to_string());
+            let (found, rva, matches, error) = match *res {
+                Some((r, m)) => {
+                    found_count += 1;
+                    unique_addrs.insert((sig.module.to_ascii_lowercase(), r));
+                    (true, Some(r), m, None)
+                }
+                None => (false, None, 0, Some("pattern not found".to_string())),
+            };
+            let resolve_label = match sig.resolve {
+                ResolveKind::None => "raw",
+                ResolveKind::Rel32 { .. } => "rel32",
+                ResolveKind::RipRel { .. } => "riprel",
+            };
+            hits.push(PatternHit {
+                name: display_name(sig.name),
+                raw_name: sig.name.to_string(),
+                module: sig.module.to_string(),
+                resolve: resolve_label,
+                resolve_kind: sig.resolve,
+                extra_off: sig.extra_off,
+                pattern: sig.needle.to_string(),
+                class: sig.class.map(str::to_string),
+                method: sig.method.map(str::to_string),
+                ret: sig.ret.map(str::to_string),
+                args: sig.args.iter().map(|s| (*s).to_string()).collect(),
+                is_vfunc: sig.is_vfunc,
+                vfunc_interface: sig.vfunc_interface.map(str::to_string),
+                prototype: if sig.prototype.is_empty() {
+                    None
+                } else {
+                    Some(sig.prototype.to_string())
+                },
+                bytes: None,
+                pattern_synth: None,
+                healed_from: None,
+                found,
+                match_rva: rva,
+                match_va: rva,
+                rva,
+                va: rva,
+                matches,
+                error,
+                aliases: Vec::new(),
+            });
+        }
+
+        PatternReport {
+            total: CS2_PATTERNS.len(),
+            found: found_count,
+            unique_functions: unique_addrs.len(),
+            modules: modules.into_iter().collect(),
+            hits,
+        }
     }
 }
 
@@ -486,10 +556,14 @@ impl CollectorRunner {
             collectors: statuses,
         };
 
-        fs::write(
-            research_dir.join("summary.json"),
-            serde_json::to_string_pretty(&summary)?,
-        )?;
+        if ctx.emit_json {
+            let data_dir = research_dir.join("data");
+            fs::create_dir_all(&data_dir)?;
+            fs::write(
+                data_dir.join("summary.json"),
+                serde_json::to_string_pretty(&summary)?,
+            )?;
+        }
 
         Ok(summary)
     }

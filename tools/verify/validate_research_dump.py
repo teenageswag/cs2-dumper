@@ -10,13 +10,22 @@ def load(path):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join("sdk", "research")
+    root = sys.argv[1] if len(sys.argv) > 1 else "sdk"
     if not os.path.isdir(root):
         print(f"ERROR: {root} not found", file=sys.stderr)
         sys.exit(1)
 
+    data_root = os.path.join(root, "data") if os.path.isdir(os.path.join(root, "data")) else root
+
     jfiles = sorted(glob.glob(os.path.join(root, "**", "*.json"), recursive=True))
-    hfiles = sorted(glob.glob(os.path.join(root, "**", "*.hpp"), recursive=True))
+    hfiles = sorted(
+        f
+        for f in (
+            glob.glob(os.path.join(root, "**", "*.h"), recursive=True)
+            + glob.glob(os.path.join(root, "**", "*.hpp"), recursive=True)
+        )
+        if os.sep + "vendor" + os.sep not in f
+    )
     pfiles = sorted(glob.glob(os.path.join(root, "**", "*.proto"), recursive=True))
 
     errors = []
@@ -29,9 +38,9 @@ def main():
     for hf in hfiles:
         txt = open(hf, encoding="utf-8").read()
         if "#pragma once" not in txt:
-            errors.append(f"HPP missing #pragma once: {hf}")
+            errors.append(f"Header missing #pragma once: {hf}")
         if txt.count("{") != txt.count("}"):
-            errors.append(f"HPP brace mismatch in {hf}: {{={txt.count('{')} }}={txt.count('}')}")
+            errors.append(f"Header brace mismatch in {hf}: {{={txt.count('{')} }}={txt.count('}')}")
 
     for pf in pfiles:
         txt = open(pf, encoding="utf-8").read()
@@ -40,13 +49,16 @@ def main():
         if txt.count("{") != txt.count("}"):
             errors.append(f"PROTO brace mismatch in {pf}")
 
-    print(f"Validated: {len(jfiles)} JSON, {len(hfiles)} HPP, {len(pfiles)} PROTO files | errors={len(errors)}")
+    print(f"Validated: {len(jfiles)} JSON, {len(hfiles)} H/HPP, {len(pfiles)} PROTO files | errors={len(errors)}")
     for e in errors[:20]:
         print("  ERR:", e)
 
     def maybe(rel):
-        p = os.path.join(root, rel)
-        return load(p) if os.path.isfile(p) else None
+        for base in (data_root, root):
+            p = os.path.join(base, rel)
+            if os.path.isfile(p):
+                return load(p)
+        return None
 
     if m := maybe("metadata/build_metadata.json"):
         print(

@@ -155,9 +155,9 @@ fn class_layout_hpp_emits_static_assert_only_for_confirmed() {
     let files = ClassLayoutCollector
         .export(&ctx, &tmp)
         .expect("export class layouts");
-    assert!(files.iter().any(|f| f == "classes/rendering.hpp"));
+    assert!(files.iter().any(|f| f == "structs/engine/rendering.h"));
 
-    let hpp = fs::read_to_string(tmp.join("classes/rendering.hpp")).expect("read hpp");
+    let hpp = fs::read_to_string(tmp.join("structs/engine/rendering.h")).expect("read h");
     // Explicit padding for gap [0x08..0x18)
     assert!(hpp.contains("std::uint8_t _pad_0x8[0x10];"));
     // Confirmed size + confirmed fields MUST have static_assert
@@ -299,6 +299,19 @@ fn collector_runner_handles_all_ids_and_determinism() {
             .count(),
         CollectorId::ALL.len() - 1
     );
+
+    // Default `emit_json == false`: emits C++ header (`metadata/build_info.h`) and ZERO JSON files.
+    assert!(tmp.join("metadata/build_info.h").is_file());
+    assert!(!tmp.join("data/summary.json").exists());
+    assert!(!tmp.join("data/metadata/build_metadata.json").exists());
+
+    // Opt-in `emit_json == true`: also emits `data/summary.json` and `data/metadata/build_metadata.json`.
+    ctx.emit_json = true;
+    runner
+        .run(&mut ctx, &sel, &tmp, &cancel, &mut |e| events.push(e))
+        .expect("run metadata with json");
+    assert!(tmp.join("data/summary.json").is_file());
+    assert!(tmp.join("data/metadata/build_metadata.json").is_file());
 
     let _ = fs::remove_dir_all(&tmp);
 }
