@@ -11,11 +11,21 @@ import io, os, re, json, struct, sys
 
 REPO = os.environ.get('CS2_SDK_REPO') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 GAME = os.environ.get('CS2_GAME_DIR') or r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game'
-CSGO_MODS = {'client.dll', 'server.dll', 'matchmaking.dll'}
+CSGO_MODS = {'client.dll', 'server.dll', 'matchmaking.dll', 'host.dll', 'modtools.dll'}
 
 def mod_path(m):
-    return os.path.join(GAME, 'csgo' if m in CSGO_MODS else '', 'bin', 'win64', m) if m in CSGO_MODS \
-        else os.path.join(GAME, 'bin', 'win64', m)
+    ml = m.lower()
+    if ml in CSGO_MODS:
+        return os.path.join(GAME, 'csgo', 'bin', 'win64', m)
+    p = os.path.join(GAME, 'bin', 'win64', m)
+    if os.path.isfile(p):
+        return p
+    # Fallback: Steam root (e.g. GameOverlayRenderer64.dll)
+    steam = os.path.abspath(os.path.join(GAME, '..', '..', '..', '..'))
+    for cand in (os.path.join(steam, m), os.path.join(steam, 'GameOverlayRenderer64.dll') if ml == 'gameoverlayrenderer64.dll' else ''):
+        if cand and os.path.isfile(cand):
+            return cand
+    return p
 
 class Img:
     """PE mapped as in memory (sections at their VA)."""
@@ -43,15 +53,21 @@ class Img:
 def parse_db():
     src = io.open(os.path.join(REPO, 'src', 'patterns', 'database.rs'), encoding='utf-8-sig').read()
     out = []
-    for m in re.finditer(r'Pattern\s*\{(.*?prototype\s*:\s*"(?:[^"\\]|\\.)*"\s*,?\s*)\}', src, re.S):
+    for m in re.finditer(r'Pattern\s*\{(.*?)(?:\.\.Pattern::DEFAULT\s*)?\}', src, re.S):
         body = m.group(1)
+        if 'needle' not in body or 'module' not in body:
+            continue
         g = lambda k: (re.search(k + r'\s*:\s*"((?:[^"\\]|\\.)*)"', body) or [None, None])[1]
         mr = re.search(r'resolve\s*:\s*ResolveKind::(\w+)\s*\{\s*rel_off\s*:\s*(\d+)', body)
         if mr:
             rs = ('REL' if mr.group(1) == 'Rel32' else 'RIP') + ':' + mr.group(2)
         else:
-            rs = re.search(r'resolve\s*:\s*(\w+)', body).group(1)
-        eo = int(re.search(r'extra_off\s*:\s*(-?(?:0x[0-9A-Fa-f]+|\d+))', body).group(1), 0)
+            rm = re.search(r'resolve\s*:\s*(\w+)', body)
+            if not rm:
+                continue
+            rs = rm.group(1)
+        eom = re.search(r'extra_off\s*:\s*(-?(?:0x[0-9A-Fa-f]+|\d+))', body)
+        eo = int(eom.group(1), 0) if eom else 0
         out.append({'name': g('name'), 'module': g('module'), 'needle': g('needle'), 'resolve': rs, 'extra_off': eo,
                     'line': src[:m.start()].count('\n') + 1})
     return out

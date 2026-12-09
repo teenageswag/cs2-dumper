@@ -14,8 +14,11 @@ use memflow::prelude::v1::*;
 use serde_json::json;
 use simplelog::*;
 
+use crate::binary::GameInstall;
+use crate::collectors::{CollectorContext, CollectorRunner, CollectorSelection, DumpMode};
 use crate::config::AppConfig;
 use crate::events::{CancelToken, DumpEvent, SoundCue};
+use crate::provenance::VersionedOverrides;
 use crate::{analysis, checks, patterns, sdk};
 
 /// Summary returned after a dump run completes.
@@ -177,6 +180,19 @@ pub fn run_dump(
     });
 
     cancel.check()?;
+    let run_static_only = match cfg.mode {
+        DumpMode::Static => true,
+        DumpMode::Live => false,
+        DumpMode::Auto => {
+            cfg.connector.is_none()
+                && !crate::process_probe::probe_process(&cfg.process_name).running
+        }
+    };
+
+    if run_static_only {
+        return run_static_dump(cfg, &out_dir, &now, cancel, emit);
+    }
+
     emit(DumpEvent::Section("Attach".into()));
     let mut os = build_os(cfg)?;
     cancel.check()?;
@@ -515,6 +531,52 @@ pub fn run_dump(
         }
     };
 
+    // --- modular research collectors (optional static+live enrichment) -----
+    let mut research_summary_json = json!(null);
+    if !cfg.no_research {
+        cancel.check()?;
+        emit(DumpEvent::Section("Research Collectors".into()));
+        let research_dir = cfg
+            .research_output
+            .clone()
+            .unwrap_or_else(|| out_dir.join("research"));
+        let install = GameInstall::discover(cfg.game_dir.as_deref()).ok();
+        let build_tag = install
+            .as_ref()
+            .and_then(|i| i.steam_inf.as_ref())
+            .and_then(|s| s.build_tag())
+            .or_else(|| build_number.map(|b| b.to_string()));
+        let ver_overrides =
+            VersionedOverrides::load_for_build(&cfg.overrides_dir, build_tag.as_deref())
+                .unwrap_or_default();
+        let mut rctx = CollectorContext::new(DumpMode::Live, install, ver_overrides);
+        rctx.live_build_number = build_number;
+        if let Ok(mlist) = process.module_list() {
+            for m in mlist {
+                rctx.live_module_bases
+                    .insert(m.name.to_string().to_ascii_lowercase(), m.base.to_umem());
+            }
+        }
+        rctx.live_analysis = analysis_result;
+        rctx.live_patterns = sig_report.as_ref().cloned();
+        rctx.live_protobufs = Some(protobufs);
+        let selection = CollectorSelection::from_lists(&cfg.collectors, &cfg.skip_collectors)
+            .unwrap_or_default();
+        let runner = CollectorRunner::new();
+        match runner.run(&mut rctx, &selection, &research_dir, cancel, emit) {
+            Ok(summary) => {
+                research_summary_json = serde_json::to_value(&summary).unwrap_or(json!(null));
+            }
+            Err(e) if crate::events::is_cancelled_error(&e) => return Err(e),
+            Err(e) => {
+                emit(DumpEvent::Warn(format!(
+                    "research collector pass failed: {}",
+                    e
+                )));
+            }
+        }
+    }
+
     // --- manifest.json -----------------------------------------------------
     let (patterns_found, patterns_total) = sig_report
         .as_ref()
@@ -529,6 +591,7 @@ pub fn run_dump(
 
     let manifest = json!({
         "generated_at": now.to_rfc3339(),
+        "mode": "live",
         "process": cfg.process_name,
         "header_only": emit_opts.header_only,
         "per_class_headers": emit_opts.per_class_headers,
@@ -543,6 +606,7 @@ pub fn run_dump(
         "signature_counts": sig_counts,
         "sdk_counts": sdk_summary,
         "build_report": build_report_json,
+        "research": research_summary_json,
     });
     fs::write(
         out_dir.join("manifest.json"),
@@ -633,6 +697,123 @@ pub fn run_dump(
         methods_count,
         interfaces_count,
         checks_ok,
+    })
+}
+
+/// Static/offline dump pipeline — analyzes CS2 DLLs, VPKs, and `steam.inf`
+/// without requiring a running `cs2.exe` process.
+fn run_static_dump(
+    cfg: &AppConfig,
+    out_dir: &Path,
+    now: &chrono::DateTime<Local>,
+    cancel: &CancelToken,
+    emit: &mut dyn FnMut(DumpEvent),
+) -> Result<DumpOutcome> {
+    cancel.check()?;
+    emit(DumpEvent::Section("Static CS2 Installation Discovery".into()));
+    let install = GameInstall::discover(cfg.game_dir.as_deref())?;
+    let build_tag = install
+        .steam_inf
+        .as_ref()
+        .and_then(|s| s.build_tag());
+    let build_number = install
+        .steam_inf
+        .as_ref()
+        .and_then(|s| s.client_version.as_deref())
+        .and_then(|v| v.parse::<u32>().ok());
+
+    emit(DumpEvent::Kv {
+        key: "Game dir".into(),
+        value: install.game_dir.display().to_string(),
+    });
+    emit(DumpEvent::Kv {
+        key: "Build tag".into(),
+        value: build_tag.clone().unwrap_or_else(|| "unknown".into()),
+    });
+    emit(DumpEvent::Kv {
+        key: "DLLs found".into(),
+        value: install.dll_paths.len().to_string(),
+    });
+    emit(DumpEvent::Kv {
+        key: "VPK dirs".into(),
+        value: install.vpk_dirs.len().to_string(),
+    });
+
+    let ver_overrides =
+        VersionedOverrides::load_for_build(&cfg.overrides_dir, build_tag.as_deref())
+            .unwrap_or_else(|e| {
+                emit(DumpEvent::Warn(format!(
+                    "failed to load overrides from {}: {}",
+                    cfg.overrides_dir.display(),
+                    e
+                )));
+                VersionedOverrides::default()
+            });
+
+    let mut ctx = CollectorContext::new(DumpMode::Static, Some(install.clone()), ver_overrides);
+    let baseline = PathBuf::from("include");
+    if baseline.is_dir() {
+        ctx.baseline_dir = Some(baseline);
+    }
+
+    let research_dir = cfg
+        .research_output
+        .clone()
+        .unwrap_or_else(|| out_dir.join("research"));
+    let selection = CollectorSelection::from_lists(&cfg.collectors, &cfg.skip_collectors)?;
+
+    emit(DumpEvent::Section("Static Research Collectors".into()));
+    emit(DumpEvent::Cue(SoundCue::Step));
+    let runner = CollectorRunner::new();
+    let summary = runner.run(&mut ctx, &selection, &research_dir, cancel, emit)?;
+
+    let any_error = summary.collectors.iter().any(|c| c.status == "error");
+    let module_names: Vec<String> = install.dll_paths.keys().cloned().collect();
+
+    let manifest = json!({
+        "generated_at": now.to_rfc3339(),
+        "mode": "static",
+        "game_dir": install.game_dir.display().to_string(),
+        "build_version": summary.build_version,
+        "build_number": summary.build_number,
+        "modules": module_names,
+        "research": summary,
+    });
+    fs::write(
+        out_dir.join("manifest.json"),
+        serde_json::to_string_pretty(&manifest)?,
+    )?;
+
+    let ok = !any_error;
+    emit(DumpEvent::Divider);
+    emit(DumpEvent::Cue(if ok {
+        SoundCue::Success
+    } else {
+        SoundCue::Failure
+    }));
+    emit(DumpEvent::Done {
+        ok,
+        msg: format!(
+            "Static dump complete for build {} — {} file(s) written to {}",
+            summary.build_version,
+            summary.total_files_exported,
+            research_dir.display()
+        ),
+    });
+
+    Ok(DumpOutcome {
+        exit_code: if ok { 0 } else { 1 },
+        all_ok: ok,
+        build_number: summary.build_number.or(build_number),
+        output_dir: out_dir.to_path_buf(),
+        files_emitted: summary.total_files_exported,
+        patterns_found: 0,
+        patterns_total: 0,
+        classes_count: 0,
+        enums_count: 0,
+        methods_count: 0,
+        interfaces_count: 0,
+        checks_ok: ok,
     })
 }
 

@@ -149,7 +149,7 @@ pub struct PatternHit {
     pub aliases: Vec<String>,
 }
 
-#[derive(Default, Debug, serde::Serialize)]
+#[derive(Clone, Default, Debug, serde::Serialize)]
 pub struct PatternReport {
     pub total: usize,
     pub found: usize,

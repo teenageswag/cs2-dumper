@@ -91,6 +91,34 @@ pub struct Args {
     #[arg(long)]
     pub previous: Option<PathBuf>,
 
+    /// Dump mode: `auto` (live if running, else static), `static` (offline DLL/VPK), or `live`.
+    #[arg(long)]
+    pub mode: Option<String>,
+
+    /// Explicit path to the Counter-Strike 2 `game/` directory for static/hybrid collectors.
+    #[arg(long)]
+    pub game_dir: Option<PathBuf>,
+
+    /// Directory containing versioned override TOML files (`overrides/common.toml`, `overrides/<build>.toml`).
+    #[arg(long)]
+    pub overrides_dir: Option<PathBuf>,
+
+    /// Explicit output directory for structured research JSON/HPP/PROTO dumps (default: `<output>/research`).
+    #[arg(long)]
+    pub research_out: Option<PathBuf>,
+
+    /// Run only the specified collectors (comma-separated: metadata,interfaces,vtables,rtti,class_layouts,schemas,globals,functions,convars,network,resources).
+    #[arg(long = "collectors", value_delimiter = ',')]
+    pub collectors: Vec<String>,
+
+    /// Skip specific collectors (comma-separated or repeatable).
+    #[arg(long = "skip-collector", value_delimiter = ',')]
+    pub skip_collectors: Vec<String>,
+
+    /// Disable the modular research collector export pass.
+    #[arg(long)]
+    pub no_research: bool,
+
     /// Internal flag: attach elevated child to parent console PID.
     #[arg(long, hide = true)]
     pub attach_console: Option<u32>,
@@ -150,6 +178,29 @@ impl Args {
         if let Some(v) = &self.previous {
             cfg.previous = Some(v.clone());
         }
+        if let Some(m) = &self.mode
+            && let Ok(parsed) = crate::collectors::DumpMode::parse(m)
+        {
+            cfg.mode = parsed;
+        }
+        if let Some(v) = &self.game_dir {
+            cfg.game_dir = Some(v.clone());
+        }
+        if let Some(v) = &self.overrides_dir {
+            cfg.overrides_dir = v.clone();
+        }
+        if let Some(v) = &self.research_out {
+            cfg.research_output = Some(v.clone());
+        }
+        if !self.collectors.is_empty() {
+            cfg.collectors = self.collectors.clone();
+        }
+        if !self.skip_collectors.is_empty() {
+            cfg.skip_collectors = self.skip_collectors.clone();
+        }
+        if self.no_research {
+            cfg.no_research = true;
+        }
     }
 }
 
@@ -174,7 +225,27 @@ pub fn run() -> i32 {
         return 1;
     }
 
+    let cfg_path = args.config.clone().unwrap_or_else(AppConfig::default_path);
+    let mut cfg = AppConfig::load_or_default(&cfg_path).unwrap_or_default();
+    args.apply_to(&mut cfg);
+
+    if let Some(m) = &args.mode
+        && let Err(e) = crate::collectors::DumpMode::parse(m)
+    {
+        eprintln!("Error: {e}");
+        return 2;
+    }
+
+    let needs_live_elevation = match cfg.mode {
+        crate::collectors::DumpMode::Static => false,
+        crate::collectors::DumpMode::Live => true,
+        crate::collectors::DumpMode::Auto => {
+            args.diagnose_schemas || crate::process_probe::probe_process(&cfg.process_name).running
+        }
+    };
+
     if cfg!(windows)
+        && needs_live_elevation
         && args.connector.is_none()
         && !console::is_elevated()
         && args.attach_console.is_none()
@@ -191,10 +262,6 @@ pub fn run() -> i32 {
             }
         }
     }
-
-    let cfg_path = args.config.clone().unwrap_or_else(AppConfig::default_path);
-    let mut cfg = AppConfig::load_or_default(&cfg_path).unwrap_or_default();
-    args.apply_to(&mut cfg);
 
     cli_output::init(!cfg.sound);
 

@@ -113,6 +113,20 @@ pub struct AppConfig {
     pub previous: Option<PathBuf>,
     pub connector: Option<String>,
     pub connector_args: Option<String>,
+    /// Execution mode: `auto` (live if cs2.exe running, else static), `static`, or `live`.
+    pub mode: crate::collectors::DumpMode,
+    /// Explicit path to CS2 `game/` directory for static/hybrid analysis.
+    pub game_dir: Option<PathBuf>,
+    /// Explicit directory for versioned override TOML files (default: `overrides`).
+    pub overrides_dir: PathBuf,
+    /// Optional explicit output directory for research dumps (defaults to `<output>/research`).
+    pub research_output: Option<PathBuf>,
+    /// If non-empty, only run these collectors (comma-separated or repeated).
+    pub collectors: Vec<String>,
+    /// Collectors to skip (comma-separated or repeated).
+    pub skip_collectors: Vec<String>,
+    /// Disable the modular research collector export pass.
+    pub no_research: bool,
 }
 
 impl Default for AppConfig {
@@ -135,6 +149,13 @@ impl Default for AppConfig {
             previous: None,
             connector: None,
             connector_args: None,
+            mode: crate::collectors::DumpMode::Auto,
+            game_dir: None,
+            overrides_dir: PathBuf::from("overrides"),
+            research_output: None,
+            collectors: Vec::new(),
+            skip_collectors: Vec::new(),
+            no_research: false,
         }
     }
 }

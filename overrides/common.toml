@@ -1,0 +1,35 @@
+# Common version-independent overrides for CS2 SDK Dumper.
+#
+# Build-specific overrides live in `overrides/<build>.toml` (e.g., `overrides/2000952.toml`)
+# and take precedence over entries here.
+#
+# All entries must carry explicit `confidence` ("confirmed" | "inferred" | "unknown")
+# and `source` ("override" | "decompile" | "rtti" | "schema" | "pattern").
+# Never fabricate unverified offsets, sizes, or method names.
+
+description = "Shared Source 2 / DXGI well-known definitions"
+
+# Standard Microsoft DirectX 11 IDXGISwapChain vtable methods (public Windows SDK ABI)
+[[functions]]
+module = "gameoverlayrenderer64.dll"
+name = "IDXGISwapChain::Present"
+prototype = "HRESULT __stdcall Present(IDXGISwapChain* this, UINT SyncInterval, UINT Flags)"
+return_type = "HRESULT"
+args = ["UINT SyncInterval", "UINT Flags"]
+calling_convention = "__stdcall"
+vtable_index = 8
+category = "rendering"
+confidence = "confirmed"
+source = "override"
+
+[[functions]]
+module = "gameoverlayrenderer64.dll"
+name = "IDXGISwapChain::ResizeBuffers"
+prototype = "HRESULT __stdcall ResizeBuffers(IDXGISwapChain* this, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)"
+return_type = "HRESULT"
+args = ["UINT BufferCount", "UINT Width", "UINT Height", "DXGI_FORMAT NewFormat", "UINT SwapChainFlags"]
+calling_convention = "__stdcall"
+vtable_index = 13
+category = "rendering"
+confidence = "confirmed"
+source = "override"

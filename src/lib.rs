@@ -1,7 +1,9 @@
 pub mod analysis;
+pub mod binary;
 pub mod checks;
 pub mod cli;
 pub mod cli_output;
+pub mod collectors;
 pub mod config;
 pub mod console;
 pub mod events;
@@ -10,5 +12,6 @@ pub mod memory;
 pub mod patterns;
 pub mod pipeline;
 pub mod process_probe;
+pub mod provenance;
 pub mod sdk;
 pub mod source2;

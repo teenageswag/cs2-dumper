@@ -1,0 +1,492 @@
+//! Modular collector framework for static and live Source 2 architecture analysis.
+//!
+//! Each data domain (build metadata, interfaces, vtables, MSVC RTTI, non-schema
+//! class layouts, Schema System, global objects, functions, ConVars, network
+//! protobufs/events, and VPK game resources) is implemented as an independent
+//! [`Collector`] with:
+//! - Independent lifecycle (`collect` -> normalize -> `export`)
+//! - Fault isolation (one failing collector never halts remaining collectors)
+//! - Shared cached [`PeImage`] instances (zero duplicate binary reading)
+//! - Deterministic sorted output across JSON, HPP, and PROTO formats
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+use anyhow::{Context, Result, anyhow};
+use serde::{Deserialize, Serialize};
+
+use crate::analysis::{AnalysisResult, ProtobufMap};
+use crate::binary::{GameInstall, PeImage};
+use crate::events::{CancelToken, DumpEvent};
+use crate::patterns::PatternReport;
+use crate::provenance::VersionedOverrides;
+
+pub mod metadata;
+
+pub use metadata::{BuildMetadata, BuildMetadataCollector, ModuleMetadata};
+
+/// Execution mode for the dumper pipeline.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DumpMode {
+    /// Attach to live `cs2.exe` if running, otherwise fall back to static analysis
+    /// of the installed CS2 game directory.
+    #[default]
+    Auto,
+    /// Pure static analysis of CS2 DLLs, VPK archives, and `steam.inf` (no process required).
+    Static,
+    /// Live process memory analysis via `memflow` (plus optional static enrichment if game_dir is found).
+    Live,
+}
+
+impl DumpMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Static => "static",
+            Self::Live => "live",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "auto" => Ok(Self::Auto),
+            "static" | "offline" => Ok(Self::Static),
+            "live" | "dynamic" => Ok(Self::Live),
+            other => Err(anyhow!(
+                "unknown dump mode '{}' (expected auto, static, or live)",
+                other
+            )),
+        }
+    }
+}
+
+/// Stable identifier for every modular collector, usable in `--collectors` / `--skip-collector`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CollectorId {
+    Metadata,
+    Interfaces,
+    Vtables,
+    Rtti,
+    ClassLayouts,
+    Schemas,
+    Globals,
+    Functions,
+    Convars,
+    Network,
+    Resources,
+}
+
+impl CollectorId {
+    pub const ALL: &'static [CollectorId] = &[
+        Self::Metadata,
+        Self::Interfaces,
+        Self::Vtables,
+        Self::Rtti,
+        Self::ClassLayouts,
+        Self::Schemas,
+        Self::Globals,
+        Self::Functions,
+        Self::Convars,
+        Self::Network,
+        Self::Resources,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Metadata => "metadata",
+            Self::Interfaces => "interfaces",
+            Self::Vtables => "vtables",
+            Self::Rtti => "rtti",
+            Self::ClassLayouts => "class_layouts",
+            Self::Schemas => "schemas",
+            Self::Globals => "globals",
+            Self::Functions => "functions",
+            Self::Convars => "convars",
+            Self::Network => "network",
+            Self::Resources => "resources",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "metadata" | "build" | "build_metadata" => Ok(Self::Metadata),
+            "interfaces" | "iface" | "ifaces" => Ok(Self::Interfaces),
+            "vtables" | "vtable" => Ok(Self::Vtables),
+            "rtti" => Ok(Self::Rtti),
+            "class_layouts" | "layouts" | "classes" => Ok(Self::ClassLayouts),
+            "schemas" | "schema" => Ok(Self::Schemas),
+            "globals" | "global" | "offsets" => Ok(Self::Globals),
+            "functions" | "funcs" | "patterns" => Ok(Self::Functions),
+            "convars" | "convar" | "cvars" => Ok(Self::Convars),
+            "network" | "protobufs" | "proto" | "net" => Ok(Self::Network),
+            "resources" | "vpk" | "items" => Ok(Self::Resources),
+            other => Err(anyhow!(
+                "unknown collector '{}'. Valid collectors: {}",
+                other,
+                Self::ALL
+                    .iter()
+                    .map(|c| c.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        }
+    }
+}
+
+/// Filter controlling which collectors run.
+#[derive(Clone, Debug, Default)]
+pub struct CollectorSelection {
+    /// If non-empty, ONLY these collectors run.
+    pub only: BTreeSet<CollectorId>,
+    /// Collectors explicitly excluded.
+    pub skip: BTreeSet<CollectorId>,
+}
+
+impl CollectorSelection {
+    pub fn is_enabled(&self, id: CollectorId) -> bool {
+        if !self.only.is_empty() && !self.only.contains(&id) {
+            return false;
+        }
+        !self.skip.contains(&id)
+    }
+
+    pub fn from_lists(only: &[String], skip: &[String]) -> Result<Self> {
+        let mut sel = Self::default();
+        for item in only {
+            for part in item.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                sel.only.insert(CollectorId::parse(part)?);
+            }
+        }
+        for item in skip {
+            for part in item.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                sel.skip.insert(CollectorId::parse(part)?);
+            }
+        }
+        Ok(sel)
+    }
+}
+
+/// Shared execution context passed across collectors in dependency order.
+pub struct CollectorContext {
+    pub effective_mode: DumpMode,
+    pub install: Option<GameInstall>,
+    pub overrides: VersionedOverrides,
+    pub build_version: Option<String>,
+    pub live_build_number: Option<u32>,
+    /// Live module base addresses (lowercase dll name -> base VA), populated in live mode.
+    pub live_module_bases: BTreeMap<String, u64>,
+    /// Optional live analysis artifacts when attached to `cs2.exe`.
+    pub live_analysis: Option<AnalysisResult>,
+    pub live_patterns: Option<PatternReport>,
+    pub live_protobufs: Option<ProtobufMap>,
+    /// Optional path to a previous/baseline `include/` dump for cross-referencing.
+    pub baseline_dir: Option<PathBuf>,
+    /// Lazily loaded & shared PE64 images (lowercase dll name -> Arc<PeImage>).
+    pe_cache: BTreeMap<String, Arc<PeImage>>,
+
+    // Collector outputs (populated sequentially by each collector)
+    pub build_metadata: Option<BuildMetadata>,
+}
+
+impl CollectorContext {
+    pub fn new(
+        effective_mode: DumpMode,
+        install: Option<GameInstall>,
+        overrides: VersionedOverrides,
+    ) -> Self {
+        let build_version = install
+            .as_ref()
+            .and_then(|i| i.steam_inf.as_ref())
+            .and_then(|s| s.build_tag());
+        Self {
+            effective_mode,
+            install,
+            overrides,
+            build_version,
+            live_build_number: None,
+            live_module_bases: BTreeMap::new(),
+            live_analysis: None,
+            live_patterns: None,
+            live_protobufs: None,
+            baseline_dir: None,
+            pe_cache: BTreeMap::new(),
+            build_metadata: None,
+        }
+    }
+
+    /// Return the best available game version string (steam.inf ClientVersion or live build number).
+    pub fn version_tag(&self) -> String {
+        self.build_version
+            .clone()
+            .or_else(|| self.live_build_number.map(|b| b.to_string()))
+            .unwrap_or_else(|| "unknown".to_string())
+    }
+
+    /// Load (or retrieve cached) [`PeImage`] for `module_name` (case-insensitive).
+    pub fn load_pe(&mut self, module_name: &str) -> Result<Arc<PeImage>> {
+        let key = module_name.to_ascii_lowercase();
+        if let Some(cached) = self.pe_cache.get(&key) {
+            return Ok(Arc::clone(cached));
+        }
+        let path = self
+            .install
+            .as_ref()
+            .and_then(|i| i.module_path(&key))
+            .cloned()
+            .ok_or_else(|| anyhow!("module '{}' not found in CS2 game directory", module_name))?;
+        let pe = Arc::new(
+            PeImage::from_file(&path)
+                .with_context(|| format!("failed to load PE '{}'", path.display()))?,
+        );
+        self.pe_cache.insert(key, Arc::clone(&pe));
+        Ok(pe)
+    }
+
+    /// List all discovered DLL filenames (lowercase) in deterministic sorted order.
+    pub fn all_dll_names(&self) -> Vec<String> {
+        self.install
+            .as_ref()
+            .map(|i| i.dll_paths.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+}
+
+/// Independent, fault-isolated data collector.
+pub trait Collector {
+    fn id(&self) -> CollectorId;
+    fn name(&self) -> &'static str;
+    /// Collect & normalize data into `ctx`, returning primary item count.
+    fn collect(&self, ctx: &mut CollectorContext) -> Result<usize>;
+    /// Export collected artifacts under `research_dir`, returning relative file paths written.
+    fn export(&self, ctx: &CollectorContext, research_dir: &Path) -> Result<Vec<String>>;
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CollectorStatus {
+    pub id: CollectorId,
+    pub name: String,
+    pub status: String, // "ok" | "skipped" | "error"
+    pub items: usize,
+    pub elapsed_ms: u64,
+    pub files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CollectorRunSummary {
+    pub mode: String,
+    pub build_version: String,
+    pub build_number: Option<u32>,
+    pub overrides_loaded: Vec<String>,
+    pub total_files_exported: usize,
+    pub collectors: Vec<CollectorStatus>,
+}
+
+/// Orchestrates running enabled collectors in dependency order with fault isolation.
+pub struct CollectorRunner {
+    collectors: Vec<Box<dyn Collector>>,
+}
+
+impl Default for CollectorRunner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CollectorRunner {
+    pub fn new() -> Self {
+        Self {
+            collectors: vec![Box::new(BuildMetadataCollector)],
+        }
+    }
+
+    pub fn with_collectors(collectors: Vec<Box<dyn Collector>>) -> Self {
+        Self { collectors }
+    }
+
+    pub fn run(
+        &self,
+        ctx: &mut CollectorContext,
+        selection: &CollectorSelection,
+        research_dir: &Path,
+        cancel: &CancelToken,
+        emit: &mut dyn FnMut(DumpEvent),
+    ) -> Result<CollectorRunSummary> {
+        fs::create_dir_all(research_dir)
+            .with_context(|| format!("failed to create {}", research_dir.display()))?;
+
+        let mut statuses = Vec::with_capacity(self.collectors.len());
+        let mut total_files = 0usize;
+
+        for collector in &self.collectors {
+            cancel.check()?;
+            let id = collector.id();
+            let name = collector.name().to_string();
+
+            if !selection.is_enabled(id) {
+                statuses.push(CollectorStatus {
+                    id,
+                    name,
+                    status: "skipped".to_string(),
+                    items: 0,
+                    elapsed_ms: 0,
+                    files: Vec::new(),
+                    error: None,
+                });
+                continue;
+            }
+
+            let t0 = Instant::now();
+            match collector.collect(ctx) {
+                Ok(items) => match collector.export(ctx, research_dir) {
+                    Ok(files) => {
+                        let elapsed_ms = t0.elapsed().as_millis() as u64;
+                        total_files += files.len();
+                        emit(DumpEvent::Ok(format!(
+                            "{}: {} items ({} file(s), {} ms)",
+                            name,
+                            items,
+                            files.len(),
+                            elapsed_ms
+                        )));
+                        statuses.push(CollectorStatus {
+                            id,
+                            name,
+                            status: "ok".to_string(),
+                            items,
+                            elapsed_ms,
+                            files,
+                            error: None,
+                        });
+                    }
+                    Err(err) => {
+                        let elapsed_ms = t0.elapsed().as_millis() as u64;
+                        emit(DumpEvent::Warn(format!("{name} export failed: {err}")));
+                        statuses.push(CollectorStatus {
+                            id,
+                            name,
+                            status: "error".to_string(),
+                            items,
+                            elapsed_ms,
+                            files: Vec::new(),
+                            error: Some(format!("export failed: {err}")),
+                        });
+                    }
+                },
+                Err(err) => {
+                    let elapsed_ms = t0.elapsed().as_millis() as u64;
+                    emit(DumpEvent::Warn(format!("{name} failed: {err}")));
+                    statuses.push(CollectorStatus {
+                        id,
+                        name,
+                        status: "error".to_string(),
+                        items: 0,
+                        elapsed_ms,
+                        files: Vec::new(),
+                        error: Some(err.to_string()),
+                    });
+                }
+            }
+        }
+
+        let summary = CollectorRunSummary {
+            mode: ctx.effective_mode.as_str().to_string(),
+            build_version: ctx.version_tag(),
+            build_number: ctx
+                .build_metadata
+                .as_ref()
+                .and_then(|m| m.build_number)
+                .or(ctx.live_build_number),
+            overrides_loaded: ctx.overrides.loaded_files.clone(),
+            total_files_exported: total_files,
+            collectors: statuses,
+        };
+
+        fs::write(
+            research_dir.join("summary.json"),
+            serde_json::to_string_pretty(&summary)?,
+        )?;
+
+        Ok(summary)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct FailCollector;
+    impl Collector for FailCollector {
+        fn id(&self) -> CollectorId {
+            CollectorId::Interfaces
+        }
+        fn name(&self) -> &'static str {
+            "FailCollector"
+        }
+        fn collect(&self, _ctx: &mut CollectorContext) -> Result<usize> {
+            Err(anyhow!("simulated collector failure"))
+        }
+        fn export(&self, _ctx: &CollectorContext, _dir: &Path) -> Result<Vec<String>> {
+            Ok(vec![])
+        }
+    }
+
+    struct OkCollector;
+    impl Collector for OkCollector {
+        fn id(&self) -> CollectorId {
+            CollectorId::Globals
+        }
+        fn name(&self) -> &'static str {
+            "OkCollector"
+        }
+        fn collect(&self, _ctx: &mut CollectorContext) -> Result<usize> {
+            Ok(42)
+        }
+        fn export(&self, _ctx: &CollectorContext, _dir: &Path) -> Result<Vec<String>> {
+            Ok(vec!["globals/globals.json".into()])
+        }
+    }
+
+    #[test]
+    fn fault_isolation_continues_after_collector_error() {
+        let tmp = std::env::temp_dir().join("cs2_dumper_test_fault_isolation");
+        let _ = fs::remove_dir_all(&tmp);
+        let runner = CollectorRunner::with_collectors(vec![
+            Box::new(FailCollector),
+            Box::new(OkCollector),
+        ]);
+        let mut ctx = CollectorContext::new(DumpMode::Static, None, VersionedOverrides::default());
+        let sel = CollectorSelection::default();
+        let cancel = CancelToken::new();
+        let mut events = Vec::new();
+
+        let summary = runner
+            .run(&mut ctx, &sel, &tmp, &cancel, &mut |e| events.push(e))
+            .expect("runner should not abort on single collector failure");
+
+        assert_eq!(summary.collectors.len(), 2);
+        assert_eq!(summary.collectors[0].status, "error");
+        assert_eq!(summary.collectors[1].status, "ok");
+        assert_eq!(summary.collectors[1].items, 42);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn collector_selection_only_and_skip() {
+        let sel = CollectorSelection::from_lists(
+            &["metadata,interfaces,rtti".into()],
+            &["rtti".into()],
+        )
+        .expect("parse selection");
+        assert!(sel.is_enabled(CollectorId::Metadata));
+        assert!(sel.is_enabled(CollectorId::Interfaces));
+        assert!(!sel.is_enabled(CollectorId::Rtti));
+        assert!(!sel.is_enabled(CollectorId::Globals));
+    }
+}
