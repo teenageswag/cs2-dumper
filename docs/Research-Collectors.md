@@ -124,6 +124,9 @@ To reproduce the Hex-Rays analysis on your installed CS2 build:
 # 1. Run headless IDA Pro 9.x / 8.x analysis across core Source 2 DLLs
 python tools/ida/run_ida_analysis.py
 
+# 1b. (Optional) Include large gameplay DLLs (client.dll, server.dll) using pre-built .i64 databases
+python tools/ida/run_ida_analysis.py --modules client.dll,server.dll --i64-dir "C:\path\to\ida_files" --max-decompile 256 --timeout 600
+
 # 2. Generate versioned overrides/<build>.toml from the Hex-Rays JSON outputs
 python tools/ida/summarize_ida.py tools/ida/out/2000952 --emit-overrides overrides/2000952.toml
 

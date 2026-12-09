@@ -39,6 +39,52 @@ DEFAULT_TARGETS = {
     "engine2.dll": ["CEngineClient", "CSource2EngineToClient", "CNetworkClientService", "CGameResourceService", "CGameEventSystem"],
 }
 
+# Large gameplay DLL targets (use --i64-dir with pre-built .i64 databases or --timeout 1800).
+LARGE_TARGETS = {
+    "client.dll": [
+        "CSource2Client",
+        "CPrediction",
+        "CCSGOInput",
+        "CGameEntitySystem",
+        "CViewRender",
+        "CRenderGameSystem",
+        "ClientModeCSNormal",
+        "CGameEventManager",
+        "CCSInventoryManager",
+        "CCSPlayerInventory",
+        "CGCClientSystem",
+        "CPredictionGameSystem",
+        "CCSGameConfiguration",
+        "CCsgoClientUI",
+        "CGameClientExports",
+        "CClientBugBugService",
+        "CEmptyWorldService",
+        "CClientToolsInfo",
+        "CSkeletonInstance",
+        "CModelState",
+        "C_CSGameRules",
+    ],
+    "server.dll": [
+        "CSource2Server",
+        "CSource2GameClients",
+        "CSource2GameEntities",
+        "CGameEntitySystem",
+        "CGameEventManager",
+        "CCSGameRules",
+        "CCSGameConfiguration",
+        "CCSHLTVDirector",
+        "CCSInventoryManager",
+        "CCSPlayerInventory",
+        "CGCClientSystem",
+        "CServerEntitySubclassUtils",
+        "CCustomNavGenSystem",
+        "CNavGameTest",
+        "CServerToolsInfo",
+        "CEmptyWorldService",
+        "CSkeletonInstance",
+    ],
+}
+
 CSGO_DLLS = {"client.dll", "server.dll", "host.dll", "matchmaking.dll", "modtools.dll"}
 
 
@@ -95,21 +141,37 @@ def dll_path(game_dir, module):
     return os.path.join(game_dir, sub, module)
 
 
-def run_module(idat, game_dir, cache_dir, out_dir, module, targets, timeout_s=300):
+def resolve_existing_i64(i64_dir, cache_dir, module):
+    """Find an existing pre-analyzed .i64 in --i64-dir or cache_dir."""
+    candidates = []
+    if i64_dir:
+        candidates.append(os.path.join(i64_dir, module + ".i64"))
+        candidates.append(os.path.join(i64_dir, os.path.splitext(module)[0] + ".i64"))
+    candidates.append(os.path.join(cache_dir, module + ".i64"))
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
+def run_module(idat, game_dir, cache_dir, out_dir, module, targets, timeout_s=300, i64_dir=None, max_decompile=256):
+    existing_i64 = resolve_existing_i64(i64_dir, cache_dir, module)
     path = dll_path(game_dir, module)
-    if not os.path.isfile(path):
+    if not existing_i64 and not os.path.isfile(path):
         print(f"[SKIP] {module}: not found at {path}")
         return None
     out_json = os.path.join(out_dir, module.replace(".dll", ".json"))
-    i64_path = os.path.join(cache_dir, module + ".i64")
+    i64_path = existing_i64 or os.path.join(cache_dir, module + ".i64")
     env = os.environ.copy()
     env["IDA_OUT_JSON"] = out_json
     env["IDA_TARGET_CLASSES"] = ",".join(targets)
-    if os.path.isfile(i64_path):
-        cmd = [idat, "-A", f"-S{ANALYZE_SCRIPT}", i64_path]
+    env["IDA_MAX_DECOMPILE"] = str(max_decompile)
+    if existing_i64:
+        cmd = [idat, "-A", f"-S{ANALYZE_SCRIPT}", existing_i64]
+        print(f"[IDA] analyzing {module} from existing i64 ({existing_i64}, {len(targets)} target classes)...")
     else:
         cmd = [idat, "-A", f"-o{i64_path}", f"-S{ANALYZE_SCRIPT}", path]
-    print(f"[IDA] analyzing {module} ({len(targets)} target classes)...")
+        print(f"[IDA] analyzing {module} ({len(targets)} target classes)...")
     res = subprocess.run(cmd, env=env, timeout=timeout_s, capture_output=True, text=True)
     if res.returncode != 0 or not os.path.isfile(out_json):
         print(f"[ERR] {module}: rc={res.returncode} stderr={res.stderr[:200]}")
@@ -127,7 +189,10 @@ def main():
     ap = argparse.ArgumentParser(description="Headless IDA Pro research runner for CS2 DLLs")
     ap.add_argument("--idat", help="Explicit path to idat.exe / idat64.exe")
     ap.add_argument("--game-dir", help="Explicit path to CS2 game/ directory")
+    ap.add_argument("--i64-dir", help="Directory containing pre-analyzed .i64 databases (e.g. client.dll.i64)")
     ap.add_argument("--modules", help="Comma-separated subset of DLLs to analyze")
+    ap.add_argument("--include-large", action="store_true", help="Include client.dll and server.dll targets")
+    ap.add_argument("--max-decompile", type=int, default=256, help="Max virtual methods to decompile per class")
     ap.add_argument("--timeout", type=int, default=300, help="Per-module timeout in seconds")
     args = ap.parse_args()
 
@@ -141,22 +206,37 @@ def main():
         print("ERROR: CS2 game directory not found. Set CS2_GAME_DIR or pass --game-dir.", file=sys.stderr)
         sys.exit(1)
 
+    i64_dir = args.i64_dir or os.environ.get("IDA_I64_DIR")
     build = read_build_tag(game_dir)
     out_dir = os.path.join(REPO, "tools", "ida", "out", build)
     cache_dir = os.path.join(tempfile.gettempdir(), f"cs2_ida_cache_{build}")
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(cache_dir, exist_ok=True)
 
-    selected = (
-        [m.strip() for m in args.modules.split(",") if m.strip()]
-        if args.modules
-        else list(DEFAULT_TARGETS.keys())
-    )
+    all_targets = dict(DEFAULT_TARGETS)
+    all_targets.update(LARGE_TARGETS)
+
+    if args.modules:
+        selected = [m.strip() for m in args.modules.split(",") if m.strip()]
+    else:
+        selected = list(DEFAULT_TARGETS.keys())
+        if args.include_large:
+            selected.extend(LARGE_TARGETS.keys())
 
     summary = {"build": build, "idat": idat, "modules": {}}
     for mod in selected:
-        targets = DEFAULT_TARGETS.get(mod, [])
-        data = run_module(idat, game_dir, cache_dir, out_dir, mod, targets, timeout_s=args.timeout)
+        targets = all_targets.get(mod, [])
+        data = run_module(
+            idat,
+            game_dir,
+            cache_dir,
+            out_dir,
+            mod,
+            targets,
+            timeout_s=args.timeout,
+            i64_dir=i64_dir,
+            max_decompile=args.max_decompile,
+        )
         if data:
             summary["modules"][mod] = {
                 "total_rtti_vtables": data.get("total_rtti_vtables", 0),

@@ -5471,10 +5471,37 @@ pub static CS2_PATTERNS: &[Pattern] = &[
     Pattern {
         name: "CreateEntityByName_Client",
         module: "client.dll",
-        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 49 8B F8",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC 50 49 8B F8 44 8B F2",
         resolve: NONE,
         extra_off: 0,
         prototype: "void *__fastcall CreateEntityByName(void *es, int a2, const char *name, int a4, int a5, int a6, char a7)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "GetMatricesForView",
+        module: "client.dll",
+        needle: "48 8B C4 48 89 68 ? 48 89 70 ? 57 48 81 EC ? ? ? ? 0F 29 70 ? 49 8B F1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall GetMatricesForView(void *pRenderGameSystem, const void *pView, void *pWorldToView, void *pViewToProjection, void *pWorldToProjection, void *pWorldToPixels)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "FireEventClientSide",
+        module: "client.dll",
+        needle: "40 53 56 41 54 48 83 EC 30 48 8B F2 48 8D 99 ? ? ? ? 4C 8B E1",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "bool __fastcall FireEventClientSide(void *pGameEventManager, void *pEvent)",
+        ..Pattern::DEFAULT
+    },
+    Pattern {
+        name: "CViewRender_OnRenderStart",
+        module: "client.dll",
+        needle: "48 89 5C 24 ? 48 89 6C 24 ? 56 57 41 56 48 81 EC B0 00 00 00 4C 8B F1 48 8D 94 24",
+        resolve: NONE,
+        extra_off: 0,
+        prototype: "void __fastcall OnRenderStart(void *pViewRender)",
         ..Pattern::DEFAULT
     },
 ];

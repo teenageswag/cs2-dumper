@@ -339,27 +339,61 @@ fn resolve_static_interface_vtable<'a>(
     }
 
     // Strategy 2: Scan `.text` RIP-relative xrefs to `instance_rva` (pre-indexed in 1 pass!)
+    // Collect and score all nearby vtable loads so stack-local helper/filter objects inside
+    // caller functions (e.g. `CDefaultTypedEntityInstanceFilter<...>`) never shadow the
+    // real singleton class vtable (e.g. `CPrediction` or `CAsyncFileSystem2`).
+    let expected_rtti = match_interface_to_rtti_class(full_name, base_name, rtti_classes);
     if let Some(inst_rva) = instance_rva
         && let Some(xrefs) = inst_xrefs.get(&inst_rva)
     {
+        let mut best: Option<(i32, &'a RttiClass, u64, Vec<u64>)> = None;
         for xref in xrefs {
-            if let Some(vt_rva) = find_nearby_vtable_load(pe, *xref, rtti_by_vtable)
-                && let Some(&rc) = rtti_by_vtable.get(&vt_rva)
-                && let Some(vt) = rc.vtables.iter().find(|v| v.vtable_rva_num == vt_rva)
-            {
-                return Some((
-                    rc,
-                    vt_rva,
-                    vt.method_rva_nums.clone(),
-                    Confidence::Confirmed,
-                    DataSource::Rtti,
-                ));
+            for vt_rva in find_nearby_vtable_loads(pe, *xref, rtti_by_vtable) {
+                let Some(&rc) = rtti_by_vtable.get(&vt_rva) else {
+                    continue;
+                };
+                let Some(vt) = rc.vtables.iter().find(|v| v.vtable_rva_num == vt_rva) else {
+                    continue;
+                };
+                let mut score: i32 = 0;
+                if let Some(exp) = expected_rtti
+                    && exp.name == rc.name
+                {
+                    score += 200;
+                }
+                if vt.offset == 0 {
+                    score += 40;
+                }
+                if rc.bases.iter().any(|b| b.name == "IAppSystem" && b.offset == 0) {
+                    score += 30;
+                }
+                if !rc.name.contains('<') && !rc.name.starts_with('I') {
+                    score += 20;
+                }
+                if rc.name.contains('<') && vt.method_count <= 2 {
+                    score -= 100;
+                }
+                score += vt.method_count.min(32) as i32;
+
+                if best.as_ref().is_none_or(|(bs, _, _, _)| score > *bs) {
+                    best = Some((score, rc, vt_rva, vt.method_rva_nums.clone()));
+                }
+            }
+        }
+        // Only accept Strategy 2 when the winning candidate is credible (or matches expected RTTI).
+        if let Some((score, rc, vt_rva, methods)) = best
+            && (score >= 40 || expected_rtti.is_none())
+        {
+            // If we have an exact/alias RTTI class match and Strategy 2 only found a tiny
+            // unrelated helper (< 100 score), fall through to Strategy 3 instead.
+            if expected_rtti.is_none() || score >= 100 {
+                return Some((rc, vt_rva, methods, Confidence::Confirmed, DataSource::Rtti));
             }
         }
     }
 
     // Strategy 3: Deterministic RTTI class-name correlation (tagged `Inferred`).
-    if let Some(rc) = match_interface_to_rtti_class(full_name, base_name, rtti_classes)
+    if let Some(rc) = expected_rtti
         && let Some(vt) = rc.vtables.iter().find(|v| v.offset == 0).or_else(|| rc.vtables.first())
     {
         return Some((
@@ -374,19 +408,21 @@ fn resolve_static_interface_vtable<'a>(
     None
 }
 
-/// Inspect a ±96 byte window around an xref to `instance_rva` for `lea reg, [rip+vt_rva]`
+/// Inspect a ±96 byte window around an xref to `instance_rva` for all `lea reg, [rip+vt_rva]`
 /// where `vt_rva` is a known RTTI vtable.
-fn find_nearby_vtable_load(
+fn find_nearby_vtable_loads(
     pe: &PeImage,
     xref_rva: u64,
     rtti_by_vtable: &HashMap<u64, &RttiClass>,
-) -> Option<u64> {
+) -> Vec<u64> {
+    let mut found = Vec::new();
     let lo = xref_rva.saturating_sub(64);
     let hi = (xref_rva + 96).min(pe.image.len() as u64);
-    let bytes = pe.read_bytes(lo, (hi - lo) as usize)?;
-    // Scan raw 7-byte LEA patterns (`48|4C 8D modrm[rip] disp32`) so mid-instruction alignment works
+    let Some(bytes) = pe.read_bytes(lo, (hi - lo) as usize) else {
+        return found;
+    };
     if bytes.len() < 7 {
-        return None;
+        return found;
     }
     for i in 0..=bytes.len() - 7 {
         let b0 = bytes[i];
@@ -396,12 +432,12 @@ fn find_nearby_vtable_load(
             let disp = i32::from_le_bytes(bytes[i + 3..i + 7].try_into().unwrap()) as i64;
             let site = lo + i as u64;
             let target = (site as i64 + 7 + disp) as u64;
-            if rtti_by_vtable.contains_key(&target) {
-                return Some(target);
+            if rtti_by_vtable.contains_key(&target) && !found.contains(&target) {
+                found.push(target);
             }
         }
     }
-    None
+    found
 }
 
 /// Match well-known Source 2 interface naming conventions to an RTTI class in the same DLL.
@@ -440,6 +476,7 @@ fn match_interface_to_rtti_class<'a>(
         "Source2EngineToServer" => Some("CEngineServer"),
         "VEngineCvar" => Some("CCvar"),
         "VFileSystem" => Some("CFileSystem_Stdio"),
+        "VAsyncFileSystem2_" | "VAsyncFileSystem2" => Some("CAsyncFileSystem2"),
         "PanoramaUIEngine" => Some("CUIEngineSource2"),
         "RenderDeviceMgr" => Some("CRenderDeviceMgrDx11"),
         "GameEventSystemClientV" => Some("CGameEventSystem"),
@@ -449,7 +486,7 @@ fn match_interface_to_rtti_class<'a>(
         "Source2ClientPrediction" => Some("CPrediction"),
         "Source2GameEntities" => Some("CSource2GameEntities"),
         "Source2GameClients" => Some("CSource2GameClients"),
-        "Source2Server" => Some("CServerSideClient"),
+        "Source2Server" => Some("CSource2Server"),
         "NetworkClientService_" => Some("CNetworkClientService"),
         "NetworkServerService_" => Some("CNetworkServerService"),
         "VMaterialSystem2_" | "VMaterialSystem2" => Some("CMaterialSystem2"),

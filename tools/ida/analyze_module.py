@@ -39,8 +39,8 @@ except Exception:
     HEXRAYS_OK = False
 
 BASE = idaapi.get_imagebase()
-MAX_VTABLE_METHODS = 256
-MAX_DECOMPILE_PER_CLASS = 64
+MAX_VTABLE_METHODS = 320
+MAX_DECOMPILE_PER_CLASS = int(os.environ.get("IDA_MAX_DECOMPILE", "256"))
 
 
 def read_cstr(ea, max_len=256):
@@ -206,17 +206,40 @@ def collect_fn_strings(fn_ea):
     return strings
 
 
+_SCALED_TYPE_SIZES = {
+    "_BYTE": 1, "char": 1, "unsigned __int8": 1, "__int8": 1, "bool": 1,
+    "_WORD": 2, "short": 2, "unsigned __int16": 2, "__int16": 2,
+    "_DWORD": 4, "int": 4, "unsigned int": 4, "unsigned __int32": 4, "__int32": 4, "float": 4,
+    "_QWORD": 8, "__int64": 8, "unsigned __int64": 8, "double": 8,
+    "_OWORD": 16, "__m128": 16, "__m128i": 16,
+}
+
+
 def extract_hexrays_fields(pseudocode):
-    """Extract `*(type *)(a1 + 0xNN)` and `a1[N]` style accesses on `this` (a1)."""
+    """Extract `*(type *)(a1 + 0xNN)` and scaled `*((type *)a1 + N)` accesses on `this` (a1)."""
     fields = {}
-    # Match *((_DWORD *)a1 + N), *(_QWORD *)(a1 + 0xNN), *(float *)(a1 + 123), etc.
+    # 1. Byte-offset form: *(_QWORD *)(a1 + 0xNN), *(float *)((char *)a1 + 123), etc.
     pat_off = re.compile(
-        r"\*\(\s*([A-Za-z0-9_ *]+?)\s*\*\)\(\s*(?:(?:__int64|_QWORD|\(char \*\))\s*)?a1\s*\+\s*(0x[0-9A-Fa-f]+|\d+)\s*\)"
+        r"\*\(\s*([A-Za-z0-9_ *]+?)\s*\*\)\(\s*(?:(?:__int64|_QWORD|\(char \*\)|\(unsigned __int8 \*\))\s*)?a1\s*\+\s*(0x[0-9A-Fa-f]+|\d+)\s*\)"
     )
     for m in pat_off.finditer(pseudocode):
         ty = re.sub(r"\s+", " ", m.group(1)).strip()
         off = int(m.group(2), 0)
-        if 0 < off < 0x10000 and off not in fields:
+        if 0 < off < 0x20000 and off not in fields:
+            fields[off] = ty
+
+    # 2. Scaled pointer-arithmetic form: *((_DWORD *)a1 + 12), *((_QWORD *)a1 + 0x10), *((_BYTE *)a1 + 25)
+    pat_scaled = re.compile(
+        r"\*\(\(\s*([A-Za-z0-9_ ]+?)\s*\*\)\s*a1\s*\+\s*(0x[0-9A-Fa-f]+|\d+)\s*\)"
+    )
+    for m in pat_scaled.finditer(pseudocode):
+        ty = re.sub(r"\s+", " ", m.group(1)).strip()
+        scale = _SCALED_TYPE_SIZES.get(ty)
+        if not scale:
+            continue
+        idx = int(m.group(2), 0)
+        off = idx * scale
+        if 0 < off < 0x20000 and off not in fields:
             fields[off] = ty
     return fields
 
@@ -270,7 +293,13 @@ def analyze_method(idx, fn_ea, do_decompile):
             cf = ida_hexrays.decompile(fn_ea)
             if cf:
                 text = str(cf)
-                first_line = text.splitlines()[0].strip() if text else ""
+                first_line = ""
+                for ln in text.splitlines():
+                    s = ln.strip()
+                    if not s or s.startswith("//"):
+                        continue
+                    first_line = s
+                    break
                 if "(" in first_line and ")" in first_line:
                     proto = first_line
                     # Split return type and argument list

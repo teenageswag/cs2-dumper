@@ -266,8 +266,7 @@ impl VersionedOverrides {
         index: usize,
         rva: u64,
     ) -> Option<&InterfaceMethodOverride> {
-        // Later files (build-specific) take precedence over common.toml.
-        self.interface_methods.iter().rev().find(|m| {
+        let matches = |m: &&InterfaceMethodOverride| {
             if !m.module.eq_ignore_ascii_case(module) {
                 return false;
             }
@@ -282,7 +281,16 @@ impl VersionedOverrides {
                 return parsed == rva;
             }
             m.index == Some(index)
-        })
+        };
+
+        // Later files (build-specific) take precedence over common.toml,
+        // but an unnamed prototype-only entry ("unknown") never shadows a named entry.
+        self.interface_methods
+            .iter()
+            .rev()
+            .filter(matches)
+            .find(|m| !m.name.is_empty() && m.name != "unknown")
+            .or_else(|| self.interface_methods.iter().rev().find(matches))
     }
 }
 

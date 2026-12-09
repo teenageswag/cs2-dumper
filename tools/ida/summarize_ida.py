@@ -22,7 +22,8 @@ def main():
     ]
 
     for p in sorted(glob.glob(os.path.join(args.dir, "*.json"))):
-        if os.path.basename(p) == "summary.json":
+        base = os.path.basename(p)
+        if base == "summary.json" or base.endswith("_probe.json"):
             continue
         d = json.load(open(p, encoding="utf-8"))
         mod = d.get("module", os.path.basename(p))
@@ -70,7 +71,8 @@ def main():
             # Emit interface method overrides for methods with Hex-Rays prototypes / verified IDA names
             if args.emit_overrides:
                 for m in c.get("methods", []):
-                    if not m.get("prototype"):
+                    proto = (m.get("prototype") or "").strip()
+                    if not proto or proto.startswith("//"):
                         continue
                     raw_sym = m.get("ida_name") or ""
                     # Filter out MSVC ICF / CRT FLIRT false positives

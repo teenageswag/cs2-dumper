@@ -33,3 +33,182 @@ vtable_index = 13
 category = "rendering"
 confidence = "confirmed"
 source = "override"
+
+# Verified Source 2 CSource2GameEntities::CheckTransmit (confirmed by exact source string in server.dll)
+[[interface_methods]]
+module = "server.dll"
+target = "CSource2GameEntities"
+index = 12
+name = "CheckTransmit"
+prototype = "void __fastcall CheckTransmit(CSource2GameEntities* this, void* pInfoList, int infoCount, void* pEdicts, void* pNetworkPVS, const unsigned __int16* pEntityIndices, int nEntityIndices)"
+return_type = "void"
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+# Verified Source 2 CViewRender methods (confirmed by view.cpp / CViewRender::Render strings & dwViewMatrix xrefs)
+[[interface_methods]]
+module = "client.dll"
+target = "CViewRender"
+index = 4
+name = "OnRenderStart"
+prototype = "void __fastcall OnRenderStart(CViewRender* this)"
+return_type = "void"
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CViewRender"
+index = 6
+name = "Render"
+prototype = "void __fastcall Render(CViewRender* this)"
+return_type = "void"
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+# Verified Source 2 IGameEventManager2 / CGameEventManager vtable (identical across client.dll & server.dll)
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 1
+name = "LoadEventsFromFile"
+prototype = "int __fastcall LoadEventsFromFile(CGameEventManager* this, const char* filename, bool bSearchAll)"
+return_type = "int"
+args = ["const char* filename", "bool bSearchAll"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 2
+name = "Reset"
+prototype = "void __fastcall Reset(CGameEventManager* this)"
+return_type = "void"
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 3
+name = "AddListener"
+prototype = "bool __fastcall AddListener(CGameEventManager* this, void* listener, const char* name, bool bServerSide)"
+return_type = "bool"
+args = ["void* listener", "const char* name", "bool bServerSide"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 4
+name = "FindListener"
+prototype = "bool __fastcall FindListener(CGameEventManager* this, void* listener, const char* name)"
+return_type = "bool"
+args = ["void* listener", "const char* name"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 5
+name = "RemoveListener"
+prototype = "void __fastcall RemoveListener(CGameEventManager* this, void* listener)"
+return_type = "void"
+args = ["void* listener"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 6
+name = "CreateEvent"
+prototype = "void* __fastcall CreateEvent(CGameEventManager* this, const char* name, bool bForce, int* pCookie)"
+return_type = "void*"
+args = ["const char* name", "bool bForce", "int* pCookie"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 7
+name = "FireEvent"
+prototype = "bool __fastcall FireEvent(CGameEventManager* this, void* event, bool bDontBroadcast)"
+return_type = "bool"
+args = ["void* event", "bool bDontBroadcast"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 8
+name = "FireEventClientSide"
+prototype = "bool __fastcall FireEventClientSide(CGameEventManager* this, void* event)"
+return_type = "bool"
+args = ["void* event"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 9
+name = "DuplicateEvent"
+prototype = "void* __fastcall DuplicateEvent(CGameEventManager* this, void* event)"
+return_type = "void*"
+args = ["void* event"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 10
+name = "FreeEvent"
+prototype = "void __fastcall FreeEvent(CGameEventManager* this, void* event)"
+return_type = "void"
+args = ["void* event"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 11
+name = "SerializeEvent"
+prototype = "bool __fastcall SerializeEvent(CGameEventManager* this, void* event, void* eventMsg)"
+return_type = "bool"
+args = ["void* event", "void* eventMsg"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
+
+[[interface_methods]]
+module = "client.dll"
+target = "CGameEventManager"
+index = 12
+name = "UnserializeEvent"
+prototype = "void* __fastcall UnserializeEvent(CGameEventManager* this, const void* eventMsg)"
+return_type = "void*"
+args = ["const void* eventMsg"]
+calling_convention = "__fastcall"
+confidence = "confirmed"
+source = "decompile"
