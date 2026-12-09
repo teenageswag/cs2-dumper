@@ -362,6 +362,50 @@ impl PeImage {
         out
     }
 
+    /// Single-pass `.text` RIP-relative xref index for a set of target RVAs.
+    /// Maps `target_rva -> Vec<site_rva>` (capped at `max_per_target` per target)
+    /// so analyzing thousands of vtables costs only ONE scan of `.text`.
+    pub fn index_rip_xrefs(
+        &self,
+        targets: &std::collections::HashSet<u64>,
+        max_per_target: usize,
+    ) -> std::collections::HashMap<u64, Vec<u64>> {
+        let mut out: std::collections::HashMap<u64, Vec<u64>> = std::collections::HashMap::new();
+        if targets.is_empty() {
+            return out;
+        }
+        let Some((tva, text)) = self.text_section() else {
+            return out;
+        };
+        if text.len() < 7 {
+            return out;
+        }
+        for i in 0..=text.len() - 7 {
+            let b0 = text[i];
+            if !matches!(b0, 0x48 | 0x4C) {
+                continue;
+            }
+            let b1 = text[i + 1];
+            if !matches!(b1, 0x8B | 0x89 | 0x8D) {
+                continue;
+            }
+            let b2 = text[i + 2];
+            if (b2 & 0xC7) != 0x05 {
+                continue;
+            }
+            let disp = i32::from_le_bytes(text[i + 3..i + 7].try_into().unwrap()) as i64;
+            let site_rva = tva as u64 + i as u64;
+            let target = (site_rva as i64 + 7 + disp) as u64;
+            if targets.contains(&target) {
+                let entry = out.entry(target).or_default();
+                if entry.len() < max_per_target {
+                    entry.push(site_rva);
+                }
+            }
+        }
+        out
+    }
+
     /// Return the export name(s) at `rva`, if any.
     pub fn export_name_at(&self, rva: u64) -> Option<&str> {
         let rva32 = u32::try_from(rva).ok()?;

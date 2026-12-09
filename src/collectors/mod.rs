@@ -24,9 +24,17 @@ use crate::events::{CancelToken, DumpEvent};
 use crate::patterns::PatternReport;
 use crate::provenance::VersionedOverrides;
 
+pub mod class_layouts;
+pub mod interfaces;
 pub mod metadata;
+pub mod rtti;
+pub mod vtables;
 
+pub use class_layouts::{ClassLayoutCollector, ClassLayoutsDump};
+pub use interfaces::{DiscoveredInterface, InterfaceCollector, InterfacesDump};
 pub use metadata::{BuildMetadata, BuildMetadataCollector, ModuleMetadata};
+pub use rtti::{RTTICollector, RttiClass, RttiDump};
+pub use vtables::{InterfaceVTableRecord, VTableCollector, VTableMethodEntry, VTablesDump};
 
 /// Execution mode for the dumper pipeline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -191,6 +199,12 @@ pub struct CollectorContext {
 
     // Collector outputs (populated sequentially by each collector)
     pub build_metadata: Option<BuildMetadata>,
+    pub interfaces_dump: Option<InterfacesDump>,
+    pub rtti_dump: Option<RttiDump>,
+    pub vtables_dump: Option<VTablesDump>,
+    pub class_layouts_dump: Option<ClassLayoutsDump>,
+    /// Set of known Schema System class names (populated by SchemaCollector or live analysis).
+    pub known_schema_classes: BTreeSet<String>,
 }
 
 impl CollectorContext {
@@ -216,6 +230,11 @@ impl CollectorContext {
             baseline_dir: None,
             pe_cache: BTreeMap::new(),
             build_metadata: None,
+            interfaces_dump: None,
+            rtti_dump: None,
+            vtables_dump: None,
+            class_layouts_dump: None,
+            known_schema_classes: BTreeSet::new(),
         }
     }
 
@@ -302,7 +321,13 @@ impl Default for CollectorRunner {
 impl CollectorRunner {
     pub fn new() -> Self {
         Self {
-            collectors: vec![Box::new(BuildMetadataCollector)],
+            collectors: vec![
+                Box::new(BuildMetadataCollector),
+                Box::new(InterfaceCollector),
+                Box::new(RTTICollector),
+                Box::new(VTableCollector),
+                Box::new(ClassLayoutCollector),
+            ],
         }
     }
 
@@ -415,6 +440,123 @@ impl CollectorRunner {
 
         Ok(summary)
     }
+}
+
+/// Parse an IDA-style space-separated hex pattern (`"48 8B ? ? ? ? E8"`).
+pub fn parse_ida_pattern(pattern: &str) -> Option<(Vec<u8>, Vec<bool>)> {
+    let mut bytes = Vec::with_capacity(pattern.len() / 3);
+    let mut mask = Vec::with_capacity(pattern.len() / 3);
+    for tok in pattern.split_ascii_whitespace() {
+        if tok == "?" || tok == "??" {
+            bytes.push(0);
+            mask.push(false);
+        } else if tok.len() == 2 {
+            let b = u8::from_str_radix(tok, 16).ok()?;
+            bytes.push(b);
+            mask.push(true);
+        } else {
+            return None;
+        }
+    }
+    if bytes.is_empty() {
+        return None;
+    }
+    Some((bytes, mask))
+}
+
+fn find_all_in_slice(hay: &[u8], bytes: &[u8], mask: &[bool]) -> Vec<usize> {
+    let mut out = Vec::new();
+    let need = bytes.len();
+    if hay.len() < need {
+        return out;
+    }
+    let first = bytes[0];
+    let first_wild = !mask[0];
+    let end = hay.len() - need;
+    for i in 0..=end {
+        if !first_wild && hay[i] != first {
+            continue;
+        }
+        let mut ok = true;
+        for j in 1..need {
+            if mask[j] && hay[i + j] != bytes[j] {
+                ok = false;
+                break;
+            }
+        }
+        if ok {
+            out.push(i);
+        }
+    }
+    out
+}
+
+fn find_first_in_slice(hay: &[u8], bytes: &[u8], mask: &[bool]) -> Option<usize> {
+    let need = bytes.len();
+    if hay.len() < need {
+        return None;
+    }
+    let first = bytes[0];
+    let first_wild = !mask[0];
+    let end = hay.len() - need;
+    'outer: for i in 0..=end {
+        if !first_wild && hay[i] != first {
+            continue;
+        }
+        for j in 1..need {
+            if mask[j] && hay[i + j] != bytes[j] {
+                continue 'outer;
+            }
+        }
+        return Some(i);
+    }
+    None
+}
+
+/// Scan a mapped [`PeImage`] for `sig`, returning `(resolved_rva, match_count)`.
+/// Mirrors `src/patterns/mod.rs` (.text all-hits first, .rdata fallback, full-image last).
+pub fn static_scan_pattern_detailed(
+    pe: &PeImage,
+    sig: &crate::patterns::Pattern,
+) -> Option<(u64, u32)> {
+    let (bytes, mask) = parse_ida_pattern(sig.needle)?;
+    let (match_rva, matches) = if let Some((tva, text)) = pe.text_section() {
+        let hits = find_all_in_slice(text, &bytes, &mask);
+        if let Some(&first) = hits.first() {
+            (tva as u64 + first as u64, hits.len() as u32)
+        } else if let Some((rva, rd)) = pe.rdata_section()
+            && let Some(o) = find_first_in_slice(rd, &bytes, &mask)
+        {
+            (rva as u64 + o as u64, 1)
+        } else if let Some(o) = find_first_in_slice(&pe.image, &bytes, &mask) {
+            (o as u64, 1)
+        } else {
+            return None;
+        }
+    } else if let Some(o) = find_first_in_slice(&pe.image, &bytes, &mask) {
+        (o as u64, 1)
+    } else {
+        return None;
+    };
+
+    let resolved = match sig.resolve {
+        crate::patterns::ResolveKind::None => (match_rva as i64 + sig.extra_off) as u64,
+        crate::patterns::ResolveKind::Rel32 { rel_off }
+        | crate::patterns::ResolveKind::RipRel { rel_off } => {
+            let disp = pe.read_i32(match_rva + rel_off as u64)? as i64;
+            (match_rva as i64 + rel_off as i64 + 4 + disp + sig.extra_off) as u64
+        }
+    };
+
+    if (resolved as usize) >= pe.image.len() {
+        return None;
+    }
+    Some((resolved, matches))
+}
+
+/// Scan a mapped [`PeImage`] for `sig`, returning only the resolved RVA.
+pub fn static_scan_pattern(pe: &PeImage, sig: &crate::patterns::Pattern) -> Option<u64> {
+    static_scan_pattern_detailed(pe, sig).map(|(rva, _)| rva)
 }
 
 #[cfg(test)]
