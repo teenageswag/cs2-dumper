@@ -25,19 +25,25 @@ use crate::patterns::PatternReport;
 use crate::provenance::VersionedOverrides;
 
 pub mod class_layouts;
+pub mod convars;
 pub mod functions;
 pub mod globals;
 pub mod interfaces;
 pub mod metadata;
+pub mod network;
+pub mod resources;
 pub mod rtti;
 pub mod schemas;
 pub mod vtables;
 
 pub use class_layouts::{ClassLayoutCollector, ClassLayoutsDump};
+pub use convars::{ConVarCollector, ConVarRecord, ConVarsDump};
 pub use functions::{FunctionCatalogEntry, FunctionCollector, FunctionsDump};
 pub use globals::{GlobalObjectRecord, GlobalObjectsCollector, GlobalsDump};
 pub use interfaces::{DiscoveredInterface, InterfaceCollector, InterfacesDump};
 pub use metadata::{BuildMetadata, BuildMetadataCollector, ModuleMetadata};
+pub use network::{NetworkCollector, NetworkDump, ProtoFileDef, ProtoMessageDef};
+pub use resources::{GameEventRecord, ResourceCollector, ResourcesDump};
 pub use rtti::{RTTICollector, RttiClass, RttiDump};
 pub use schemas::{SchemaCollector, SchemasDump};
 pub use vtables::{InterfaceVTableRecord, VTableCollector, VTableMethodEntry, VTablesDump};
@@ -214,6 +220,11 @@ pub struct CollectorContext {
     pub class_layouts_dump: Option<ClassLayoutsDump>,
     pub globals_dump: Option<GlobalsDump>,
     pub functions_dump: Option<FunctionsDump>,
+    pub convars_dump: Option<ConVarsDump>,
+    pub resources_dump: Option<ResourcesDump>,
+    pub network_dump: Option<NetworkDump>,
+    /// VPK `*.gameevents` discovered by ResourceCollector and shared with NetworkCollector.
+    pub vpk_game_events: Vec<GameEventRecord>,
     /// Set of known Schema System class names (populated by SchemaCollector or live analysis).
     pub known_schema_classes: BTreeSet<String>,
 }
@@ -249,6 +260,10 @@ impl CollectorContext {
             class_layouts_dump: None,
             globals_dump: None,
             functions_dump: None,
+            convars_dump: None,
+            resources_dump: None,
+            network_dump: None,
+            vpk_game_events: Vec::new(),
             known_schema_classes: BTreeSet::new(),
         }
     }
@@ -362,6 +377,9 @@ impl CollectorRunner {
                 Box::new(ClassLayoutCollector),
                 Box::new(GlobalObjectsCollector),
                 Box::new(FunctionCollector),
+                Box::new(ConVarCollector),
+                Box::new(ResourceCollector),
+                Box::new(NetworkCollector),
             ],
         }
     }
