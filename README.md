@@ -2,7 +2,7 @@
 
 External Counter-Strike 2 C++23 SDK generator for Windows with a desktop GUI (Native Shell) and CLI mode in a single executable.
 
-Attaches to a running `cs2.exe` in read-only mode via `memflow` and emits `sdk/` from live Source 2 memory: schemas (`!GlobalTypes` included), `iced-x86` synthesized patterns, interfaces/vtables, protobuf verification tables, and engine structs.
+Attaches to a running `cs2.exe` in read-only mode via `memflow` **or** runs statically offline (`--mode static` / `--mode auto`) directly against installed CS2 DLLs and VPK archives — emitting both the C++23 `sdk/` and structured `sdk/research/` JSON, HPP, and `.proto` catalogues (build metadata, 57+ `CreateInterface` modules, full MSVC RTTI hierarchies, non-schema class layouts, 36-scope schemas, globals, functions, ConVars, protobufs, and VPK `items_game`).
 
 ## Installation
 
@@ -62,6 +62,13 @@ Options:
       --skip-patterns                        Skip pattern scan stage
       --no-sound                             Disable audio cues
       --previous <PREVIOUS>                  Previous dump/state directory for signature self-healing
+      --mode <MODE>                          Dump mode: `auto` (live if running, else static), `static`, or `live`
+      --game-dir <GAME_DIR>                  Explicit path to CS2 `game/` directory for static/hybrid collectors
+      --overrides-dir <OVERRIDES_DIR>        Directory for versioned TOML overrides (default: `overrides`)
+      --research-out <RESEARCH_OUT>          Output directory for structured research JSON/HPP/PROTO dumps
+      --collectors <COLLECTORS>              Run only specified collectors (comma-separated)
+      --skip-collector <SKIP_COLLECTORS>     Skip specific collectors (comma-separated)
+      --no-research                          Disable the modular research collector export pass
   -h, --help                                 Print help
   -V, --version                              Print version
 ```
@@ -72,8 +79,12 @@ Examples:
 .\cs2-sdk.exe --run
 .\cs2-sdk.exe --run --header-only -o my_sdk
 .\cs2-sdk.exe --run --per-class-headers --no-vendor-logger --no-logging
+.\cs2-sdk.exe --run --mode static -o sdk --no-sound
+.\cs2-sdk.exe --run --mode static --collectors metadata,interfaces,vtables,rtti,class_layouts -o sdk
 .\cs2-sdk.exe --diagnose-schemas
 ```
+
+See [`docs/Research-Collectors.md`](docs/Research-Collectors.md) for the complete modular collector architecture, provenance model, IDA Pro headless research scripts, and post-patch update workflow.
 
 Exit codes: `0` on success, `1` on runtime or self-check failure, `2` on invalid CLI arguments.
 

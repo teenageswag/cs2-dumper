@@ -13,3 +13,6 @@ dumps/**/logs/
 
 # release archive artifact
 /release.zip
+
+# raw IDA Pro headless research dumps (reproducible via tools/ida/run_ida_analysis.py)
+/tools/ida/out/

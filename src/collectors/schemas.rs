@@ -504,8 +504,11 @@ pub fn extract_static_pe_schemas(
                 let size_ok = (1..=0x80000).contains(&size);
                 let counts_ok = field_count <= 2048 && meta_count <= 256 && has_base <= 16;
 
-                if size_ok && align_ok && counts_ok && (field_count > 0 || has_base > 0) {
-                    if let Some(fields) = parse_static_fields(
+                if size_ok
+                    && align_ok
+                    && counts_ok
+                    && (field_count > 0 || has_base > 0)
+                    && let Some(fields) = parse_static_fields(
                         pe,
                         &mod_lower,
                         &cname,
@@ -513,37 +516,37 @@ pub fn extract_static_pe_schemas(
                         field_count,
                         size,
                         baseline_types,
-                    ) {
-                        let base_classes =
-                            parse_static_bases(pe, base_va, has_base as usize);
-                        // Require either valid fields or valid resolved base class to avoid false positives
-                        if !fields.is_empty() || !base_classes.is_empty() {
-                            let meta_va = pe.read_u64(rva + 0x40).unwrap_or(0);
-                            let metadata = parse_static_class_metadata(pe, meta_va, meta_count);
+                    )
+                {
+                    let base_classes =
+                        parse_static_bases(pe, base_va, has_base as usize);
+                    // Require either valid fields or valid resolved base class to avoid false positives
+                    if !fields.is_empty() || !base_classes.is_empty() {
+                        let meta_va = pe.read_u64(rva + 0x40).unwrap_or(0);
+                        let metadata = parse_static_class_metadata(pe, meta_va, meta_count);
 
-                            let rec = SchemaClassRecord {
-                                name: cname.clone(),
-                                module: pe.name.clone(),
-                                size,
-                                alignment: if align == 255 { 0 } else { align },
-                                base_classes,
-                                metadata,
-                                fields,
-                                static_fields: Vec::new(),
-                                confidence: Confidence::Confirmed,
-                                source: DataSource::Schema,
-                            };
-                            classes_by_name
-                                .entry(cname)
-                                .and_modify(|e| {
-                                    if rec.fields.len() > e.fields.len() {
-                                        *e = rec.clone();
-                                    }
-                                })
-                                .or_insert(rec);
-                            rva += 0x50;
-                            continue;
-                        }
+                        let rec = SchemaClassRecord {
+                            name: cname.clone(),
+                            module: pe.name.clone(),
+                            size,
+                            alignment: if align == 255 { 0 } else { align },
+                            base_classes,
+                            metadata,
+                            fields,
+                            static_fields: Vec::new(),
+                            confidence: Confidence::Confirmed,
+                            source: DataSource::Schema,
+                        };
+                        classes_by_name
+                            .entry(cname)
+                            .and_modify(|e| {
+                                if rec.fields.len() > e.fields.len() {
+                                    *e = rec.clone();
+                                }
+                            })
+                            .or_insert(rec);
+                        rva += 0x50;
+                        continue;
                     }
                 }
 

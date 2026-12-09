@@ -726,13 +726,13 @@ fn inspect_method_stub(pe: &PeImage, rva: u64) -> (Option<String>, Option<String
         if ins.is_invalid() {
             break;
         }
-        if ins.mnemonic() == Mnemonic::Lea && ins.is_ip_rel_memory_operand() {
-            if string_hint.is_none()
-                && let Some(s) = pe.read_ascii_at_va(ins.ip_rel_memory_address(), 96)
-                && s.len() >= 3
-            {
-                string_hint = Some(s);
-            }
+        if ins.mnemonic() == Mnemonic::Lea
+            && ins.is_ip_rel_memory_operand()
+            && string_hint.is_none()
+            && let Some(s) = pe.read_ascii_at_va(ins.ip_rel_memory_address(), 96)
+            && s.len() >= 3
+        {
+            string_hint = Some(s);
         }
         let is_ret = ins.mnemonic() == Mnemonic::Ret;
         insns.push(ins);
@@ -793,12 +793,12 @@ fn find_first_method_string(pe: &PeImage, rva: u64) -> Option<String> {
         if ins.is_invalid() || ins.mnemonic() == Mnemonic::Ret {
             break;
         }
-        if ins.mnemonic() == Mnemonic::Lea && ins.is_ip_rel_memory_operand() {
-            if let Some(s) = pe.read_ascii_at_va(ins.ip_rel_memory_address(), 96)
-                && s.len() >= 4
-            {
-                return Some(s);
-            }
+        if ins.mnemonic() == Mnemonic::Lea
+            && ins.is_ip_rel_memory_operand()
+            && let Some(s) = pe.read_ascii_at_va(ins.ip_rel_memory_address(), 96)
+            && s.len() >= 4
+        {
+            return Some(s);
         }
     }
     None
@@ -833,11 +833,11 @@ fn parse_proto_parts(proto: &str) -> (Option<String>, Vec<String>) {
     (ret, args)
 }
 
+type PatternLookupEntry = ((String, u64), (String, Option<String>));
+
 /// Lightweight static pattern scan of `CS2_PATTERNS` so `VTableCollector` can recover
 /// confirmed method names even in pure static mode.
-fn scan_patterns_for_vtable_lookup(
-    ctx: &mut CollectorContext,
-) -> Vec<((String, u64), (String, Option<String>))> {
+fn scan_patterns_for_vtable_lookup(ctx: &mut CollectorContext) -> Vec<PatternLookupEntry> {
     let cached = ctx.get_static_pattern_hits();
     let mut out = Vec::new();
     for (sig, hit) in crate::patterns::database::CS2_PATTERNS.iter().zip(cached.iter()) {

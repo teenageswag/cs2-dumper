@@ -219,12 +219,12 @@ fn find_interface_regs_head(pe: &PeImage, ci_rva: u64) -> Option<u64> {
             break;
         }
         // Follow an initial JMP thunk if CreateInterface is a wrapper jump.
-        if ins.mnemonic() == Mnemonic::Jmp && ins.op0_kind() == OpKind::NearBranch64 {
-            if let Some(target_rva) = pe.va_to_rva(ins.near_branch64())
-                && target_rva != ci_rva
-            {
-                return find_interface_regs_head(pe, target_rva);
-            }
+        if ins.mnemonic() == Mnemonic::Jmp
+            && ins.op0_kind() == OpKind::NearBranch64
+            && let Some(target_rva) = pe.va_to_rva(ins.near_branch64())
+            && target_rva != ci_rva
+        {
+            return find_interface_regs_head(pe, target_rva);
         }
         if ins.is_ip_rel_memory_operand() {
             let target_va = ins.ip_rel_memory_address();
@@ -405,21 +405,20 @@ fn decode_create_fn(pe: &PeImage, fn_rva: u64, depth: u8) -> Option<(u64, bool)>
         if ins.is_invalid() {
             break;
         }
-        if ins.mnemonic() == Mnemonic::Jmp && ins.op0_kind() == OpKind::NearBranch64 {
-            if let Some(target_rva) = pe.va_to_rva(ins.near_branch64()) {
-                return decode_create_fn(pe, target_rva, depth + 1);
-            }
+        if ins.mnemonic() == Mnemonic::Jmp
+            && ins.op0_kind() == OpKind::NearBranch64
+            && let Some(target_rva) = pe.va_to_rva(ins.near_branch64())
+        {
+            return decode_create_fn(pe, target_rva, depth + 1);
         }
         if ins.op0_kind() == OpKind::Register
             && ins.op0_register() == Register::RAX
             && ins.is_ip_rel_memory_operand()
+            && let Some(target_rva) = pe.va_to_rva(ins.ip_rel_memory_address())
+            && pe.is_data_rva(target_rva)
         {
-            if let Some(target_rva) = pe.va_to_rva(ins.ip_rel_memory_address())
-                && pe.is_data_rva(target_rva)
-            {
-                let needs_deref = ins.mnemonic() == Mnemonic::Mov;
-                return Some((target_rva, needs_deref));
-            }
+            let needs_deref = ins.mnemonic() == Mnemonic::Mov;
+            return Some((target_rva, needs_deref));
         }
         if ins.mnemonic() == Mnemonic::Ret {
             break;

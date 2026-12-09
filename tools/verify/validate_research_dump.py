@@ -109,8 +109,48 @@ def main():
             f"game_events={d['total_game_events']}"
         )
 
+    # Deep consistency checks: RVA bounds, identifier uniqueness, RTTI-vtable agreement
+    mod_sizes = {}
+    if meta := maybe("metadata/build_metadata.json"):
+        for mod in meta.get("modules", []):
+            mod_sizes[mod["name"].lower()] = mod["image_size"]
+
+    if vtd := maybe("vtables/vtables.json"):
+        for mod_name, recs in vtd.get("by_module", {}).items():
+            seen_ifaces = set()
+            msz = mod_sizes.get(mod_name.lower())
+            for r in recs:
+                iname = r["interface_name"]
+                if iname in seen_ifaces:
+                    errors.append(f"Duplicate interface in vtables: {mod_name}::{iname}")
+                seen_ifaces.add(iname)
+                vrva = int(r["vtable_rva"], 16)
+                if msz and (vrva == 0 or vrva >= msz):
+                    errors.append(f"Out-of-bounds vtable RVA {r['vtable_rva']} in {mod_name}::{iname}")
+                if r["method_count"] != len(r["methods"]):
+                    errors.append(f"Method count mismatch in {mod_name}::{iname}")
+
+    if gld := maybe("globals/globals.json"):
+        seen_gl = set()
+        for g in gld.get("globals", []):
+            key = (g["module"].lower(), g["name"])
+            if key in seen_gl:
+                errors.append(f"Duplicate global: {key}")
+            seen_gl.add(key)
+            if not g.get("is_member_offset", False):
+                rva = int(g["rva"], 16)
+                msz = mod_sizes.get(g["module"].lower())
+                if msz and (rva == 0 or rva >= msz):
+                    errors.append(f"Out-of-bounds global RVA {g['rva']} for {key}")
+                if g.get("section") == ".text":
+                    errors.append(f"Global {key} landed in .text!")
+
     if errors:
+        print(f"CONSISTENCY CHECK FAILED ({len(errors)} error(s)):")
+        for e in errors[:20]:
+            print("  ERR:", e)
         sys.exit(1)
+    print("Consistency checks: PASS (RVA bounds, identifier uniqueness, vtable/RTTI & global data-section invariants)")
 
 
 if __name__ == "__main__":

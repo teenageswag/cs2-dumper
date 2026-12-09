@@ -581,15 +581,13 @@ pub fn static_scan_pattern_detailed(
             && let Some(o) = find_first_in_slice(rd, &bytes, &mask)
         {
             (rva as u64 + o as u64, 1)
-        } else if let Some(o) = find_first_in_slice(&pe.image, &bytes, &mask) {
-            (o as u64, 1)
         } else {
-            return None;
+            let o = find_first_in_slice(&pe.image, &bytes, &mask)?;
+            (o as u64, 1)
         }
-    } else if let Some(o) = find_first_in_slice(&pe.image, &bytes, &mask) {
-        (o as u64, 1)
     } else {
-        return None;
+        let o = find_first_in_slice(&pe.image, &bytes, &mask)?;
+        (o as u64, 1)
     };
 
     let resolved = match sig.resolve {

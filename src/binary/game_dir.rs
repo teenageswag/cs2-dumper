@@ -192,12 +192,9 @@ fn detect_steam_root(game_dir: &Path) -> Option<PathBuf> {
             return Some(anc.to_path_buf());
         }
     }
-    for root in steam_roots() {
-        if root.join("steam.exe").is_file() || root.join("GameOverlayRenderer64.dll").is_file() {
-            return Some(root);
-        }
-    }
-    None
+    steam_roots().into_iter().find(|root| {
+        root.join("steam.exe").is_file() || root.join("GameOverlayRenderer64.dll").is_file()
+    })
 }
 
 fn candidate_game_dirs() -> Vec<PathBuf> {

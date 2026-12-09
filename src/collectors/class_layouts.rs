@@ -499,7 +499,7 @@ fn analyze_class_constructors_static(
                 && ins.memory_index() == Register::None
             {
                 let disp = ins.memory_displacement64();
-                if disp >= 8 && disp < 0x8000 {
+                if (8..0x8000).contains(&disp) {
                     let (ty, sz) = match ins.memory_size() {
                         MemorySize::UInt8 | MemorySize::Int8 => ("std::uint8_t", 1u32),
                         MemorySize::UInt16 | MemorySize::Int16 => ("std::uint16_t", 2u32),
@@ -539,7 +539,7 @@ fn analyze_class_constructors_static(
                     && matches!(ins.op1_kind(), OpKind::Immediate32 | OpKind::Immediate32to64 | OpKind::Immediate64)
                 {
                     let imm = ins.immediate(1);
-                    if (0x18..=0x40000).contains(&imm) && imm % 8 == 0 {
+                    if (0x18..=0x40000).contains(&imm) && imm.is_multiple_of(8) {
                         last_ecx_imm = Some(imm as u32);
                     }
                 }

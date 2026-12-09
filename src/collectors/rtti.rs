@@ -610,7 +610,7 @@ fn parse_template_arg(s: &str, pos: usize) -> Option<(String, usize)> {
     // Constant integer template parameter: `$0<encoded>` (e.g. `$0A@` = 0, `$00` = 1)
     if let Some(after) = rest.strip_prefix("$0") {
         if let Some(b) = after.as_bytes().first() {
-            if (b'0'..=b'9').contains(b) {
+            if b.is_ascii_digit() {
                 return Some((((b - b'0') + 1).to_string(), pos + 3));
             }
             if let Some(end_at) = after.find('@') {
