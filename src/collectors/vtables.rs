@@ -165,15 +165,22 @@ impl Collector for VTableCollector {
                     .and_then(|m| m.get(&iface.full_name))
                     .cloned()
                 {
-                    let base_classes = rtti_by_vtable
+                    let (base_classes, inherits_app_system) = rtti_by_vtable
                         .get(&live_vt.vtable_rva)
-                        .map(|rc| rc.direct_bases.clone())
+                        .map(|rc| {
+                            let is_app = rc
+                                .bases
+                                .iter()
+                                .any(|b| b.name == "IAppSystem" && b.offset == 0);
+                            (rc.direct_bases.clone(), is_app)
+                        })
                         .unwrap_or_default();
                     let pe_for_vt = ctx.load_pe(&live_vt.vtable_module).ok();
                     let methods = build_method_entries(
                         &live_vt.vtable_module,
                         &iface.full_name,
                         live_vt.rtti_class.as_deref(),
+                        inherits_app_system,
                         &live_vt
                             .methods
                             .iter()
@@ -221,6 +228,10 @@ impl Collector for VTableCollector {
                     &rtti_classes,
                     &rtti_by_vtable,
                 ) {
+                    let inherits_app_system = rc
+                        .bases
+                        .iter()
+                        .any(|b| b.name == "IAppSystem" && b.offset == 0);
                     let method_pairs: Vec<(String, u64)> = method_rvas
                         .iter()
                         .map(|&r| (mod_name.clone(), r))
@@ -229,6 +240,7 @@ impl Collector for VTableCollector {
                         &mod_name,
                         &iface.full_name,
                         Some(&rc.name),
+                        inherits_app_system,
                         &method_pairs,
                         Some(pe),
                         &pattern_lookup,
@@ -466,10 +478,83 @@ fn match_interface_to_rtti_class<'a>(
     None
 }
 
+/// Canonical Valve Source 2 `IAppSystem` vtable slots 0..=10 (verified by MSVC RTTI
+/// `IAppSystem` base at offset 0 + Hex-Rays decompilation on CS2 build 2000952).
+const IAPPSYSTEM_METHODS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "Connect",
+        "bool __fastcall Connect(IAppSystem* this, CreateInterfaceFn factory)",
+        "bool",
+        &["CreateInterfaceFn factory"],
+    ),
+    (
+        "Disconnect",
+        "void __fastcall Disconnect(IAppSystem* this)",
+        "void",
+        &[],
+    ),
+    (
+        "QueryInterface",
+        "void* __fastcall QueryInterface(IAppSystem* this, const char* pInterfaceName)",
+        "void*",
+        &["const char* pInterfaceName"],
+    ),
+    (
+        "Init",
+        "InitReturnVal_t __fastcall Init(IAppSystem* this)",
+        "InitReturnVal_t",
+        &[],
+    ),
+    (
+        "Shutdown",
+        "void __fastcall Shutdown(IAppSystem* this)",
+        "void",
+        &[],
+    ),
+    (
+        "PreShutdown",
+        "void __fastcall PreShutdown(IAppSystem* this)",
+        "void",
+        &[],
+    ),
+    (
+        "GetDependencies",
+        "const AppSystemInfo_t* __fastcall GetDependencies(IAppSystem* this)",
+        "const AppSystemInfo_t*",
+        &[],
+    ),
+    (
+        "GetTier",
+        "AppSystemTier_t __fastcall GetTier(IAppSystem* this)",
+        "AppSystemTier_t",
+        &[],
+    ),
+    (
+        "Reconnect",
+        "void __fastcall Reconnect(IAppSystem* this, CreateInterfaceFn factory, const char* pInterfaceName)",
+        "void",
+        &["CreateInterfaceFn factory", "const char* pInterfaceName"],
+    ),
+    (
+        "IsSingleton",
+        "bool __fastcall IsSingleton(IAppSystem* this)",
+        "bool",
+        &[],
+    ),
+    (
+        "GetBuildType",
+        "AppSystemBuildType_t __fastcall GetBuildType(IAppSystem* this)",
+        "AppSystemBuildType_t",
+        &[],
+    ),
+];
+
+#[allow(clippy::too_many_arguments)]
 fn build_method_entries(
     vtable_module: &str,
     iface_name: &str,
     rtti_class: Option<&str>,
+    inherits_app_system: bool,
     methods: &[(String, u64)],
     pe: Option<&PeImage>,
     pattern_lookup: &HashMap<(String, u64), (String, Option<String>)>,
@@ -479,9 +564,11 @@ fn build_method_entries(
         .iter()
         .enumerate()
         .map(|(idx, (meth_mod, rva))| {
-            // 1. Versioned override (highest precedence — includes IDA-verified names & prototypes)
-            if let Some(ov) =
-                overrides.find_interface_method(vtable_module, iface_name, rtti_class, idx, *rva)
+            let ov = overrides.find_interface_method(vtable_module, iface_name, rtti_class, idx, *rva);
+
+            // 1. Named versioned override (highest precedence)
+            if let Some(ov) = ov
+                && ov.name != "unknown"
             {
                 return VTableMethodEntry {
                     index: idx,
@@ -502,11 +589,14 @@ fn build_method_entries(
                 };
             }
 
-            // 2. Exact RVA match against pattern database
+            // 2. Exact RVA match against pattern database (preserve Hex-Rays prototype if present)
             if let Some((pat_name, pat_proto)) =
                 pattern_lookup.get(&(meth_mod.to_ascii_lowercase(), *rva))
             {
-                let (ret, args) = pat_proto
+                let proto = pat_proto
+                    .clone()
+                    .or_else(|| ov.and_then(|o| o.prototype.clone()));
+                let (ret, args) = proto
                     .as_deref()
                     .map(parse_proto_parts)
                     .unwrap_or((None, Vec::new()));
@@ -516,7 +606,7 @@ fn build_method_entries(
                     rva: format!("0x{:X}", rva),
                     rva_num: *rva,
                     name: pat_name.clone(),
-                    prototype: pat_proto.clone(),
+                    prototype: proto,
                     return_type: ret,
                     arg_types: args,
                     calling_convention: "__fastcall".to_string(),
@@ -526,7 +616,26 @@ fn build_method_entries(
                 };
             }
 
-            // 3. PE export symbol at exact RVA
+            // 3. Verified Source 2 `IAppSystem` base interface slots 0..=10 when RTTI confirms `IAppSystem` at offset 0
+            if inherits_app_system && idx < IAPPSYSTEM_METHODS.len() {
+                let (name, proto, ret, args) = IAPPSYSTEM_METHODS[idx];
+                return VTableMethodEntry {
+                    index: idx,
+                    module: meth_mod.clone(),
+                    rva: format!("0x{:X}", rva),
+                    rva_num: *rva,
+                    name: name.to_string(),
+                    prototype: Some(proto.to_string()),
+                    return_type: Some(ret.to_string()),
+                    arg_types: args.iter().map(|a| (*a).to_string()).collect(),
+                    calling_convention: "__fastcall".to_string(),
+                    string_hint: pe.and_then(|p| find_first_method_string(p, *rva)),
+                    confidence: Confidence::Confirmed,
+                    source: DataSource::Rtti,
+                };
+            }
+
+            // 4. PE export symbol at exact RVA
             if let Some(p) = pe
                 && let Some(exp) = p.export_name_at(*rva)
             {
@@ -536,9 +645,9 @@ fn build_method_entries(
                     rva: format!("0x{:X}", rva),
                     rva_num: *rva,
                     name: exp.to_string(),
-                    prototype: None,
-                    return_type: None,
-                    arg_types: Vec::new(),
+                    prototype: ov.and_then(|o| o.prototype.clone()),
+                    return_type: ov.and_then(|o| o.return_type.clone()),
+                    arg_types: ov.map(|o| o.args.clone()).unwrap_or_default(),
                     calling_convention: "__fastcall".to_string(),
                     string_hint: find_first_method_string(p, *rva),
                     confidence: Confidence::Confirmed,
@@ -546,7 +655,28 @@ fn build_method_entries(
                 };
             }
 
-            // 4. Static stub / return-type inference via iced-x86 (name stays "unknown"!)
+            // 5. Unnamed Hex-Rays prototype override (keeps name = "unknown", attaches decompiled prototype!)
+            if let Some(ov) = ov {
+                return VTableMethodEntry {
+                    index: idx,
+                    module: meth_mod.clone(),
+                    rva: format!("0x{:X}", rva),
+                    rva_num: *rva,
+                    name: "unknown".to_string(),
+                    prototype: ov.prototype.clone(),
+                    return_type: ov.return_type.clone(),
+                    arg_types: ov.args.clone(),
+                    calling_convention: ov
+                        .calling_convention
+                        .clone()
+                        .unwrap_or_else(|| "__fastcall".to_string()),
+                    string_hint: pe.and_then(|p| find_first_method_string(p, *rva)),
+                    confidence: ov.confidence,
+                    source: ov.source,
+                };
+            }
+
+            // 6. Static stub / return-type inference via iced-x86 (name stays "unknown"!)
             let (inferred_ret, string_hint) = pe
                 .map(|p| inspect_method_stub(p, *rva))
                 .unwrap_or((None, None));
