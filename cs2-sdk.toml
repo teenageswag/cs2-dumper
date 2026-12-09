@@ -1,0 +1,21 @@
+# cs2-sdk configuration (auto-saved by interactive CLI)
+
+language = "en"
+output = "cs2-sdk"
+header_only = false
+per_class_headers = false
+include_logger = false
+enable_logging = true
+process_name = "cs2.exe"
+skip_offsets = false
+skip_patterns = false
+sound = false
+verbosity = "warn"
+overrides = "overrides.toml"
+names_lock = "names.lock.toml"
+methods = "methods.toml"
+mode = "auto"
+overrides_dir = "overrides"
+collectors = []
+skip_collectors = []
+no_research = false
